@@ -227,6 +227,8 @@ export class AcEdInputManager {
   private _activeConfirmHandler: (() => void) | null = null
   /** True while two-step stylus picking holds an unconfirmed staged target point. */
   private _stagedPenPointActive = false
+  /** Latest WCS point aimed by canvas hover / stylus / touch during a prompt. */
+  private _lastAimPointWcs: AcGePoint2dLike | null = null
 
   /**
    * Construct the manager and attach mousemove listener used for floating input
@@ -429,6 +431,7 @@ export class AcEdInputManager {
    */
   cancelActiveInput() {
     this._activeConfirmHandler = null
+    this._lastAimPointWcs = null
     this.setStagedPenPointActive(false)
     const rejector = this._activeRejector
     if (!rejector) return
@@ -535,6 +538,7 @@ export class AcEdInputManager {
   /** Closes the mobile command chrome and restores desktop CLI visibility. */
   private endMobilePrompt(): void {
     this._activeConfirmHandler = null
+    this._lastAimPointWcs = null
     this.setStagedPenPointActive(false)
     this._mobileChrome.hide()
     this.syncDesktopCommandLineVisibility()
@@ -970,11 +974,13 @@ export class AcEdInputManager {
         ? promptDefaults.basePoint
         : (this.lastPoint ?? undefined)
 
+    const cursorPoint =
+      this._lastAimPointWcs ??
+      (this.view.hasCursorPos ? this.view.curPos : undefined)
+
     return {
       referencePoint,
-      cursorPoint: this.view.screenToWorld(
-        this.view.viewportToCanvas(this.view.curMousePos)
-      )
+      cursorPoint
     }
   }
 
@@ -3176,6 +3182,12 @@ export class AcEdInputManager {
           this._mobileChrome.update({ allowNone: staged || allowNone })
         }
       })
+      floatingInput.setAimCallbacks(
+        pos => {
+          this._lastAimPointWcs = { x: pos.x, y: pos.y }
+        },
+        () => this._mobileChrome.isNumpadOpen
+      )
 
       const escHandler = (e: KeyboardEvent) => {
         if (e.key === 'Escape') {

@@ -167,6 +167,16 @@ describe('AcEdPointHandler.parseCommandLine', () => {
     expect(point?.y).toBeCloseTo(10, 5)
   })
 
+  it('parses bare distance along a pulled diagonal rubber-band direction', () => {
+    const point = pointHandler.parseCommandLine('50', {
+      referencePoint: { x: 10, y: 20 },
+      cursorPoint: { x: 13, y: 24 }
+    })
+    expect(point?.x).toBeCloseTo(40, 5)
+    expect(point?.y).toBeCloseTo(60, 5)
+    expect(point?.z).toBeCloseTo(0, 5)
+  })
+
   it('rejects prefixed lone numbers', () => {
     const context = {
       referencePoint: { x: 0, y: 0 },

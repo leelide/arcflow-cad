@@ -77,6 +77,7 @@ import {
   acedPickViewportForModelExtents
 } from '../editor/grip/AcEdGripViewport.js'
 import {
+  acedArmTouchMouseGuard,
   acedAttachMobileBoxGesture,
   acedAttachTabletMultiFingerGestures,
   AcEdBaseView,
@@ -87,12 +88,14 @@ import {
   AcEdGripManager,
   acedGuardCanvasTouchCallout,
   acedInteractionStrategy,
+  acedIsClientPointOverCanvas,
   acedIsTouchDerivedMouseEvent,
   AcEdMTextEditor,
   AcEdOpenMode,
   AcEdSelectionAction,
   AcEdSelectionMode,
   acedShouldIgnoreCompatMouse,
+  acedSinkFollowingClick,
   AcEdSnapLoupeViewState,
   AcEdSpatialQueryResultItem,
   AcEdSpatialQueryResultItemEx,
@@ -983,8 +986,16 @@ export class AcTrView2d extends AcEdBaseView {
       return this.mode === AcEdViewMode.SELECTION && canHandleIdlePointer()
     }
 
+    let penPointerId: number | null = null
+    let penStartClient: { x: number; y: number } | null = null
+    let penGuardUntil = 0
+    let lastPenTap: { x: number; y: number; time: number } | null = null
+    let suppressEmptyDoubleTapZoom = false
+
     const canHandleMobileBoxGesture = () => {
       return (
+        penPointerId === null &&
+        selectionButton === null &&
         canHandleIdlePointer() &&
         acedInteractionStrategy().canIdleTouchBox(this.mode)
       )
@@ -1120,16 +1131,11 @@ export class AcTrView2d extends AcEdBaseView {
     }
 
     const viewDomSignal = this._viewDomAbort.signal
-    let penPointerId: number | null = null
-    let penStartClient: { x: number; y: number } | null = null
-    let penGuardUntil = 0
-    let lastPenTap: { x: number; y: number; time: number } | null = null
-    let suppressEmptyDoubleTapZoom = false
 
     this.canvas.addEventListener(
       'mousedown',
       e => {
-        if (performance.now() < penGuardUntil) return
+        if (penPointerId !== null || performance.now() < penGuardUntil) return
         if (!this.isMouseSelectionGesture(e)) return
         if (!canHandleSelectionGesture()) return
         if (acedIsTouchDerivedMouseEvent(e) || acedShouldIgnoreCompatMouse()) {
@@ -1145,7 +1151,7 @@ export class AcTrView2d extends AcEdBaseView {
     this.canvas.addEventListener(
       'mousemove',
       e => {
-        if (performance.now() < penGuardUntil) return
+        if (penPointerId !== null || performance.now() < penGuardUntil) return
         if (
           !selectionStartWcs ||
           !selectionPreviewEl ||
@@ -1169,7 +1175,7 @@ export class AcTrView2d extends AcEdBaseView {
     this.canvas.addEventListener(
       'mouseup',
       e => {
-        if (performance.now() < penGuardUntil) return
+        if (penPointerId !== null || performance.now() < penGuardUntil) return
         if (this._gripManager.isDragging) {
           resetSelectionDrag()
           return
@@ -1204,12 +1210,25 @@ export class AcTrView2d extends AcEdBaseView {
       e => {
         if (e.pointerType !== 'pen') return
         if (e.button !== 0 && e.button !== -1) return
-        if (this._gripManager.isDragging || !canHandleSelectionGesture()) return
+        if (
+          this._gripManager.isDragging ||
+          !canHandleSelectionGesture() ||
+          !acedIsClientPointOverCanvas(this, e.clientX, e.clientY)
+        ) {
+          return
+        }
 
         e.preventDefault()
         penGuardUntil = performance.now() + 800
+        acedArmTouchMouseGuard()
+        this.setNavigationEnabled(false)
         penPointerId = e.pointerId
         penStartClient = { x: e.clientX, y: e.clientY }
+        try {
+          this.canvas.setPointerCapture(e.pointerId)
+        } catch {
+          // Synthetic pointer events in tests may not map to an active pointer
+        }
         beginSelectionPreview(e.clientX, e.clientY)
       },
       { signal: viewDomSignal }
@@ -1220,6 +1239,7 @@ export class AcTrView2d extends AcEdBaseView {
       e => {
         if (e.pointerType !== 'pen' || e.pointerId !== penPointerId) return
         penGuardUntil = performance.now() + 800
+        acedArmTouchMouseGuard()
         updateSelectionPreview(
           e.clientX,
           e.clientY,
@@ -1232,15 +1252,26 @@ export class AcTrView2d extends AcEdBaseView {
     const completePenSelection = (e: PointerEvent, commit: boolean) => {
       if (e.pointerType !== 'pen' || e.pointerId !== penPointerId) return
       const start = penStartClient
+      const activeId = penPointerId
       penPointerId = null
       penStartClient = null
       penGuardUntil = performance.now() + 800
+      acedArmTouchMouseGuard()
+      acedSinkFollowingClick()
+      this.setNavigationEnabled(true)
+      try {
+        if (this.canvas.hasPointerCapture(activeId)) {
+          this.canvas.releasePointerCapture(activeId)
+        }
+      } catch {
+        // Ignore when capture already released
+      }
       if (!commit || !start) {
         resetSelectionDrag()
         return
       }
       const dist = Math.hypot(e.clientX - start.x, e.clientY - start.y)
-      const isClick = dist <= 10
+      const isClick = dist <= 14
       const hadSelection =
         this.selectionSet.count > 0 || this.htmlTransientManager.hasSelection()
       finishSelection(e.clientX, e.clientY, 'replace', isClick)
@@ -3810,7 +3841,7 @@ export class AcTrView2d extends AcEdBaseView {
     if (viewports.length === 0) return []
 
     const database = AcApDocManager.tryGetInstance()?.curDocument?.database
-    return acedCollectViewportBoxSelectionIds({
+    const modelIds = acedCollectViewportBoxSelectionIds({
       selectionBox: box,
       mode,
       viewports,
@@ -3824,6 +3855,21 @@ export class AcTrView2d extends AcEdBaseView {
         this.rememberModelEntityViewportHint(entityId, viewport.viewportId)
       }
     })
+    return modelIds.filter(id => !(modelLayout.isEntityHiddenByLayer?.(id) ?? false))
+  }
+
+  /**
+   * Filters box-selection hits to exclude entities hidden by Off / Frozen layers
+   * in the active layout (matching click picking visibility rules).
+   */
+  protected override collectSelectionIdsByBox(
+    box: AcGeBox2d,
+    mode: AcEdSelectionMode
+  ): AcDbObjectId[] {
+    const ids = super.collectSelectionIdsByBox(box, mode)
+    const activeLayout = this._scene.activeLayout
+    if (!activeLayout?.isEntityHiddenByLayer) return ids
+    return ids.filter(id => !activeLayout.isEntityHiddenByLayer(id))
   }
 
   /**

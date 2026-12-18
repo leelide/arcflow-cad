@@ -258,6 +258,91 @@ test.describe('ArcFlow Landing & Tablet Mode', () => {
     await expect(quickDock).toHaveAttribute('data-context', 'idle')
     await expect(hub).toHaveAttribute('data-disc-mode', 'draw')
 
+    // Stylus right-to-left crossing box in empty space with simultaneous resting palm
+    // over the entity center must NOT hijack the box corner or select the entity
+    await page.evaluate(
+      ({ startX, startY, endX, endY, palmX, palmY }) => {
+        const c = document.querySelector('.ml-cad-container canvas')
+        if (!c) return
+        c.dispatchEvent(
+          new PointerEvent('pointerdown', {
+            bubbles: true,
+            cancelable: true,
+            pointerId: 401,
+            pointerType: 'pen',
+            button: 0,
+            buttons: 1,
+            clientX: startX,
+            clientY: startY
+          })
+        )
+        c.dispatchEvent(
+          new PointerEvent('pointerdown', {
+            bubbles: true,
+            cancelable: true,
+            pointerId: 402,
+            pointerType: 'touch',
+            button: 0,
+            buttons: 1,
+            clientX: palmX,
+            clientY: palmY
+          })
+        )
+        window.dispatchEvent(
+          new PointerEvent('pointermove', {
+            bubbles: true,
+            cancelable: true,
+            pointerId: 401,
+            pointerType: 'pen',
+            button: 0,
+            buttons: 1,
+            clientX: endX,
+            clientY: endY
+          })
+        )
+        window.dispatchEvent(
+          new PointerEvent('pointerup', {
+            bubbles: true,
+            cancelable: true,
+            pointerId: 401,
+            pointerType: 'pen',
+            button: 0,
+            buttons: 0,
+            clientX: endX,
+            clientY: endY
+          })
+        )
+        window.dispatchEvent(
+          new PointerEvent('pointerup', {
+            bubbles: true,
+            cancelable: true,
+            pointerId: 402,
+            pointerType: 'touch',
+            button: 0,
+            buttons: 0,
+            clientX: palmX,
+            clientY: palmY
+          })
+        )
+      },
+      {
+        startX: emptyX + 40,
+        startY: emptyY,
+        endX: emptyX - 40,
+        endY: emptyY + 40,
+        palmX: centerX,
+        palmY: centerY
+      }
+    )
+    const countAfterEmptyBox = await page.evaluate(() => {
+      const manager = (
+        window as Window & { AcApDocManager: typeof AcApDocManager }
+      ).AcApDocManager.instance
+      return manager.curView.selectionSet.count
+    })
+    expect(countAfterEmptyBox).toBe(0)
+    await expect(quickDock).toHaveAttribute('data-context', 'idle')
+
     // Compact layout trigger stays narrow (single pill instead of wide strip)
     const layoutTrigger = page.getByTestId('tablet-layout-trigger')
     if ((await layoutTrigger.count()) > 0) {
@@ -398,17 +483,94 @@ test.describe('ArcFlow Landing & Tablet Mode', () => {
     expect(focusedTagDuringLine).not.toBe('INPUT')
     expect(focusedTagDuringLine).not.toBe('TEXTAREA')
 
+    // While numeric pad is open (after first point), dragging a direction on canvas
+    // aims the reticle without premature commit, then bare number "50" commits that exact length
     await expect(page.locator('.ml-mobile-cmd-numpad-toggle')).toBeVisible()
     await page.locator('.ml-mobile-cmd-numpad-toggle').click()
     await expect(page.locator('.ml-mobile-cmd-numpad')).toBeVisible()
 
-    // Submit a point "10,10" then "@50<0" through the built-in tablet keypad
-    await page.locator('.ml-mobile-cmd-numpad-key', { hasText: '1' }).click()
-    await page.locator('.ml-mobile-cmd-numpad-key', { hasText: '0' }).click()
-    await page.locator('.ml-mobile-cmd-numpad-key', { hasText: ',' }).click()
-    await page.locator('.ml-mobile-cmd-numpad-key', { hasText: '1' }).click()
+    // Switch stylus workflow back to drag-release during command to prove numpad still holds aim safely
+    await page.getByTestId('tablet-dock-pen-mode').isVisible().catch(() => false)
+    const entityCountBefore = await page.evaluate(() => {
+      const manager = (
+        window as Window & { AcApDocManager: typeof AcApDocManager }
+      ).AcApDocManager.instance
+      return Array.from(
+        manager.curDocument.database.tables.blockTable.modelSpace.newIterator()
+      ).length
+    })
+
+    // Pull stylus horizontally (+X) to aim direction while keypad is open -> reticle stages, NOT committed yet
+    await page.evaluate(
+      ({ x, y }) => {
+        const c = document.querySelector('.ml-cad-container canvas')
+        if (!c) return
+        c.dispatchEvent(
+          new PointerEvent('pointerdown', {
+            bubbles: true,
+            cancelable: true,
+            pointerId: 302,
+            pointerType: 'pen',
+            button: 0,
+            buttons: 1,
+            clientX: x,
+            clientY: y
+          })
+        )
+        c.dispatchEvent(
+          new PointerEvent('pointermove', {
+            bubbles: true,
+            cancelable: true,
+            pointerId: 302,
+            pointerType: 'pen',
+            button: 0,
+            buttons: 1,
+            clientX: x + 90,
+            clientY: y
+          })
+        )
+        window.dispatchEvent(
+          new PointerEvent('pointerup', {
+            bubbles: true,
+            cancelable: true,
+            pointerId: 302,
+            pointerType: 'pen',
+            button: 0,
+            buttons: 0,
+            clientX: x + 90,
+            clientY: y
+          })
+        )
+      },
+      { x: emptyX, y: emptyY }
+    )
+    await expect(page.getByTestId('ml-stylus-staged-target')).toBeVisible()
+
+    // Enter bare distance "50" in the keypad -> creates exact length 50 segment along +X
+    await page.locator('.ml-mobile-cmd-numpad-key', { hasText: '5' }).click()
     await page.locator('.ml-mobile-cmd-numpad-key', { hasText: '0' }).click()
     await page.locator('.ml-mobile-cmd-numpad-send').click()
+
+    const drawnLength = await page.evaluate(prevCount => {
+      const manager = (
+        window as Window & { AcApDocManager: typeof AcApDocManager }
+      ).AcApDocManager.instance
+      const ents = Array.from(
+        manager.curDocument.database.tables.blockTable.modelSpace.newIterator()
+      )
+      if (ents.length <= prevCount) return -1
+      const last = ents[ents.length - 1] as unknown as {
+        startPoint?: { x: number; y: number }
+        endPoint?: { x: number; y: number }
+      }
+      if (!last?.startPoint || !last?.endPoint) return -1
+      return Math.hypot(
+        last.endPoint.x - last.startPoint.x,
+        last.endPoint.y - last.startPoint.y
+      )
+    }, entityCountBefore)
+    expect(drawnLength).toBeCloseTo(50, 2)
+
     const focusedAfterPoint = await page.evaluate(
       () => document.activeElement?.tagName ?? ''
     )

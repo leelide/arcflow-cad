@@ -171,6 +171,19 @@ export interface AcEdFloatingInputOptions<T> {
   onStageChanged?: (staged: boolean) => void
 
   /**
+   * Notified whenever pointer/stylus/touch updates the live aimed WCS point
+   * (used by direct-distance entry when typing length after pulling a direction).
+   */
+  onAimChanged?: (pos: AcGePoint2dLike) => void
+
+  /**
+   * When returning true (e.g. while the mobile distance keypad is open), canvas
+   * stylus/touch picks stage the aimed direction reticle instead of immediately
+   * committing a point so the user can follow up with an exact typed distance.
+   */
+  isAimDirectionOnly?: () => boolean
+
+  /**
    * Custom validation function.
    */
   validate: AcEdFloatingInputValidationCallback<T>

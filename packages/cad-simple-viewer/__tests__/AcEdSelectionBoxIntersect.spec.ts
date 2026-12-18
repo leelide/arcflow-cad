@@ -1,7 +1,10 @@
 import {
+  AcDbArc,
   AcDbBlockReference,
   AcDbBlockTableRecord,
+  AcDbCircle,
   AcDbDatabase,
+  AcDbEllipse,
   AcDbLine,
   AcDbPolyline,
   AcDbSolid,
@@ -348,5 +351,71 @@ describe('acedEntityIntersectsSelectionBox', () => {
         new AcGeBox2d({ x: 40, y: 40 }, { x: 60, y: 60 })
       )
     ).toBe(false)
+  })
+
+  it('misses the hollow interior and empty AABB corners of circles, arcs, and ellipses', () => {
+    const circle = new AcDbCircle(new AcGePoint3d(0, 0, 0), 100)
+    // Inside hollow center
+    expect(
+      acedEntityIntersectsSelectionBox(
+        circle,
+        new AcGeBox2d({ x: -10, y: -10 }, { x: 10, y: 10 })
+      )
+    ).toBe(false)
+    // Inside empty corner of bounding square [85..98, 85..98] (distance > 120 > R=100)
+    expect(
+      acedEntityIntersectsSelectionBox(
+        circle,
+        new AcGeBox2d({ x: 85, y: 85 }, { x: 98, y: 98 })
+      )
+    ).toBe(false)
+    // Crossing rim at (100, 0)
+    expect(
+      acedEntityIntersectsSelectionBox(
+        circle,
+        new AcGeBox2d({ x: 95, y: -5 }, { x: 105, y: 5 })
+      )
+    ).toBe(true)
+
+    const arc = new AcDbArc(
+      new AcGePoint3d(0, 0, 0),
+      100,
+      0,
+      Math.PI / 2
+    )
+    expect(
+      acedEntityIntersectsSelectionBox(
+        arc,
+        new AcGeBox2d({ x: 10, y: 10 }, { x: 25, y: 25 })
+      )
+    ).toBe(false)
+    expect(
+      acedEntityIntersectsSelectionBox(
+        arc,
+        new AcGeBox2d({ x: 65, y: 65 }, { x: 76, y: 76 })
+      )
+    ).toBe(true)
+
+    const ellipse = new AcDbEllipse(
+      new AcGePoint3d(0, 0, 0),
+      new AcGePoint3d(0, 0, 1),
+      new AcGePoint3d(1, 0, 0),
+      100,
+      50,
+      0,
+      Math.PI * 2
+    )
+    expect(
+      acedEntityIntersectsSelectionBox(
+        ellipse,
+        new AcGeBox2d({ x: -10, y: -10 }, { x: 10, y: 10 })
+      )
+    ).toBe(false)
+    expect(
+      acedEntityIntersectsSelectionBox(
+        ellipse,
+        new AcGeBox2d({ x: 95, y: -5 }, { x: 105, y: 5 })
+      )
+    ).toBe(true)
   })
 })

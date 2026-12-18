@@ -41,6 +41,8 @@ export interface AcUiMobileSessionPanelLabels {
   expand: string
   numpad?: string
   numpadPlaceholder?: string
+  numpadDirectionHint?: string
+  numpadPointHint?: string
   send?: string
 }
 
@@ -135,6 +137,7 @@ export class AcUiMobileSessionPanel {
   private readonly numpadSection: HTMLDivElement
   private readonly numpadInput: HTMLInputElement
   private readonly numpadSendBtn: HTMLButtonElement
+  private numpadHintEl!: HTMLDivElement
   private readonly promptEl: HTMLDivElement
   private readonly promptRow: HTMLDivElement
   private readonly compactActions: HTMLDivElement
@@ -404,6 +407,11 @@ export class AcUiMobileSessionPanel {
     return this.collapsed
   }
 
+  /** Whether the tablet numeric keypad drawer is open for typing distance/angles. */
+  get isNumpadOpen(): boolean {
+    return this.open && this.numpadOpen
+  }
+
   /** Mount slot for custom session accessories (left of help / collapse). */
   get accessoryHost(): HTMLElement {
     return this.accessoryContentEl
@@ -567,6 +575,7 @@ export class AcUiMobileSessionPanel {
     this.frozenTexts = { ...texts }
     this.frozenHasBasePoint = hasBasePoint
     this.setMetricTexts(texts, hasBasePoint)
+    this.refreshNumpadHint()
     this.applyMetricVisibility()
   }
 
@@ -655,6 +664,7 @@ export class AcUiMobileSessionPanel {
     this.numpadBtn.title = numpadLabel
     this.numpadInput.placeholder = t.numpadPlaceholder ?? '100 or @50<45'
     this.numpadSendBtn.textContent = t.send ?? 'Send'
+    this.refreshNumpadHint()
     this.refreshCollapseLabel()
     this.helpPanel?.setLabels({ title: t.help, back: t.back })
   }
@@ -871,13 +881,39 @@ export class AcUiMobileSessionPanel {
       e.preventDefault()
       e.stopPropagation()
       if (btn.disabled || !this.allowNumericPad) return
-      if (id === 'angle' && !this.numpadInput.value) {
-        this.numpadInput.value = '<'
+      if (id === 'length') {
+        if (this.numpadInput.value === '<' || this.numpadInput.value === '@') {
+          this.numpadInput.value = ''
+        }
+      } else if (id === 'angle') {
+        const cur = this.numpadInput.value.trim()
+        if (!cur) {
+          this.numpadInput.value = '@'
+        } else if (!cur.includes('<')) {
+          this.numpadInput.value = cur.startsWith('@') ? `${cur}<` : `@${cur}<`
+        }
       }
       this.setNumpadOpen(true)
     })
     this.sinkPointer(btn)
     return btn
+  }
+
+  private refreshNumpadHint(): void {
+    if (!this.numpadHintEl) return
+    const t = this.labelsFn()
+    if (this.hasBasePoint && this.frozenTexts) {
+      const tpl =
+        t.numpadDirectionHint ?? 'Aimed {angle} · Type distance and Apply'
+      this.numpadHintEl.textContent = tpl.replace(
+        '{angle}',
+        this.frozenTexts.angle
+      )
+    } else {
+      this.numpadHintEl.textContent =
+        t.numpadPointHint ??
+        'Tap/drag on canvas to aim, then type distance or coords'
+    }
   }
 
   private setNumpadOpen(open: boolean): void {
@@ -888,6 +924,7 @@ export class AcUiMobileSessionPanel {
     if (this.numpadSection) {
       this.numpadSection.hidden = this.collapsed || !next
     }
+    this.refreshNumpadHint()
   }
 
   private submitNumpadValue(): void {
@@ -969,6 +1006,10 @@ export class AcUiMobileSessionPanel {
 
     bar.append(input, backspaceBtn, clearBtn, sendBtn)
 
+    const hintEl = document.createElement('div')
+    hintEl.className = 'ml-mobile-cmd-numpad-hint'
+    this.numpadHintEl = hintEl
+
     const angleRow = document.createElement('div')
     angleRow.className = 'ml-mobile-cmd-numpad-chips'
     for (const preset of ['<0', '<90', '<180', '<270', '@']) {
@@ -1031,7 +1072,7 @@ export class AcUiMobileSessionPanel {
     this.sinkPointer(clearBtn)
     this.sinkPointer(sendBtn)
     this.sinkPointer(section)
-    section.append(bar, angleRow, grid)
+    section.append(hintEl, bar, angleRow, grid)
     return { section, input, sendBtn }
   }
 
@@ -1427,6 +1468,13 @@ const MOBILE_CMD_CSS = `
     min-width: 0;
     width: 100%;
   }
+  .ml-mobile-cmd-metric:not(:disabled) {
+    cursor: pointer;
+    padding: 3px 7px;
+    border-radius: 7px;
+    border: 1px solid rgba(56, 189, 248, 0.28);
+    background: rgba(56, 189, 248, 0.08);
+  }
   .ml-mobile-cmd-metric[hidden] {
     display: none;
   }
@@ -1514,6 +1562,12 @@ const MOBILE_CMD_CSS = `
     display: flex;
     align-items: center;
     gap: 6px;
+  }
+  .ml-mobile-cmd-numpad-hint {
+    font-size: 11px;
+    line-height: 1.3;
+    color: var(--ml-ui-accent, #08e8de);
+    padding: 0 2px;
   }
   .ml-mobile-cmd-numpad-display {
     flex: 1;

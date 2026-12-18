@@ -103,6 +103,8 @@ export class AcEdFloatingInput<T> extends AcEdFloatingMessage {
   private onCancel?: AcEdFloatingInputCancelCallback
   private onNone?: AcEdFloatingInputNoneCallback
   private onStageChanged?: (staged: boolean) => void
+  private onAimChanged?: (pos: AcGePoint2dLike) => void
+  private isAimDirectionOnly?: () => boolean
 
   /** Validation and dynamic value providers */
   private validateFn: AcEdFloatingInputValidationCallback<T>
@@ -317,6 +319,8 @@ export class AcEdFloatingInput<T> extends AcEdFloatingMessage {
       this.requestPreviewRefresh()
     }
     this.onStageChanged = options.onStageChanged
+    this.onAimChanged = options.onAimChanged
+    this.isAimDirectionOnly = options.isAimDirectionOnly
     this.view.events.viewChanged.addEventListener(this.boundOnViewChanged)
     this.view.events.viewResize.addEventListener(this.boundOnViewChanged)
     this.updateDynamicInputDisplay()
@@ -623,11 +627,18 @@ export class AcEdFloatingInput<T> extends AcEdFloatingMessage {
         acedHidePenCrosshair(this.view)
         return
       }
-      if (AcApSettingManager.instance.tabletPenPickMode === 'two-step') {
+      if (
+        AcApSettingManager.instance.tabletPenPickMode === 'two-step' ||
+        this.isAimDirectionOnly?.()
+      ) {
         const dragDist = downClient
           ? Math.hypot(e.clientX - downClient.x, e.clientY - downClient.y)
           : 0
-        if (this.stagedPenPoint && dragDist < 18) {
+        if (
+          this.stagedPenPoint &&
+          dragDist < 18 &&
+          !this.isAimDirectionOnly?.()
+        ) {
           const canvasPt = this.view.worldToScreen(this.stagedPenPoint)
           const stagedClient = this.view.canvasToViewport(canvasPt)
           if (
@@ -779,6 +790,10 @@ export class AcEdFloatingInput<T> extends AcEdFloatingMessage {
     const wcsPos = this.lastDynamicPoint
       ? new AcGePoint2d(this.lastDynamicPoint.x, this.lastDynamicPoint.y)
       : this.getPosition({ x: clientX, y: clientY })
+    if (this.isAimDirectionOnly?.()) {
+      this.setStagedPenPoint(new AcGePoint2d(wcsPos.x, wcsPos.y))
+      return
+    }
     const defaults = this.getDynamicValue(wcsPos)
     const committed = this.onCommit?.(defaults.value, wcsPos) ?? true
     if (committed) {
@@ -895,6 +910,15 @@ export class AcEdFloatingInput<T> extends AcEdFloatingMessage {
     this.onStageChanged = handler
   }
 
+  /** Attaches direction-aiming callbacks used by direct-distance entry. */
+  setAimCallbacks(
+    onAimChanged?: (pos: AcGePoint2dLike) => void,
+    isAimDirectionOnly?: () => boolean
+  ) {
+    this.onAimChanged = onAimChanged
+    this.isAimDirectionOnly = isAimDirectionOnly
+  }
+
   /** Commits the staged two-step stylus point if one is waiting. */
   commitStagedPoint(): boolean {
     if (this.disposed || !this.stagedPenPoint) return false
@@ -971,6 +995,7 @@ export class AcEdFloatingInput<T> extends AcEdFloatingMessage {
 
   private updateDynamicPreview(wcsPos: AcGePoint2dLike) {
     this.lastDynamicPoint = { x: wcsPos.x, y: wcsPos.y }
+    this.onAimChanged?.(wcsPos)
     const defaults = this.getDynamicValue(wcsPos)
 
     this.inputs?.setValue(defaults.raw)

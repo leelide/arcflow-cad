@@ -31,6 +31,19 @@ type SelectionIntersectLinePrimitive = {
   }
 }
 
+type SelectionSampledCurve = {
+  getPoints?: (divisions?: number) => AcGePoint3dLike[]
+}
+
+type SelectionIntersectCurvePrimitive = {
+  kind: string
+  arc?: SelectionSampledCurve
+  spline?: SelectionSampledCurve
+  getPoints?: (divisions?: number) => AcGePoint3dLike[]
+}
+
+const CURVE_CROSSING_SAMPLES = 64
+
 /**
  * Returns whether a line segment intersects or touches an axis-aligned box in XY.
  *
@@ -100,6 +113,28 @@ export function acedPrimitiveIntersectsSelectionBox(
       : linePrimitive.line.endPoint
     return acedLineSegmentIntersectsBox2d(start, end, box)
   }
+
+  const curvePrimitive = primitive as SelectionIntersectCurvePrimitive
+  const sampler =
+    curvePrimitive.arc ?? curvePrimitive.spline ?? curvePrimitive
+  if (typeof sampler?.getPoints === 'function') {
+    const pts = sampler.getPoints(CURVE_CROSSING_SAMPLES)
+    if (pts.length === 0) return false
+    if (pts.length === 1) {
+      const p = transform ? transform(pts[0]) : pts[0]
+      return box.containsPoint(p)
+    }
+    let prev = transform ? transform(pts[0]) : pts[0]
+    for (let i = 1; i < pts.length; i++) {
+      const next = transform ? transform(pts[i]) : pts[i]
+      if (acedLineSegmentIntersectsBox2d(prev, next, box)) {
+        return true
+      }
+      prev = next
+    }
+    return false
+  }
+
   return true
 }
 

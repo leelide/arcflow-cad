@@ -231,6 +231,10 @@ export function acedAttachMobileBoxGesture(
 
   const onTouchMove = (e: TouchEvent) => {
     if (!session.isPicking) return
+    if (e.touches.length !== 1) {
+      resetGesture()
+      return
+    }
     const touch = e.touches[0] ?? e.changedTouches[0]
     if (!touch) return
     const result = applyMove(touch.clientX, touch.clientY)

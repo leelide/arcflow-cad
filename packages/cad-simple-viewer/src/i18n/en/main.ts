@@ -73,6 +73,8 @@ export default {
     expand: 'Expand',
     numpad: 'Number keypad',
     numpadPlaceholder: 'Distance / @X,Y / @L<A',
+    numpadDirectionHint: 'Aimed {angle} · Type distance and Apply',
+    numpadPointHint: 'Tap/drag on canvas to aim, then type distance or coords',
     send: 'Apply'
   },
   inputManager: {

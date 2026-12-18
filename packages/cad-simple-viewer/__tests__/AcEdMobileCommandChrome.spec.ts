@@ -802,4 +802,66 @@ describe('AcEdMobileCommandChrome', () => {
     expect(chrome.getStringValue()).toBe('Line one\nLine two')
     media.restore()
   })
+
+  it('opens keypad from clickable Length/Angle pills and tracks live direction hint', () => {
+    const media = installMatchMedia(
+      query =>
+        query === ML_UI_MOBILE_MEDIA_QUERY ||
+        query === ML_UI_COMPACT_MEDIA_QUERY
+    )
+    const onSubmitInput = jest.fn(() => true)
+    chrome.show(
+      {
+        prompt: 'Specify next point:',
+        keywords: [],
+        allowNone: false,
+        showMetrics: true,
+        allowNumericPad: true
+      },
+      {
+        onConfirm: jest.fn(),
+        onCancel: jest.fn(),
+        onKeyword: jest.fn(),
+        onSubmitInput
+      }
+    )
+    chrome.setMetrics(
+      {
+        hasBasePoint: true,
+        length: 40,
+        angleDeg: 35,
+        dx: 32.77,
+        dy: 22.94,
+        x: 32.77,
+        y: 22.94
+      },
+      {
+        length: '40',
+        angle: '35°',
+        dx: '32.77',
+        dy: '22.94',
+        x: '32.77',
+        y: '22.94'
+      }
+    )
+
+    const lengthBtn = host.querySelector(
+      '[data-metric="length"]'
+    ) as HTMLButtonElement
+    expect(lengthBtn.disabled).toBe(false)
+    expect(chrome.isNumpadOpen).toBe(false)
+
+    lengthBtn.click()
+    expect(chrome.isNumpadOpen).toBe(true)
+    const hint = host.querySelector('.ml-mobile-cmd-numpad-hint') as HTMLElement
+    expect(hint.textContent).toContain('main.mobileCommand.numpadDirectionHint')
+
+    const key5 = Array.from(
+      host.querySelectorAll('.ml-mobile-cmd-numpad-key')
+    ).find(el => el.textContent === '5') as HTMLButtonElement
+    key5.click()
+    ;(host.querySelector('.ml-mobile-cmd-numpad-send') as HTMLButtonElement).click()
+    expect(onSubmitInput).toHaveBeenCalledWith('5')
+    media.restore()
+  })
 })

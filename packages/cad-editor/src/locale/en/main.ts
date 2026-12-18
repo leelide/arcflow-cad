@@ -1480,7 +1480,7 @@ export default {
       'Choose Select to tap entities or long-press drag a box; switch to Pan to move with one finger. Two fingers always pan & zoom.',
     guideDrawLabel: 'Drawing & Dimensions',
     guideDrawDesc:
-      'Pick points with Stylus or finger long-press OSNAP. Tap "123" on the bottom session bar for exact lengths/angles without popping the OS keyboard.',
+      'Pick points with Stylus or finger long-press OSNAP. To drag a direction then enter exact length, tap "L:" or "123", drag the ray on canvas, type the distance, and press Apply. Left-to-right drag selects Enclosed only; right-to-left selects Crossing.',
     guideGestureLabel: 'Gestures & Context Disc',
     guideGestureDesc:
       '2-finger tap = Undo · 3-finger = Redo · Double-tap canvas = Zoom Extents. The compact bar auto-adapts for Draw, Selection, and Active Commands.',

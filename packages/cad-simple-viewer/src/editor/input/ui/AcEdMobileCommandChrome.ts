@@ -103,6 +103,11 @@ export class AcEdMobileCommandChrome {
     return this.panel.isOpen
   }
 
+  /** Whether the mobile numeric keypad drawer is open for distance/angle entry. */
+  get isNumpadOpen(): boolean {
+    return this.panel.isNumpadOpen
+  }
+
   /**
    * Shows the chrome for an input session. No-op on desktop layouts.
    *
@@ -231,6 +236,8 @@ function chromeLabels(): AcUiMobileSessionPanelLabels {
     expand: t('main.mobileCommand.expand'),
     numpad: t('main.mobileCommand.numpad'),
     numpadPlaceholder: t('main.mobileCommand.numpadPlaceholder'),
+    numpadDirectionHint: t('main.mobileCommand.numpadDirectionHint'),
+    numpadPointHint: t('main.mobileCommand.numpadPointHint'),
     send: t('main.mobileCommand.send')
   }
 }

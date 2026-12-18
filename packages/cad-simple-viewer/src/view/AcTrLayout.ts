@@ -577,6 +577,18 @@ export class AcTrLayout {
   }
 
   /**
+   * Returns `true` when `objectId` belongs to at least one render layer on this
+   * layout and every assigned layer/entity slot is currently hidden (Off or Frozen).
+   */
+  isEntityHiddenByLayer(objectId: AcDbObjectId): boolean {
+    const layers = this.getLayersByObjectId(objectId)
+    if (layers.length === 0) return false
+    return !layers.some(
+      layer => layer.visible && layer.getEntityVisible(objectId) !== false
+    )
+  }
+
+  /**
    * Add one AutoCAD entity into this layout. If layer group referenced by the entity doesn't exist, create one
    * layer group and add this entity this group.
    *

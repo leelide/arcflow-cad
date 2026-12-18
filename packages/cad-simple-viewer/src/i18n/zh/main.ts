@@ -71,6 +71,8 @@ export default {
     expand: '展開',
     numpad: '數字鍵盤',
     numpadPlaceholder: '距離 / @X,Y / @長度<角度',
+    numpadDirectionHint: '已對準方向 {angle} · 直接輸入距離後按套用',
+    numpadPointHint: '在畫布點拖對準方向，再輸入距離數字按套用',
     send: '套用'
   },
   inputManager: {
