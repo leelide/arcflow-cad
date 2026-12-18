@@ -155,10 +155,12 @@ const props = withDefaults(
   defineProps<{
     openMode?: AcEdOpenMode
     dismissTick?: number
+    suppressed?: boolean
   }>(),
   {
     openMode: AcEdOpenMode.Write,
-    dismissTick: 0
+    dismissTick: 0,
+    suppressed: false
   }
 )
 
@@ -240,7 +242,9 @@ const hoveredIndex = ref<number | null>(null)
 const hubPosition = ref<DiscPosition>({ x: 0, y: 0 })
 const hasCustomPosition = ref(false)
 
-const enabled = computed(() => features.tabletRadialDiscEnabled)
+const enabled = computed(
+  () => features.tabletRadialDiscEnabled && !props.suppressed
+)
 const isWriteMode = computed(() => props.openMode === AcEdOpenMode.Write)
 const isCommandActive = computed(() => activeCommandCount.value > 0)
 const effectiveSelectedCount = computed(() =>
@@ -908,6 +912,13 @@ function handleWindowResize() {
 watch(
   () => props.dismissTick,
   () => closeDisc()
+)
+
+watch(
+  () => props.suppressed,
+  hidden => {
+    if (hidden) closeDisc()
+  }
 )
 
 onMounted(() => {

@@ -146,7 +146,7 @@
     </div>
 
     <!-- Compact bottom-left layout switcher (popover instead of long tab strip) -->
-    <div v-if="layouts.length > 1" class="ml-tablet-layout-switcher">
+    <div v-if="showLayoutSwitcher" class="ml-tablet-layout-switcher">
       <div
         v-if="layoutMenuOpen"
         class="ml-tablet-layout-backdrop"
@@ -190,38 +190,50 @@
       </button>
     </div>
 
-    <!-- Clickable 1-tap selection / deselect pill -->
-    <button
-      v-if="selectionCount > 0 || hasTransientSelection"
-      type="button"
+    <!-- Contextual selection pill: 1-tap Properties + 1-tap Deselect -->
+    <div
+      v-if="showSelectionChip"
       class="ml-tablet-selection-chip"
-      data-testid="tablet-deselect-chip"
-      @click="clearSelection"
+      data-testid="tablet-selection-chip"
     >
-      <span>
-        {{
-          t('main.tablet.selectedCount', {
-            count: selectionCount > 0 ? selectionCount : 1
-          })
-        }}
-      </span>
-      <span class="ml-tablet-selection-divider" aria-hidden="true" />
-      <span class="ml-tablet-selection-clear">
-        {{ t('main.tablet.actions.deselect') }}
-      </span>
-      <svg
-        viewBox="0 0 24 24"
-        width="13"
-        height="13"
-        fill="none"
-        stroke="currentColor"
-        stroke-width="2.4"
-        stroke-linecap="round"
-        aria-hidden="true"
+      <button
+        type="button"
+        class="ml-tablet-selection-action ml-tablet-selection-props"
+        data-testid="tablet-selection-properties"
+        @click="openProperties"
       >
-        <path d="M18 6 6 18M6 6l12 12" />
-      </svg>
-    </button>
+        <span>
+          {{
+            t('main.tablet.selectedCount', {
+              count: selectionCount > 0 ? selectionCount : 1
+            })
+          }}
+        </span>
+        <span class="ml-tablet-selection-divider" aria-hidden="true" />
+        <span>{{ t('main.tablet.actions.properties') }}</span>
+      </button>
+      <span class="ml-tablet-selection-divider" aria-hidden="true" />
+      <button
+        type="button"
+        class="ml-tablet-selection-action ml-tablet-selection-clear"
+        data-testid="tablet-deselect-chip"
+        @click="clearSelection"
+      >
+        <span>{{ t('main.tablet.actions.deselect') }}</span>
+        <svg
+          viewBox="0 0 24 24"
+          width="13"
+          height="13"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2.4"
+          stroke-linecap="round"
+          aria-hidden="true"
+        >
+          <path d="M18 6 6 18M6 6l12 12" />
+        </svg>
+      </button>
+    </div>
 
     <!-- Gesture feedback toast -->
     <transition name="ml-tablet-toast">
@@ -230,10 +242,15 @@
       </div>
     </transition>
 
-    <ml-tablet-quick-dock :open-mode="openMode" />
+    <ml-tablet-quick-dock
+      :open-mode="openMode"
+      :suppressed="hideQuickDock"
+      :close-guide-tick="closeGuideTick"
+    />
     <ml-tablet-radial-disc
       :open-mode="openMode"
       :dismiss-tick="discDismissTick"
+      :suppressed="hideRadialDisc"
     />
     <ml-tablet-tools-drawer v-model="drawerOpen" :open-mode="openMode" />
   </div>
@@ -248,10 +265,12 @@ import {
   eventBus
 } from '@mlightcad/cad-simple-viewer'
 import type { AcDbObjectId } from '@mlightcad/data-model'
-import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
+import { store } from '../../app'
 import {
+  useDialogManager,
   useDocument,
   useDocumentDirtyState,
   useIsMobile,
@@ -271,6 +290,7 @@ withDefaults(defineProps<{ openMode?: AcEdOpenMode }>(), {
 const { t } = useI18n()
 const features = useSettings()
 const { setUiMode } = useIsMobile()
+const { dialogs } = useDialogManager()
 const { displayName } = useDocument()
 const { hasUnsavedChanges } = useDocumentDirtyState()
 const { canUndo, canRedo } = useUndoRedo()
@@ -282,10 +302,63 @@ const layouts = useLayouts(AcApDocManager.instance)
 const drawerOpen = ref(false)
 const layoutMenuOpen = ref(false)
 const discDismissTick = ref(0)
+const closeGuideTick = ref(0)
 const gestureToast = ref('')
 const selectionCount = ref(0)
 const hasTransientSelection = ref(false)
+const activeCommandCount = ref(0)
+const hasDomModalOpen = ref(false)
+const viewportWidth = ref(
+  typeof window !== 'undefined' ? window.innerWidth : 1280
+)
 const exportDisabled = computed(() => AcApDocManager.instance.disableExport)
+
+const isPaletteOpen = computed(() => store.dialogs.layerManager)
+const hasVueDialogOpen = computed(() => dialogs.value.some(d => d.visible))
+const isCommandActive = computed(() => activeCommandCount.value > 0)
+const hasBlockingOverlay = computed(
+  () => drawerOpen.value || hasVueDialogOpen.value || hasDomModalOpen.value
+)
+const hideRadialDisc = computed(
+  () =>
+    isPaletteOpen.value ||
+    hasBlockingOverlay.value ||
+    (isCommandActive.value && viewportWidth.value < 700)
+)
+const hideQuickDock = computed(
+  () =>
+    hasBlockingOverlay.value ||
+    (isPaletteOpen.value && viewportWidth.value < 960) ||
+    (isCommandActive.value && viewportWidth.value < 720)
+)
+const showLayoutSwitcher = computed(
+  () =>
+    layouts.length > 1 &&
+    !hasBlockingOverlay.value &&
+    !(isPaletteOpen.value && viewportWidth.value < 768)
+)
+const showSelectionChip = computed(
+  () =>
+    (selectionCount.value > 0 || hasTransientSelection.value) &&
+    !hasBlockingOverlay.value &&
+    !isPaletteOpen.value &&
+    !isCommandActive.value
+)
+
+watch(
+  () => [isPaletteOpen.value, hasBlockingOverlay.value, isCommandActive.value],
+  ([palette, blocking, cmd]) => {
+    if (palette || blocking || cmd) {
+      layoutMenuOpen.value = false
+      closeGuideTick.value += 1
+    }
+  }
+)
+
+function openProperties() {
+  layoutMenuOpen.value = false
+  run('properties')
+}
 
 const activeLayoutName = computed(
   () => layouts.find(layout => layout.isActive)?.name ?? layouts[0]?.name ?? ''
@@ -349,7 +422,70 @@ function onGestureFeedback(args: {
   }, 1100)
 }
 
-let boundSelection: AcApDocManager['curView']['selectionSet'] | null = null
+let boundView: AcApDocManager['curView'] | null = null
+let domModalObserver: MutationObserver | undefined
+let domModalRaf = 0
+
+function isVisibleModalElement(el: Element): boolean {
+  if (!(el instanceof HTMLElement)) return false
+  if (el.hidden || el.getAttribute('aria-hidden') === 'true') return false
+  const overlay = el.closest<HTMLElement>('.el-overlay')
+  if (overlay && overlay.style.display === 'none') return false
+  if (overlay && getComputedStyle(overlay).display === 'none') return false
+  const cs = getComputedStyle(el)
+  if (cs.display === 'none' || cs.visibility === 'hidden') return false
+  const rect = el.getBoundingClientRect()
+  return rect.width > 0 && rect.height > 0
+}
+
+function syncDomModals() {
+  if (typeof document === 'undefined') return
+  const nodes = document.querySelectorAll(
+    '.ml-ui-dialog-backdrop, .el-overlay-dialog, .ml-ex-ui-fullscreen'
+  )
+  hasDomModalOpen.value = Array.from(nodes).some(isVisibleModalElement)
+}
+
+function scheduleSyncDomModals(mutations: MutationRecord[]) {
+  const relevant = mutations.some(mutation => {
+    if (mutation.type === 'attributes') {
+      const target = mutation.target
+      return (
+        target instanceof HTMLElement &&
+        target.matches(
+          '.el-overlay, .el-overlay-dialog, .ml-ui-dialog-backdrop, .ml-ex-ui-fullscreen'
+        )
+      )
+    }
+    return Array.from(mutation.addedNodes)
+      .concat(Array.from(mutation.removedNodes))
+      .some(
+        node =>
+          node instanceof HTMLElement &&
+          (node.matches(
+            '.el-overlay, .el-overlay-dialog, .ml-ui-dialog-backdrop, .ml-ex-ui-fullscreen'
+          ) ||
+            Boolean(
+              node.querySelector(
+                '.el-overlay, .el-overlay-dialog, .ml-ui-dialog-backdrop, .ml-ex-ui-fullscreen'
+              )
+            ))
+      )
+  })
+  if (!relevant) return
+  if (domModalRaf) cancelAnimationFrame(domModalRaf)
+  domModalRaf = requestAnimationFrame(() => {
+    domModalRaf = 0
+    syncDomModals()
+  })
+}
+
+function syncViewportWidth() {
+  if (typeof window !== 'undefined') {
+    viewportWidth.value = window.innerWidth
+  }
+}
+
 function syncSelection() {
   try {
     const view = AcApDocManager.instance.curView
@@ -362,22 +498,34 @@ function syncSelection() {
     hasTransientSelection.value = false
   }
 }
+function onCommandWillStart() {
+  activeCommandCount.value += 1
+}
+function onCommandEnded() {
+  activeCommandCount.value = Math.max(0, activeCommandCount.value - 1)
+  syncSelection()
+}
 function bindSelection() {
   unbindSelection()
   try {
-    boundSelection = AcApDocManager.instance.curView.selectionSet
-    boundSelection.events.selectionAdded.addEventListener(syncSelection)
-    boundSelection.events.selectionRemoved.addEventListener(syncSelection)
+    const view = AcApDocManager.instance.curView
+    boundView = view
+    view.selectionSet.events.selectionAdded.addEventListener(syncSelection)
+    view.selectionSet.events.selectionRemoved.addEventListener(syncSelection)
+    view.editor.events.commandWillStart.addEventListener(onCommandWillStart)
+    view.editor.events.commandEnded.addEventListener(onCommandEnded)
   } catch {
-    boundSelection = null
+    boundView = null
   }
   syncSelection()
 }
 function unbindSelection() {
-  if (!boundSelection) return
-  boundSelection.events.selectionAdded.removeEventListener(syncSelection)
-  boundSelection.events.selectionRemoved.removeEventListener(syncSelection)
-  boundSelection = null
+  if (!boundView) return
+  boundView.selectionSet.events.selectionAdded.removeEventListener(syncSelection)
+  boundView.selectionSet.events.selectionRemoved.removeEventListener(syncSelection)
+  boundView.editor.events.commandWillStart.removeEventListener(onCommandWillStart)
+  boundView.editor.events.commandEnded.removeEventListener(onCommandEnded)
+  boundView = null
 }
 
 onMounted(() => {
@@ -385,7 +533,19 @@ onMounted(() => {
   AcApDocManager.instance.events.documentActivated.addEventListener(
     bindSelection
   )
+  window.addEventListener('resize', syncViewportWidth)
+  syncViewportWidth()
   bindSelection()
+  if (typeof MutationObserver !== 'undefined' && typeof document !== 'undefined') {
+    domModalObserver = new MutationObserver(scheduleSyncDomModals)
+    domModalObserver.observe(document.body, {
+      childList: true,
+      subtree: true,
+      attributes: true,
+      attributeFilter: ['style', 'hidden', 'class', 'aria-hidden']
+    })
+    syncDomModals()
+  }
 })
 
 onUnmounted(() => {
@@ -393,6 +553,10 @@ onUnmounted(() => {
   AcApDocManager.instance.events.documentActivated.removeEventListener(
     bindSelection
   )
+  window.removeEventListener('resize', syncViewportWidth)
+  domModalObserver?.disconnect()
+  domModalObserver = undefined
+  if (domModalRaf) cancelAnimationFrame(domModalRaf)
   unbindSelection()
   if (toastTimer) clearTimeout(toastTimer)
 })
@@ -675,19 +839,36 @@ onUnmounted(() => {
   transform: translateX(-50%);
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  height: 30px;
-  padding: 0 12px;
-  border: 0;
-  border-radius: 15px;
+  gap: 2px;
+  height: 32px;
+  padding: 0 6px;
+  border-radius: 16px;
   background: rgba(245, 158, 11, 0.94);
   color: #111827;
   font: inherit;
   font-size: 12px;
   font-weight: 700;
   box-shadow: 0 4px 14px rgba(0, 0, 0, 0.28);
-  cursor: pointer;
   pointer-events: auto;
+}
+
+.ml-tablet-selection-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 26px;
+  padding: 0 7px;
+  border: 0;
+  border-radius: 13px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.ml-tablet-selection-action:active {
+  background: rgba(17, 24, 39, 0.14);
 }
 
 .ml-tablet-selection-divider {

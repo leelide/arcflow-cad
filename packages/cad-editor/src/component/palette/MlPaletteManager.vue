@@ -1,6 +1,8 @@
 <template>
-  <el-config-provider :size="'small'">
+  <el-config-provider :size="isTabletMode ? 'default' : 'small'">
+    <!-- Desktop floating / dockable CAD palette -->
     <ml-tool-palette
+      v-if="!isTabletMode"
       class="ml-layer-manager"
       :style="paletteStyle"
       v-model="store.dialogs.layerManager"
@@ -11,103 +13,94 @@
       :bottom-offset="paletteOffsets.bottom"
     >
       <ml-overflow-tabs v-model="store.dialogs.activePaletteTab" :tabs="tabs">
-        <div
-          v-if="store.dialogs.activePaletteTab === 'layerManager'"
-          class="ml-layer-list-wrapper"
-        >
-          <ml-layer-list :editor="props.editor" />
-        </div>
-        <div
-          v-else-if="store.dialogs.activePaletteTab === 'entityProperties'"
-          class="ml-entity-properties-wrapper"
-        >
-          <ml-entity-properties
-            :entity-props-list="properties"
-            :entity-locked="propertyEntityLocked"
-            :editable="propertiesEditable"
-            :layer-names="propertyLayerNames"
+        <ml-palette-tab-body
+          :active-tab="store.dialogs.activePaletteTab"
+          :editor="props.editor"
+          :properties="properties"
+          :property-entity-locked="propertyEntityLocked"
+          :properties-editable="propertiesEditable"
+          :property-layer-names="propertyLayerNames"
+          :line-type-options="propertyLineTypeOptions"
+          :selected-block-actions="selectedBlockActions"
+          :active-plugin-palette="activePluginPalette"
+          :active-hosted-panel="activeHostedPanel"
+          @update-property="handleUpdateProperty"
+          @block-action="handleBlockQuickAction"
+        />
+      </ml-overflow-tabs>
+    </ml-tool-palette>
+
+    <!-- Tablet touch-native side/bottom sheet (always above floating controls) -->
+    <div
+      v-else-if="store.dialogs.layerManager"
+      class="ml-tablet-palette-host"
+      @click.self="closePalette"
+    >
+      <aside
+        class="ml-tablet-palette-sheet"
+        data-testid="tablet-palette-sheet"
+        role="region"
+        :aria-label="activeTabTitle"
+        @pointerdown.stop
+      >
+        <div class="ml-tablet-sheet-grabber" aria-hidden="true" />
+        <header class="ml-tablet-sheet-header">
+          <div class="ml-tablet-sheet-tabs" role="tablist">
+            <button
+              v-for="tab in tabs"
+              :key="tab.name"
+              type="button"
+              role="tab"
+              class="ml-tablet-sheet-tab"
+              :class="{
+                'is-active': store.dialogs.activePaletteTab === tab.name
+              }"
+              :aria-selected="store.dialogs.activePaletteTab === tab.name"
+              :data-testid="`tablet-palette-tab-${tab.name}`"
+              @click="store.dialogs.activePaletteTab = tab.name"
+            >
+              {{ tab.label }}
+            </button>
+          </div>
+          <button
+            type="button"
+            class="ml-tablet-sheet-close"
+            data-testid="tablet-palette-close"
+            :aria-label="t('main.tablet.close')"
+            @click="closePalette"
+          >
+            <svg
+              viewBox="0 0 24 24"
+              width="18"
+              height="18"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              aria-hidden="true"
+            >
+              <path d="M18 6 6 18M6 6l12 12" />
+            </svg>
+          </button>
+        </header>
+        <div class="ml-tablet-sheet-body">
+          <ml-palette-tab-body
+            :active-tab="store.dialogs.activePaletteTab"
+            :editor="props.editor"
+            :properties="properties"
+            :property-entity-locked="propertyEntityLocked"
+            :properties-editable="propertiesEditable"
+            :property-layer-names="propertyLayerNames"
             :line-type-options="propertyLineTypeOptions"
-            :block-actions="selectedBlockActions"
+            :selected-block-actions="selectedBlockActions"
+            :active-plugin-palette="activePluginPalette"
+            :active-hosted-panel="activeHostedPanel"
             @update-property="handleUpdateProperty"
             @block-action="handleBlockQuickAction"
           />
         </div>
-        <div
-          v-else-if="store.dialogs.activePaletteTab === 'countList'"
-          class="ml-count-list-wrapper"
-        >
-          <ml-count-list />
-        </div>
-        <div
-          v-else-if="store.dialogs.activePaletteTab === 'find'"
-          class="ml-find-palette-wrapper"
-        >
-          <ml-find-palette />
-        </div>
-        <div
-          v-else-if="store.dialogs.activePaletteTab === 'designReview'"
-          class="ml-design-review-wrapper"
-        >
-          <ml-design-review-palette />
-        </div>
-        <div
-          v-else-if="store.dialogs.activePaletteTab === 'measurements'"
-          class="ml-measurement-palette-wrapper"
-        >
-          <ml-measurement-palette />
-        </div>
-        <div
-          v-else-if="store.dialogs.activePaletteTab === 'missingResources'"
-          class="ml-missing-resources-wrapper"
-        >
-          <ml-missing-resources />
-        </div>
-        <div
-          v-else-if="store.dialogs.activePaletteTab === 'memoryProfile'"
-          class="ml-memory-profile-wrapper"
-        >
-          <ml-memory-profile />
-        </div>
-        <div
-          v-else-if="store.dialogs.activePaletteTab === 'openFileProfile'"
-          class="ml-open-file-profile-wrapper"
-        >
-          <ml-open-file-profile />
-        </div>
-        <div
-          v-else-if="store.dialogs.activePaletteTab === 'blocks'"
-          class="ml-blocks-palette-wrapper"
-        >
-          <ml-blocks-palette />
-        </div>
-        <div
-          v-else-if="store.dialogs.activePaletteTab === 'bdetect'"
-          class="ml-bdetect-palette-wrapper"
-        >
-          <ml-b-detect-palette />
-        </div>
-        <div
-          v-else-if="store.dialogs.activePaletteTab === 'bsearch'"
-          class="ml-bsearch-palette-wrapper"
-        >
-          <ml-b-search-palette />
-        </div>
-        <div
-          v-else-if="activePluginPalette"
-          :key="activePluginPalette.id"
-          class="ml-agent-palette-wrapper"
-        >
-          <ml-plugin-palette :palette="activePluginPalette" />
-        </div>
-        <div
-          v-else-if="activeHostedPanel"
-          :key="activeHostedPanel.tab"
-          class="ml-hosted-panel-wrapper"
-        >
-          <ml-hosted-panel :element="activeHostedPanel.element" />
-        </div>
-      </ml-overflow-tabs>
-    </ml-tool-palette>
+      </aside>
+    </div>
   </el-config-provider>
 </template>
 
@@ -139,7 +132,12 @@ import {
   mlPluginPaletteTitle,
   pluginUiRevision
 } from '../../app/pluginUi'
-import { useDocument, useSelectionSet, useViewerRect } from '../../composable'
+import {
+  useDocument,
+  useIsMobile,
+  useSelectionSet,
+  useViewerRect
+} from '../../composable'
 import { toolPaletteTabName, toolPaletteTitle } from '../../locale'
 import {
   buildLineTypeOptions,
@@ -154,20 +152,7 @@ import {
   type MlEntityPropertyUpdate,
   mlResolvePropertyEditTargets
 } from './entityPropertyEdit'
-import MlBDetectPalette from './MlBDetectPalette.vue'
-import MlBlocksPalette from './MlBlocksPalette.vue'
-import MlBSearchPalette from './MlBSearchPalette.vue'
-import MlCountList from './MlCountList.vue'
-import MlDesignReviewPalette from './MlDesignReviewPalette.vue'
-import MlEntityProperties from './MlEntityProperties.vue'
-import MlFindPalette from './MlFindPalette.vue'
-import MlHostedPanel from './MlHostedPanel.vue'
-import MlLayerList from './MlLayerList.vue'
-import MlMeasurementPalette from './MlMeasurementPalette.vue'
-import MlMemoryProfile from './MlMemoryProfile.vue'
-import MlMissingResources from './MlMissingResources.vue'
-import MlOpenFileProfile from './MlOpenFileProfile.vue'
-import MlPluginPalette from './MlPluginPalette.vue'
+import MlPaletteTabBody from './MlPaletteTabBody.vue'
 
 /**
  * Properties of palette manager component
@@ -180,8 +165,13 @@ interface Props {
 }
 
 const props = defineProps<Props>()
-const { locale } = useI18n()
+const { t, locale } = useI18n()
+const { isTabletMode } = useIsMobile()
 const containerRect = useViewerRect()
+
+function closePalette() {
+  store.dialogs.layerManager = false
+}
 
 const DEFAULT_WIDTH = 520
 const DEFAULT_HEIGHT = 500
@@ -220,7 +210,7 @@ const paletteStyle = computed(() => {
 })
 
 const syncPaletteToContainer = () => {
-  if (!store.dialogs.layerManager) return
+  if (isTabletMode.value || !store.dialogs.layerManager) return
 
   const paletteElement =
     document.querySelector<HTMLElement>('.ml-layer-manager')
@@ -525,111 +515,126 @@ function handleBlockQuickAction(action: MlBlockQuickActionKind) {
   z-index: 7;
 }
 
-.ml-bdetect-palette-wrapper,
-.ml-bsearch-palette-wrapper,
-.ml-layer-list-wrapper {
-  overflow: hidden;
-  width: 100%;
-  height: 100%;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
+.ml-tablet-palette-host {
+  position: absolute;
+  inset: 0;
+  z-index: 44;
+  pointer-events: none;
 }
 
-.ml-entity-properties-wrapper {
+.ml-tablet-palette-sheet {
+  pointer-events: auto;
+  position: absolute;
+  top: calc(64px + env(safe-area-inset-top, 0px));
+  right: 12px;
+  bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+  width: min(460px, calc(100vw - 24px));
+  max-width: 100%;
+  display: flex;
+  flex-direction: column;
   overflow: hidden;
-  width: 100%;
-  height: 100%;
+  border-radius: 18px;
+  background: var(--el-bg-color-overlay, #1d1e1f);
+  color: var(--el-text-color-primary, #e5eaf3);
+  border: 1px solid var(--el-border-color, #4c4d4f);
+  box-shadow: 0 18px 42px rgba(0, 0, 0, 0.42);
+}
+
+.ml-tablet-sheet-grabber {
+  display: none;
+}
+
+.ml-tablet-sheet-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 10px 8px 12px;
+  border-bottom: 1px solid var(--el-border-color-lighter, rgba(255, 255, 255, 0.1));
+  flex-shrink: 0;
+}
+
+.ml-tablet-sheet-tabs {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.ml-tablet-sheet-tabs::-webkit-scrollbar {
+  display: none;
+}
+
+.ml-tablet-sheet-tab {
+  flex: 0 0 auto;
+  height: 34px;
+  padding: 0 13px;
+  border: 1px solid var(--el-border-color-light, rgba(148, 163, 184, 0.25));
+  border-radius: 17px;
+  background: transparent;
+  color: var(--el-text-color-regular, #cfd3dc);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.ml-tablet-sheet-tab.is-active {
+  background: var(--el-color-primary, #409eff);
+  border-color: transparent;
+  color: #fff;
+}
+
+.ml-tablet-sheet-close {
+  flex: 0 0 auto;
+  width: 38px;
+  height: 38px;
+  border: 0;
+  border-radius: 19px;
+  background: var(--el-fill-color, rgba(148, 163, 184, 0.16));
+  color: var(--el-text-color-primary, #e5eaf3);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.ml-tablet-sheet-body {
+  flex: 1;
   min-height: 0;
   min-width: 0;
   display: flex;
   flex-direction: column;
-}
-
-.ml-count-list-wrapper {
   overflow: hidden;
-  width: 100%;
-  height: 100%;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
 }
 
-.ml-find-palette-wrapper {
-  overflow: hidden;
-  width: 100%;
-  height: 100%;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-}
+@media (max-width: 767px) {
+  .ml-tablet-palette-host {
+    pointer-events: auto;
+    background: rgba(2, 6, 23, 0.42);
+  }
 
-.ml-design-review-wrapper {
-  overflow: hidden;
-  width: 100%;
-  height: 100%;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-}
+  .ml-tablet-palette-sheet {
+    top: auto;
+    left: 8px;
+    right: 8px;
+    bottom: calc(8px + env(safe-area-inset-bottom, 0px));
+    width: auto;
+    height: min(74vh, calc(100% - 72px));
+    border-radius: 20px;
+  }
 
-.ml-measurement-palette-wrapper {
-  overflow: hidden;
-  width: 100%;
-  height: 100%;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-}
-
-.ml-missing-resources-wrapper {
-  overflow: hidden;
-  width: 100%;
-  height: 100%;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-}
-
-.ml-memory-profile-wrapper {
-  overflow: hidden;
-  width: 100%;
-  height: 100%;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-}
-
-.ml-open-file-profile-wrapper {
-  overflow: hidden;
-  width: 100%;
-  height: 100%;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-}
-
-.ml-blocks-palette-wrapper {
-  overflow: hidden;
-  width: 100%;
-  height: 100%;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-}
-
-.ml-agent-palette-wrapper,
-.ml-hosted-panel-wrapper {
-  overflow: hidden;
-  width: 100%;
-  height: 100%;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-}
-
-.ml-agent-palette-wrapper :deep(.cad-agent-panel-root) {
-  flex: 1;
-  min-height: 0;
+  .ml-tablet-sheet-grabber {
+    display: block;
+    width: 40px;
+    height: 4px;
+    border-radius: 2px;
+    background: rgba(148, 163, 184, 0.4);
+    margin: 8px auto 0;
+    flex-shrink: 0;
+  }
 }
 </style>

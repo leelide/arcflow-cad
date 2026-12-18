@@ -1,6 +1,297 @@
 <template>
   <div class="ml-layer-table-wrap">
+    <!-- Tablet touch-first card layout (zero horizontal scrolling) -->
+    <div v-if="isTabletMode" class="ml-layer-cards" data-testid="tablet-layer-cards">
+      <div class="ml-layer-cards-header">
+        <el-checkbox
+          :model-value="isAllOn"
+          :indeterminate="isSomeOn"
+          :disabled="readonly"
+          :aria-label="t('main.toolPalette.layerManager.layerList.on')"
+          @change="handleToggleAll"
+        >
+          <span class="ml-layer-cards-all-label">{{
+            t('main.toolPalette.layerManager.layerList.on')
+          }}</span>
+        </el-checkbox>
+        <span class="ml-layer-cards-count">{{ editableLayers.length }}</span>
+      </div>
+
+      <div
+        v-for="row in layers"
+        :key="getRowKey(row)"
+        class="ml-layer-card"
+        :class="{
+          'is-draft': row.isDraft,
+          'is-current': !row.isDraft && row.name === currentLayerName,
+          'is-selected': !row.isDraft && row.name === selectedLayerName
+        }"
+        @click="handleRowClick(row)"
+        @dblclick="handleRowDbClick(row)"
+      >
+        <!-- Inline draft creation row -->
+        <template v-if="row.isDraft">
+          <div class="ml-layer-card-draft-row">
+            <el-input
+              ref="draftInputRef"
+              :model-value="draftLayerName"
+              class="ml-layer-card-draft-input"
+              :disabled="readonly"
+              :placeholder="
+                t('main.toolPalette.layerManager.layerList.newLayerPlaceholder')
+              "
+              @click.stop
+              @update:model-value="emit('update:draftLayerName', $event)"
+              @keydown.enter.prevent="emit('draft-commit')"
+              @keydown.escape.prevent="emit('draft-cancel')"
+              @blur="emit('draft-commit')"
+            />
+            <button
+              type="button"
+              class="ml-layer-card-draft-btn is-confirm"
+              @mousedown.prevent
+              @click.stop="emit('draft-commit')"
+            >
+              {{ t('main.toolPalette.layerManager.prompts.confirm') }}
+            </button>
+            <button
+              type="button"
+              class="ml-layer-card-draft-btn"
+              @mousedown.prevent
+              @click.stop="emit('draft-cancel')"
+            >
+              {{ t('main.toolPalette.layerManager.prompts.cancel') }}
+            </button>
+          </div>
+        </template>
+
+        <!-- Layer row card -->
+        <template v-else>
+          <div class="ml-layer-card-main">
+            <div class="ml-layer-card-title-block">
+              <div class="ml-layer-card-name-row">
+                <span
+                  v-if="row.name === currentLayerName"
+                  class="ml-layer-card-current-badge"
+                  :title="t('main.toolPalette.layerManager.layerList.currentLayer')"
+                >
+                  {{ t('main.toolPalette.layerManager.layerList.currentLayer') }}
+                </span>
+                <span class="ml-layer-card-name">{{ row.name }}</span>
+              </div>
+              <button
+                v-if="
+                  row.name === selectedLayerName &&
+                  row.name !== currentLayerName &&
+                  !readonly
+                "
+                type="button"
+                class="ml-layer-card-set-current"
+                @click.stop="handleRowDbClick(row)"
+              >
+                {{ t('main.toolPalette.layerManager.toolbar.setCurrent') }}
+              </button>
+            </div>
+
+            <div class="ml-layer-card-toggles">
+              <button
+                type="button"
+                class="ml-layer-card-icon-btn"
+                :class="row.isOn ? 'is-on' : 'is-off'"
+                :disabled="readonly"
+                :title="t('main.toolPalette.layerManager.layerList.on')"
+                :aria-label="t('main.toolPalette.layerManager.layerList.on')"
+                :aria-pressed="row.isOn"
+                @click.stop="emitChange(row, 'on', !row.isOn)"
+              >
+                <span class="ml-layer-table-state-icon" :class="row.isOn ? 'is-on' : 'is-off'">
+                  <component :is="layerLight" />
+                </span>
+              </button>
+
+              <button
+                type="button"
+                class="ml-layer-card-icon-btn"
+                :class="row.isFrozen ? 'is-frozen' : 'is-unfrozen'"
+                :disabled="readonly"
+                :title="t('main.toolPalette.layerManager.layerList.freeze')"
+                :aria-label="t('main.toolPalette.layerManager.layerList.freeze')"
+                :aria-pressed="row.isFrozen"
+                @click.stop="emitChange(row, 'frozen', !row.isFrozen)"
+              >
+                <span
+                  class="ml-layer-table-state-icon"
+                  :class="row.isFrozen ? 'is-frozen' : 'is-unfrozen'"
+                >
+                  <component :is="layerSnow" v-if="row.isFrozen" />
+                  <component :is="layerThawed" v-else />
+                </span>
+              </button>
+
+              <button
+                type="button"
+                class="ml-layer-card-icon-btn"
+                :class="row.isLocked ? 'is-locked' : 'is-unlocked'"
+                :disabled="readonly"
+                :title="t('main.toolPalette.layerManager.layerList.lock')"
+                :aria-label="t('main.toolPalette.layerManager.layerList.lock')"
+                :aria-pressed="row.isLocked"
+                @click.stop="emitChange(row, 'locked', !row.isLocked)"
+              >
+                <span
+                  class="ml-layer-table-state-icon"
+                  :class="row.isLocked ? 'is-locked' : 'is-unlocked'"
+                >
+                  <component :is="layerLocker" v-if="row.isLocked" />
+                  <component :is="layerUnlocked" v-else />
+                </span>
+              </button>
+
+              <button
+                type="button"
+                class="ml-layer-card-icon-btn"
+                :disabled="readonly"
+                :title="t('main.toolPalette.layerManager.layerList.plot')"
+                :aria-label="t('main.toolPalette.layerManager.layerList.plot')"
+                :aria-pressed="row.isPlottable"
+                @click.stop="emitChange(row, 'plottable', !row.isPlottable)"
+              >
+                <span
+                  class="ml-layer-table-state-icon ml-layer-table-plot-icon"
+                  :class="row.isPlottable ? 'is-plottable' : 'is-no-plot'"
+                >
+                  <component :is="layerPlot" v-if="row.isPlottable" />
+                  <component :is="layerNoPlot" v-else />
+                </span>
+              </button>
+
+              <button
+                type="button"
+                class="ml-layer-card-color-btn"
+                :disabled="readonly"
+                :title="formatLayerColorName(row)"
+                :aria-label="t('main.toolPalette.layerManager.layerList.color')"
+                @click.stop="openColorPicker(row)"
+              >
+                <span
+                  class="ml-layer-table-color-swatch"
+                  :style="{ backgroundColor: row.cssColor }"
+                />
+              </button>
+            </div>
+          </div>
+
+          <div class="ml-layer-card-details">
+            <div class="ml-layer-card-prop">
+              <span class="ml-layer-card-prop-label">{{
+                t('main.toolPalette.layerManager.layerList.linetype')
+              }}</span>
+              <span v-if="readonly" class="ml-layer-card-prop-val">{{
+                row.linetype
+              }}</span>
+              <div
+                v-else-if="
+                  editingCell?.rowName === row.name &&
+                  editingCell?.field === 'linetype'
+                "
+                class="ml-layer-card-inline-select"
+                @click.stop
+              >
+                <MlLineTypeSelect
+                  ref="linetypeSelectRef"
+                  :model-value="row.linetype"
+                  @change="onLinetypeCommit(row, $event)"
+                  @visible-change="onEditorVisibleChange"
+                />
+              </div>
+              <button
+                v-else
+                type="button"
+                class="ml-layer-card-prop-btn"
+                @click.stop="beginEdit(row, 'linetype')"
+              >
+                {{ row.linetype }}
+              </button>
+            </div>
+
+            <div class="ml-layer-card-prop">
+              <span class="ml-layer-card-prop-label">{{
+                t('main.toolPalette.layerManager.layerList.lineweight')
+              }}</span>
+              <span v-if="readonly" class="ml-layer-card-prop-val">{{
+                formatLineWeightLabel(row.lineWeight)
+              }}</span>
+              <div
+                v-else-if="
+                  editingCell?.rowName === row.name &&
+                  editingCell?.field === 'lineWeight'
+                "
+                class="ml-layer-card-inline-select"
+                @click.stop
+              >
+                <MlLineWeightSelect
+                  :model-value="row.lineWeight"
+                  :placeholder="
+                    t('main.toolPalette.layerManager.layerList.lineWeightDefault')
+                  "
+                  @change="onLineWeightCommit(row, $event)"
+                  @visible-change="onEditorVisibleChange"
+                />
+              </div>
+              <button
+                v-else
+                type="button"
+                class="ml-layer-card-prop-btn"
+                @click.stop="beginEdit(row, 'lineWeight')"
+              >
+                {{ formatLineWeightLabel(row.lineWeight) }}
+              </button>
+            </div>
+
+            <div class="ml-layer-card-prop ml-layer-card-prop--compact">
+              <span class="ml-layer-card-prop-label">{{
+                t('main.toolPalette.layerManager.layerList.transparency')
+              }}</span>
+              <span v-if="readonly" class="ml-layer-card-prop-val">{{
+                row.transparency
+              }}</span>
+              <input
+                v-else
+                class="ml-layer-card-mini-input"
+                :value="row.transparency"
+                @click.stop
+                @change="
+                  emitChange(row, 'transparency', inputEventValue($event))
+                "
+              />
+            </div>
+
+            <div
+              v-if="row.name === selectedLayerName || row.description"
+              class="ml-layer-card-prop ml-layer-card-prop--wide"
+            >
+              <span class="ml-layer-card-prop-label">{{
+                t('main.toolPalette.layerManager.layerList.description')
+              }}</span>
+              <span v-if="readonly" class="ml-layer-card-prop-val">{{
+                row.description
+              }}</span>
+              <input
+                v-else
+                class="ml-layer-card-desc-input"
+                :value="row.description"
+                @click.stop
+                @change="emitChange(row, 'description', inputEventValue($event))"
+              />
+            </div>
+          </div>
+        </template>
+      </div>
+    </div>
+
+    <!-- Desktop spreadsheet table -->
     <el-table
+      v-else
       :data="layers"
       class="ml-layer-table"
       border
@@ -367,6 +658,7 @@ import { ElCheckbox, ElInput, ElTable, ElTableColumn } from 'element-plus'
 import { computed, nextTick, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
+import { useIsMobile } from '../../composable'
 import { colorName } from '../../locale'
 import {
   layerLight,
@@ -432,6 +724,7 @@ const emit = defineEmits<{
 }>()
 
 const { t } = useI18n()
+const { isTabletMode } = useIsMobile()
 const draftInputRef = ref<InputInstance>()
 const linetypeSelectRef = ref<{ open?: () => void } | null>(null)
 const colorDialogVisible = ref(false)
@@ -904,5 +1197,229 @@ html.dark
 
 .ml-layer-table .ml-layer-table-row--draft > td.el-table__cell {
   background-color: var(--el-fill-color-light);
+}
+
+.ml-layer-cards {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px 12px 14px;
+}
+
+.ml-layer-cards-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 2px 4px;
+}
+
+.ml-layer-cards-all-label {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.ml-layer-cards-count {
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
+}
+
+.ml-layer-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--el-border-color-lighter);
+  background: var(--el-fill-color-blank, rgba(255, 255, 255, 0.03));
+  cursor: pointer;
+}
+
+.ml-layer-card.is-selected {
+  border-color: var(--el-color-primary);
+  background: rgba(64, 158, 255, 0.1);
+}
+
+.ml-layer-card.is-current {
+  box-shadow: inset 3px 0 0 var(--el-color-primary);
+}
+
+.ml-layer-card-main {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.ml-layer-card-title-block {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.ml-layer-card-name-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.ml-layer-card-current-badge {
+  flex: 0 0 auto;
+  padding: 2px 7px;
+  border-radius: 10px;
+  background: var(--el-color-primary);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.ml-layer-card-name {
+  font-size: 14px;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ml-layer-card-set-current {
+  align-self: flex-start;
+  height: 26px;
+  padding: 0 10px;
+  border: 1px solid var(--el-color-primary);
+  border-radius: 13px;
+  background: transparent;
+  color: var(--el-color-primary);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.ml-layer-card-toggles {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 4px;
+}
+
+.ml-layer-card-icon-btn,
+.ml-layer-card-color-btn {
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border-radius: 9px;
+  border: 1px solid var(--el-border-color-lighter);
+  background: var(--el-fill-color-light);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.ml-layer-card-icon-btn:disabled,
+.ml-layer-card-color-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.ml-layer-card-details {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  padding-top: 6px;
+  border-top: 1px solid var(--el-border-color-extra-light, rgba(255, 255, 255, 0.06));
+}
+
+.ml-layer-card-prop {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  font-size: 12px;
+}
+
+.ml-layer-card-prop--wide {
+  flex: 1 1 100%;
+}
+
+.ml-layer-card-prop-label {
+  color: var(--el-text-color-secondary);
+  font-size: 11px;
+  flex-shrink: 0;
+}
+
+.ml-layer-card-prop-btn {
+  height: 28px;
+  max-width: 150px;
+  padding: 0 8px;
+  border: 1px solid var(--el-border-color-lighter);
+  border-radius: 7px;
+  background: transparent;
+  color: var(--el-text-color-primary);
+  font: inherit;
+  font-size: 12px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.ml-layer-card-inline-select {
+  min-width: 128px;
+}
+
+.ml-layer-card-mini-input,
+.ml-layer-card-desc-input {
+  height: 28px;
+  padding: 0 8px;
+  border: 1px solid var(--el-border-color-lighter);
+  border-radius: 7px;
+  background: var(--el-fill-color-blank);
+  color: var(--el-text-color-primary);
+  font: inherit;
+  font-size: 12px;
+  box-sizing: border-box;
+}
+
+.ml-layer-card-mini-input {
+  width: 64px;
+  text-align: center;
+}
+
+.ml-layer-card-desc-input {
+  flex: 1;
+  min-width: 0;
+}
+
+.ml-layer-card-draft-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.ml-layer-card-draft-input {
+  flex: 1;
+  min-width: 0;
+}
+
+.ml-layer-card-draft-btn {
+  height: 32px;
+  padding: 0 12px;
+  border: 1px solid var(--el-border-color);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--el-text-color-primary);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.ml-layer-card-draft-btn.is-confirm {
+  background: var(--el-color-primary);
+  border-color: transparent;
+  color: #fff;
 }
 </style>

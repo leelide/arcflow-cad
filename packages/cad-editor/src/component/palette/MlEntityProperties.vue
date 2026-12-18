@@ -1,5 +1,8 @@
 <template>
-  <div class="ml-entity-properties">
+  <div
+    class="ml-entity-properties"
+    :class="{ 'is-tablet-properties': isTabletMode }"
+  >
     <!-- Dropdown for multiple entities -->
     <div
       v-if="entityPropsList && entityPropsList.length > 1"
@@ -105,6 +108,7 @@
               <span
                 :title="formatDisplayValue(row)"
                 class="ml-readonly-value"
+                @click="isTabletMode && copyReadonlyValue(row)"
                 @dblclick="copyReadonlyValue(row)"
               >
                 {{ formatDisplayValue(row) }}
@@ -271,6 +275,7 @@ import {
 import { computed, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
+import { useIsMobile } from '../../composable'
 import { colorName, entityPropEnum, entityPropName } from '../../locale'
 import {
   MlColorDropdown,
@@ -286,6 +291,7 @@ import type {
 import type { MlEntityPropertyUpdate } from './entityPropertyEdit'
 
 const { t } = useI18n()
+const { isTabletMode } = useIsMobile()
 
 /* ================= props / emits ================= */
 
@@ -791,5 +797,57 @@ function onPropertyChange(row: MlDisplayPropertyRow, newValue: unknown) {
   font-style: italic;
   font-size: 0.875rem;
   padding: 0.5rem;
+}
+
+.ml-entity-properties.is-tablet-properties {
+  padding: 10px 12px 18px;
+}
+
+.ml-entity-properties.is-tablet-properties .ml-entity-block-actions {
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.ml-entity-properties.is-tablet-properties
+  .ml-entity-block-actions
+  :deep(.el-button) {
+  min-height: 36px;
+  padding: 0 12px;
+  border-radius: 10px;
+}
+
+.ml-entity-properties.is-tablet-properties
+  .ml-entity-properties-table
+  :deep(.el-table__cell) {
+  padding: 8px 6px;
+}
+
+.ml-entity-properties.is-tablet-properties .ml-cell-label {
+  white-space: normal;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+  font-size: 13px;
+}
+
+.ml-entity-properties.is-tablet-properties .ml-cell-value {
+  font-size: 13px;
+  white-space: normal;
+}
+
+.ml-entity-properties.is-tablet-properties
+  .ml-cell-value
+  :deep(.el-input__wrapper),
+.ml-entity-properties.is-tablet-properties
+  .ml-cell-value
+  :deep(.el-select__wrapper),
+.ml-entity-properties.is-tablet-properties
+  .ml-cell-value
+  :deep(.ml-lineweight-select__trigger) {
+  min-height: 34px;
+}
+
+.ml-entity-properties.is-tablet-properties .ml-no-entity-selected {
+  padding: 28px 16px;
+  font-size: 14px;
 }
 </style>

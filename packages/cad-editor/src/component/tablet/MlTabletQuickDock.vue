@@ -1,5 +1,5 @@
 <template>
-  <div class="ml-tablet-quick-wrap">
+  <div v-if="!suppressed" class="ml-tablet-quick-wrap">
     <!-- Collapsed compact pill to restore quick CAD toolbar -->
     <button
       v-if="collapsed"
@@ -359,7 +359,14 @@ import {
   AcEdOpenMode,
   AcEdViewMode
 } from '@mlightcad/cad-simple-viewer'
-import { type Component, computed, onMounted, onUnmounted, ref } from 'vue'
+import {
+  type Component,
+  computed,
+  onMounted,
+  onUnmounted,
+  ref,
+  watch
+} from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import { markComponentConfigRaw } from '../../composable/markComponentConfigRaw'
@@ -373,9 +380,18 @@ interface DockItem {
   paths?: string[]
 }
 
-const props = withDefaults(defineProps<{ openMode?: AcEdOpenMode }>(), {
-  openMode: AcEdOpenMode.Write
-})
+const props = withDefaults(
+  defineProps<{
+    openMode?: AcEdOpenMode
+    suppressed?: boolean
+    closeGuideTick?: number
+  }>(),
+  {
+    openMode: AcEdOpenMode.Write,
+    suppressed: false,
+    closeGuideTick: 0
+  }
+)
 
 const { t } = useI18n()
 
@@ -535,6 +551,20 @@ onMounted(() => {
   )
   bindViewEvents()
 })
+
+watch(
+  () => props.suppressed,
+  hidden => {
+    if (hidden) guideOpen.value = false
+  }
+)
+
+watch(
+  () => props.closeGuideTick,
+  () => {
+    guideOpen.value = false
+  }
+)
 
 onUnmounted(() => {
   AcApDocManager.instance.events.documentActivated.removeEventListener(

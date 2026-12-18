@@ -110,6 +110,37 @@ test.describe('ArcFlow Landing & Tablet Mode', () => {
     const deselectChip = page.getByTestId('tablet-deselect-chip')
     await expect(deselectChip).toBeVisible()
 
+    // 1-tap Properties on selection chip opens uncluttered Tablet Sheet & hides Radial Disc
+    await page.getByTestId('tablet-selection-properties').click()
+    const sheet = page.getByTestId('tablet-palette-sheet')
+    await expect(sheet).toBeVisible()
+    await expect(
+      sheet.locator('.ml-entity-properties.is-tablet-properties')
+    ).toBeVisible()
+    const sheetBox = await sheet.boundingBox()
+    expect(sheetBox?.y ?? 0).toBeGreaterThanOrEqual(56)
+    await expect(hub).toHaveCount(0)
+    await expect(page.getByTestId('tablet-selection-chip')).toHaveCount(0)
+
+    // Switch to Layer Manager tab inside Tablet Sheet -> renders touch Layer Cards without horizontal overflow
+    await page.getByTestId('tablet-palette-tab-layerManager').click()
+    await expect(page.getByTestId('tablet-layer-cards')).toBeVisible()
+    const cardOverflow = await page
+      .getByTestId('tablet-layer-cards')
+      .evaluate(el => el.scrollWidth - el.clientWidth)
+    expect(cardOverflow).toBeLessThanOrEqual(2)
+
+    // On narrower tablet viewport (< 960px), opening Palette Sheet also hides left Quick Dock
+    await page.setViewportSize({ width: 700, height: 900 })
+    await expect(page.getByTestId('tablet-quick-dock')).toHaveCount(0)
+    await page.setViewportSize({ width: 1280, height: 720 })
+
+    // Closing Tablet Sheet restores Radial Disc & Selection Chip cleanly
+    await page.getByTestId('tablet-palette-close').click()
+    await expect(sheet).toHaveCount(0)
+    await expect(hub).toBeVisible()
+    await expect(deselectChip).toBeVisible()
+
     // 1-tap deselect chip clears selection cleanly
     await deselectChip.click()
     await expect(hub).toHaveAttribute('data-disc-mode', 'draw')
@@ -268,16 +299,18 @@ test.describe('ArcFlow Landing & Tablet Mode', () => {
       manager.curView.selectionSet.clear()
       manager.sendStringToExecute('line')
     })
-    await expect(hub).toHaveAttribute('data-disc-mode', 'command')
-
     // Dismiss the built-in first-run touch point-pick tip dialog if shown
+    // (Floating controls stay hidden behind the tutorial dialog and reappear after)
     const gotItBtn = page.getByRole('button', { name: /^(Got it|知道了)$/ })
     try {
       await gotItBtn.waitFor({ state: 'visible', timeout: 3000 })
+      await expect(hub).toHaveCount(0)
       await gotItBtn.click()
     } catch {
       // Tip dialog may already be suppressed
     }
+
+    await expect(hub).toHaveAttribute('data-disc-mode', 'command')
 
     // Never auto-focus any text <input> during LINE (prevents OS soft keyboard popup)
     const focusedTagDuringLine = await page.evaluate(
