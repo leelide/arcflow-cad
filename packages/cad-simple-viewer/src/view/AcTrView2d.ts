@@ -272,12 +272,16 @@ export class AcTrView2d extends AcEdBaseView {
   /** The 3D scene containing all CAD entities organized by layouts and layers */
   private _scene: AcTrScene
   /** Flag indicating if the WebGL scene needs to be re-rendered */
-  private _isDirty: boolean
+  private _isDirtyState = false
   private _sceneRenderCount = 0
   private _sceneRenderFailureCount = 0
   private _entityGeometryFailureCount = 0
   /** Flag indicating if CSS2D / HTML overlays need a CSS2DRenderer pass */
-  private _htmlDirty: boolean
+  private _htmlDirtyState = false
+  /** True when HUD overlays (UCS icon / ViewCube) need a sync on next frame. */
+  private _hudDirty = false
+  /** True while pan/zoom navigation is actively dropping tablet pixel ratio. */
+  private _isNavigatingPixelRatio = false
   /** Performance monitoring statistics display */
   private _stats: Stats
   /** Map of missing raster images during rendering */
@@ -826,7 +830,7 @@ export class AcTrView2d extends AcEdBaseView {
       this.setCalculateSizeCallback(options.calculateSizeCallback)
     }
 
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))
+    renderer.setPixelRatio(this.resolveTargetPixelRatio(false))
     renderer.setSize(this.width, this.height)
 
     this._renderer = new AcTrRenderer(renderer)
@@ -948,6 +952,9 @@ export class AcTrView2d extends AcEdBaseView {
       }
       if (args.key === 'isShowViewCubeCompass' || args.key === 'uiMode') {
         this._viewCubeCompassController?.sync()
+        this.syncRendererPixelRatio(this._isNavigatingPixelRatio)
+        this._hudDirty = true
+        this.scheduleAnimationFrame()
       }
       if (
         args.key === 'gridEnabled' ||
@@ -1812,6 +1819,56 @@ export class AcTrView2d extends AcEdBaseView {
    *
    * @returns True if the WebGL view is dirty and needs re-rendering
    */
+  private get _isDirty(): boolean {
+    return this._isDirtyState
+  }
+
+  private set _isDirty(value: boolean) {
+    this._isDirtyState = value
+    if (value) {
+      this._hudDirty = true
+      this.scheduleAnimationFrame()
+    }
+  }
+
+  private get _htmlDirty(): boolean {
+    return this._htmlDirtyState
+  }
+
+  private set _htmlDirty(value: boolean) {
+    this._htmlDirtyState = value
+    if (value) {
+      this._hudDirty = true
+      this.scheduleAnimationFrame()
+    }
+  }
+
+  private scheduleAnimationFrame(): void {
+    if (this._viewDisposed || this._rafId != null) return
+    if (typeof requestAnimationFrame !== 'function') return
+    this._rafId = requestAnimationFrame(this.animate)
+  }
+
+  private resolveTargetPixelRatio(navigating: boolean): number {
+    const dpr = typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1
+    if (acedIsHandheldDevice() || acedIsMobileOrPadUi()) {
+      return navigating ? 1 : Math.min(dpr, 1.35)
+    }
+    return Math.min(dpr, 2)
+  }
+
+  private syncRendererPixelRatio(navigating = false): void {
+    this._isNavigatingPixelRatio = navigating
+    const threeRenderer = this._renderer?.internalRenderer
+    if (!threeRenderer) return
+    const target = this.resolveTargetPixelRatio(navigating)
+    if (Math.abs(threeRenderer.getPixelRatio() - target) < 0.01) return
+    threeRenderer.setPixelRatio(target)
+    threeRenderer.setSize(this.width, this.height, false)
+    this._renderer.updateLineResolution(this.width, this.height)
+    this._isDirty = true
+  }
+
   get isDirty() {
     return this._isDirty
   }
@@ -5425,6 +5482,7 @@ export class AcTrView2d extends AcEdBaseView {
     this._renderer?.setSize(this.width, this.height)
     this._css2dRenderer?.setSize(this.width, this.height)
     this._layoutViewManager?.resize(this.width, this.height)
+    this.syncRendererPixelRatio(this._isNavigatingPixelRatio)
     this._isDirty = true
     this.events.viewResize.dispatch({
       width: this.width,
@@ -5437,18 +5495,27 @@ export class AcTrView2d extends AcEdBaseView {
   }
 
   private animate = () => {
-    this._rafId = requestAnimationFrame(this.animate)
+    this._rafId = null
+    if (this._viewDisposed) return
 
-    this.events.renderFrame.dispatch({
-      render: this._renderer,
-      camera: this.internalCamera
-    })
-    this._ucsIconOverlay?.update(this)
-    this._ucsIconController?.sync()
-    this._viewCubeCompassController?.sync()
+    const hasRenderFrameListeners = this.events.renderFrame.listenerCount > 0
+    if (hasRenderFrameListeners) {
+      this.events.renderFrame.dispatch({
+        render: this._renderer,
+        camera: this.internalCamera
+      })
+    }
 
     const stillLoading = this._numOfEntitiesToProcess > 0
     const sceneBusy = stillLoading || this._pendingGeometryJobs > 0
+
+    if (this._isDirty || this._htmlDirty || this._hudDirty) {
+      this._ucsIconOverlay?.update(this)
+      this._ucsIconController?.sync()
+      this._viewCubeCompassController?.sync()
+      this._hudDirty = false
+    }
+
     // Headless non-progressive (`cooperativeYield` false): skip WebGL until
     // idle. Export reads scene batches, not the framebuffer, and software
     // WebGL + uncapped rAF spent most of open time rasterizing. Interactive
@@ -5456,68 +5523,84 @@ export class AcTrView2d extends AcEdBaseView {
     // below so each glyph completion does not redraw the full scene.
     const deferRenderWhileLoading =
       !this._progressiveRendering && !this._cooperativeYield && sceneBusy
-    if (!this._isDirty && !this._htmlDirty && !sceneBusy) {
-      return
-    }
-    if (deferRenderWhileLoading) return
-    if (!this._isDirty && !this._htmlDirty) return
 
-    // Mid-open throttle: progressive convert paints, and interactive
-    // non-progressive paints while the scene is still busy. Camera changes
-    // set `_progressivePaintUrgent` so pan/zoom still redraw now.
-    const countMidOpenPaint = this.shouldCountMidOpenPaint(
-      stillLoading,
-      sceneBusy
-    )
-    const throttleOpenPaint =
-      this._isDirty && !this._progressivePaintUrgent && countMidOpenPaint
-    if (throttleOpenPaint) {
-      const intervalMs = this._progressiveRendering
-        ? AcTrView2d.PROGRESSIVE_OPEN_PAINT_INTERVAL_MS
-        : this._backgroundTextLoading && !stillLoading
-          ? AcTrView2d.TEXT_STREAM_PAINT_INTERVAL_MS
-          : AcTrView2d.NON_PROGRESSIVE_OPEN_PAINT_INTERVAL_MS
-      if (performance.now() - this._lastProgressivePaintAt < intervalMs) {
+    if (this._isDirty || this._htmlDirty) {
+      if (deferRenderWhileLoading) {
+        this.scheduleAnimationFrame()
         return
       }
+
+      // Mid-open throttle: progressive convert paints, and interactive
+      // non-progressive paints while the scene is still busy. Camera changes
+      // set `_progressivePaintUrgent` so pan/zoom still redraw now.
+      const countMidOpenPaint = this.shouldCountMidOpenPaint(
+        stillLoading,
+        sceneBusy
+      )
+      const throttleOpenPaint =
+        this._isDirty && !this._progressivePaintUrgent && countMidOpenPaint
+      if (throttleOpenPaint) {
+        const intervalMs = this._progressiveRendering
+          ? AcTrView2d.PROGRESSIVE_OPEN_PAINT_INTERVAL_MS
+          : this._backgroundTextLoading && !stillLoading
+            ? AcTrView2d.TEXT_STREAM_PAINT_INTERVAL_MS
+            : AcTrView2d.NON_PROGRESSIVE_OPEN_PAINT_INTERVAL_MS
+        if (performance.now() - this._lastProgressivePaintAt < intervalMs) {
+          this.scheduleAnimationFrame()
+          return
+        }
+      }
+
+      let needsRedraw = false
+      if (this._isDirty) {
+        if (countMidOpenPaint) {
+          this._progressivePaintCount++
+          this._lastProgressivePaintAt = performance.now()
+          this._progressivePaintUrgent = false
+        }
+        try {
+          const layoutView = this._layoutViewManager.activeLayoutView
+          if (layoutView) {
+            needsRedraw = layoutView.render(this._scene)
+            this._sceneRenderCount++
+          }
+        } catch (error) {
+          this._sceneRenderFailureCount++
+          throw error
+        }
+      }
+      // Camera / WebGL dirty also reprojects CSS2D overlays. HTML-only dirty
+      // skips the WebGL pass so measurement badges and markup DOM can update
+      // without clearing and redrawing the drawing.
+      if (this.internalCamera && (this._isDirty || this._htmlDirty)) {
+        this._css2dRenderer.render(
+          this._scene.internalScene,
+          this.internalCamera
+        )
+      }
+      this._stats?.update()
+      // Do not re-dirty every frame during progressive open — paint is throttled
+      // from geometry batches to keep total open time down. Counter hitting 0
+      // still forces a final dirty in decreaseNumOfEntitiesToProcess().
+      this._isDirtyState = needsRedraw
+      this._htmlDirtyState = false
     }
 
-    let needsRedraw = false
-    if (this._isDirty) {
-      if (countMidOpenPaint) {
-        this._progressivePaintCount++
-        this._lastProgressivePaintAt = performance.now()
-        this._progressivePaintUrgent = false
-      }
-      try {
-        const layoutView = this._layoutViewManager.activeLayoutView
-        if (layoutView) {
-          needsRedraw = layoutView.render(this._scene)
-          this._sceneRenderCount++
-        }
-      } catch (error) {
-        this._sceneRenderFailureCount++
-        throw error
-      }
+    // Demand-driven animation loop: stay asleep with zero idle CPU/GPU cost
+    // unless another frame is dirty, mid-load, or a renderFrame consumer is
+    // actively registered (e.g. MText caret blink).
+    if (
+      this._isDirtyState ||
+      this._htmlDirtyState ||
+      sceneBusy ||
+      hasRenderFrameListeners
+    ) {
+      this.scheduleAnimationFrame()
     }
-    // Camera / WebGL dirty also reprojects CSS2D overlays. HTML-only dirty
-    // skips the WebGL pass so measurement badges and markup DOM can update
-    // without clearing and redrawing the drawing.
-    if (this.internalCamera && (this._isDirty || this._htmlDirty)) {
-      this._css2dRenderer.render(this._scene.internalScene, this.internalCamera)
-    }
-    this._stats?.update()
-    // Do not re-dirty every frame during progressive open — paint is throttled
-    // from geometry batches to keep total open time down. Counter hitting 0
-    // still forces a final dirty in decreaseNumOfEntitiesToProcess().
-    this._isDirty = needsRedraw
-    this._htmlDirty = false
   }
 
   private startAnimationLoop() {
-    if (this._rafId == null) {
-      this._rafId = requestAnimationFrame(this.animate)
-    }
+    this.scheduleAnimationFrame()
   }
 
   /**
@@ -5533,6 +5616,9 @@ export class AcTrView2d extends AcEdBaseView {
         this.width,
         this.height
       )
+      layoutView.onNavigationStateChange = navigating => {
+        this.syncRendererPixelRatio(navigating)
+      }
       layoutView.events.viewChanged.addEventListener(() => {
         this._progressiveOpenFit.onLayoutViewChanged()
         this._isDirty = true

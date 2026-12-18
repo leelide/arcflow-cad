@@ -86,6 +86,7 @@ export const ML_UI_Z_NOTIFICATION = 48
 
 /** Whether the current viewport matches the narrow mobile UI layout. */
 export function acedIsMobileUiLayout(): boolean {
+  if (typeof window === 'undefined') return false
   return window.matchMedia?.(ML_UI_MOBILE_MEDIA_QUERY).matches ?? false
 }
 
@@ -97,6 +98,7 @@ export const ML_UI_COMPACT_MEDIA_QUERY = `(max-width: ${ML_UI_COMPACT_MAX_WIDTH}
 
 /** Whether the current viewport matches the compact app-shell layout. */
 export function acedIsCompactUiLayout(): boolean {
+  if (typeof window === 'undefined') return false
   return window.matchMedia?.(ML_UI_COMPACT_MEDIA_QUERY).matches ?? false
 }
 
@@ -124,6 +126,7 @@ export function acedIsHandheldDevice(): boolean {
   const nav = navigator as Navigator & { msMaxTouchPoints?: number }
   if (MOBILE_OR_PAD_UA.test(nav.userAgent || '')) return true
   if (nav.platform === 'MacIntel' && (nav.maxTouchPoints ?? 0) > 1) return true
+  if (typeof window === 'undefined') return false
   return window.matchMedia?.(ML_UI_COARSE_POINTER_MEDIA_QUERY).matches ?? false
 }
 

@@ -75,6 +75,7 @@ export interface AcEdMobileCommandChromeState {
  * Thin editor-facing wrapper around {@link AcUiMobileSessionPanel}.
  */
 export class AcEdMobileCommandChrome {
+  private readonly host: HTMLElement
   private readonly panel: AcUiMobileSessionPanel
   private localeUnsub?: () => void
 
@@ -82,6 +83,7 @@ export class AcEdMobileCommandChrome {
    * @param host - View container that receives the overlay (and CSS variables).
    */
   constructor(host: HTMLElement) {
+    this.host = host
     this.panel = new AcUiMobileSessionPanel({
       host,
       isPhoneLayout: acedIsMobileUiLayout,
@@ -106,6 +108,16 @@ export class AcEdMobileCommandChrome {
   /** Whether the mobile numeric keypad drawer is open for distance/angle entry. */
   get isNumpadOpen(): boolean {
     return this.panel.isNumpadOpen
+  }
+
+  /** Whether the current mobile session prompt accepts CAD keypad distance/coord input. */
+  get canOpenNumericPad(): boolean {
+    return this.panel.canOpenNumericPad
+  }
+
+  /** Opens the CAD numeric keypad drawer for the active point/distance prompt. */
+  openNumericPad(): boolean {
+    return this.panel.openNumericPad()
   }
 
   /**
@@ -144,6 +156,7 @@ export class AcEdMobileCommandChrome {
         onSubmitInput: callbacks.onSubmitInput
       }
     )
+    this.notifyChromeStateChanged()
   }
 
   /**
@@ -166,6 +179,7 @@ export class AcEdMobileCommandChrome {
         enabled: kw.enabled
       }))
     })
+    this.notifyChromeStateChanged()
   }
 
   /**
@@ -192,6 +206,19 @@ export class AcEdMobileCommandChrome {
   /** Hides the chrome and clears session callbacks. */
   hide(): void {
     this.panel.hide()
+    this.notifyChromeStateChanged()
+  }
+
+  private notifyChromeStateChanged(): void {
+    if (typeof CustomEvent === 'undefined') return
+    this.host.dispatchEvent(
+      new CustomEvent('ml-mobile-chrome-change', {
+        detail: {
+          isOpen: this.isOpen,
+          canOpenNumericPad: this.canOpenNumericPad
+        }
+      })
+    )
   }
 
   /** Removes DOM and locale listeners. */

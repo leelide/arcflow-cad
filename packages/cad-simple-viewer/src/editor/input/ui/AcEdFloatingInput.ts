@@ -139,6 +139,15 @@ export class AcEdFloatingInput<T> extends AcEdFloatingMessage {
   private pendingTouchPreciseFinger: { x: number; y: number } | null = null
   /** `requestAnimationFrame` id for {@link pendingTouchPreciseFinger}, or null. */
   private touchPreciseRafId: number | null = null
+  /** Pending mouse/pen client sample coalesced to one update per animation frame. */
+  private pendingPointerSample: {
+    x: number
+    y: number
+    isPen: boolean
+    isPressed: boolean
+  } | null = null
+  /** `requestAnimationFrame` id for {@link pendingPointerSample}, or null. */
+  private pointerSampleRafId: number | null = null
   /**
    * When true, the configured mouse/pen selection gesture landed on this
    * prompt's canvas, so the following click may commit. Touch never sets this:
@@ -408,6 +417,8 @@ export class AcEdFloatingInput<T> extends AcEdFloatingMessage {
     window.removeEventListener('touchmove', this.boundOnTouchMove)
     window.removeEventListener('touchend', this.boundOnTouchEnd)
     this.releaseTouchCapture()
+    this.cancelTouchPreciseSchedule()
+    this.cancelPendingPointerSample()
     this.activePenPointerId = -1
     this.touchSession.cancel()
     this.hideTouchPreciseHud()
@@ -441,8 +452,7 @@ export class AcEdFloatingInput<T> extends AcEdFloatingMessage {
     if (acedShouldIgnoreCompatMouse()) return
     if (acedIsGhostClientOrigin(e) || acedIsTouchDerivedMouseEvent(e)) return
 
-    const wcsPos = this.getPosition({ x: e.clientX, y: e.clientY })
-    this.updateDynamicPreview(wcsPos)
+    this.schedulePointerSample(e.clientX, e.clientY, false, false)
   }
 
   /**
@@ -482,6 +492,7 @@ export class AcEdFloatingInput<T> extends AcEdFloatingMessage {
     this.mouseClickButton = null
     if (acedIsGhostClientOrigin(e) || acedIsTouchDerivedMouseEvent(e)) return
 
+    this.cancelPendingPointerSample()
     const wcsPos = this.getPosition({ x: e.clientX, y: e.clientY })
     const defaults = this.getDynamicValue(wcsPos)
     const committed = this.onCommit?.(defaults.value, wcsPos) ?? true
@@ -517,6 +528,7 @@ export class AcEdFloatingInput<T> extends AcEdFloatingMessage {
       this.penPickGuardUntil = performance.now() + ACED_TOUCH_MOUSE_GUARD_MS
       acedArmTouchMouseGuard()
       this.view.setNavigationEnabled(false)
+      this.cancelPendingPointerSample()
       acedRefreshPenCrosshair(this.view, e.clientX, e.clientY, true)
       this.applyClientSample(e.clientX, e.clientY)
       return
@@ -580,17 +592,7 @@ export class AcEdFloatingInput<T> extends AcEdFloatingMessage {
       if (isPressed) {
         this.penPickGuardUntil = performance.now() + ACED_TOUCH_MOUSE_GUARD_MS
       }
-      acedRefreshPenCrosshair(this.view, e.clientX, e.clientY, isPressed)
-      // In two-step pen mode, air hover keeps the staged preview undisturbed
-      // unless the stylus is actively dragging to re-aim.
-      if (
-        !isPressed &&
-        this.stagedPenPoint &&
-        AcApSettingManager.instance.tabletPenPickMode === 'two-step'
-      ) {
-        return
-      }
-      this.applyClientSample(e.clientX, e.clientY)
+      this.schedulePointerSample(e.clientX, e.clientY, true, isPressed)
       return
     }
     if (e.pointerType !== 'touch') return
@@ -621,6 +623,7 @@ export class AcEdFloatingInput<T> extends AcEdFloatingMessage {
       this.view.setNavigationEnabled(true)
       this.penPickGuardUntil = performance.now() + ACED_TOUCH_MOUSE_GUARD_MS
       acedSinkFollowingClick()
+      this.cancelPendingPointerSample()
       acedRefreshPenCrosshair(this.view, e.clientX, e.clientY, false)
       // Sliding the stylus off-canvas or onto toolbars/docks cancels cleanly.
       if (!acedIsClientPointOverCanvas(this.view, e.clientX, e.clientY)) {
@@ -682,6 +685,7 @@ export class AcEdFloatingInput<T> extends AcEdFloatingMessage {
    */
   private handlePointerCancel(e: PointerEvent) {
     if (e.pointerType === 'pen') {
+      this.cancelPendingPointerSample()
       if (e.pointerId === this.activePenPointerId) {
         this.activePenPointerId = -1
         this.view.setNavigationEnabled(true)
@@ -864,6 +868,70 @@ export class AcEdFloatingInput<T> extends AcEdFloatingMessage {
     this.pendingTouchPreciseFinger = null
   }
 
+  /**
+   * Coalesces high-rate pen/mouse pointer moves (up to 240Hz on styluses) to at
+   * most one OSNAP + preview + jig update per animation frame.
+   */
+  private schedulePointerSample(
+    clientX: number,
+    clientY: number,
+    isPen: boolean,
+    isPressed: boolean
+  ) {
+    const prev = this.pendingPointerSample
+    if (
+      prev &&
+      prev.isPen === isPen &&
+      prev.isPressed === isPressed &&
+      Math.abs(prev.x - clientX) < 0.25 &&
+      Math.abs(prev.y - clientY) < 0.25
+    ) {
+      return
+    }
+    this.pendingPointerSample = {
+      x: clientX,
+      y: clientY,
+      isPen,
+      isPressed
+    }
+    if (typeof requestAnimationFrame !== 'function') {
+      this.flushPendingPointerSample()
+      return
+    }
+    if (this.pointerSampleRafId != null) return
+    this.pointerSampleRafId = requestAnimationFrame(() => {
+      this.pointerSampleRafId = null
+      this.flushPendingPointerSample()
+    })
+  }
+
+  private flushPendingPointerSample() {
+    const sample = this.pendingPointerSample
+    this.pendingPointerSample = null
+    if (!sample || this.disposed || !this.visible) return
+    if (sample.isPen) {
+      acedRefreshPenCrosshair(this.view, sample.x, sample.y, sample.isPressed)
+      // In two-step pen mode, air hover keeps the staged preview undisturbed
+      // unless the stylus is actively dragging to re-aim.
+      if (
+        !sample.isPressed &&
+        this.stagedPenPoint &&
+        AcApSettingManager.instance.tabletPenPickMode === 'two-step'
+      ) {
+        return
+      }
+    }
+    this.applyClientSample(sample.x, sample.y)
+  }
+
+  private cancelPendingPointerSample() {
+    if (this.pointerSampleRafId != null) {
+      cancelAnimationFrame(this.pointerSampleRafId)
+      this.pointerSampleRafId = null
+    }
+    this.pendingPointerSample = null
+  }
+
   /** HUD host wiring loupe / simulated-mouse helpers to this view. */
   private readonly touchPickHudHost: AcEdTouchPickHudHost = {
     refreshSnapLoupe: (clientX, clientY, snap) => {
@@ -959,6 +1027,7 @@ export class AcEdFloatingInput<T> extends AcEdFloatingMessage {
   private handlePointerLeave(e: PointerEvent) {
     if (e.pointerType !== 'pen') return
     if (this.activePenPointerId === e.pointerId) return
+    this.cancelPendingPointerSample()
     acedHidePenCrosshair(this.view)
   }
 

@@ -448,31 +448,44 @@ function syncDomModals() {
   hasDomModalOpen.value = Array.from(nodes).some(isVisibleModalElement)
 }
 
+const MODAL_OVERLAY_SELECTOR =
+  '.el-overlay, .el-overlay-dialog, .ml-ui-dialog-backdrop, .ml-ex-ui-fullscreen'
+
+function isModalOverlayClass(el: HTMLElement): boolean {
+  const cl = el.classList
+  return (
+    cl.contains('el-overlay') ||
+    cl.contains('el-overlay-dialog') ||
+    cl.contains('ml-ui-dialog-backdrop') ||
+    cl.contains('ml-ex-ui-fullscreen')
+  )
+}
+
+function hasModalOverlayNode(nodes: NodeList): boolean {
+  for (let i = 0; i < nodes.length; i++) {
+    const node = nodes[i]
+    if (
+      node instanceof HTMLElement &&
+      (isModalOverlayClass(node) ||
+        (node.childElementCount > 0 &&
+          Boolean(node.querySelector(MODAL_OVERLAY_SELECTOR))))
+    ) {
+      return true
+    }
+  }
+  return false
+}
+
 function scheduleSyncDomModals(mutations: MutationRecord[]) {
   const relevant = mutations.some(mutation => {
     if (mutation.type === 'attributes') {
       const target = mutation.target
-      return (
-        target instanceof HTMLElement &&
-        target.matches(
-          '.el-overlay, .el-overlay-dialog, .ml-ui-dialog-backdrop, .ml-ex-ui-fullscreen'
-        )
-      )
+      return target instanceof HTMLElement && isModalOverlayClass(target)
     }
-    return Array.from(mutation.addedNodes)
-      .concat(Array.from(mutation.removedNodes))
-      .some(
-        node =>
-          node instanceof HTMLElement &&
-          (node.matches(
-            '.el-overlay, .el-overlay-dialog, .ml-ui-dialog-backdrop, .ml-ex-ui-fullscreen'
-          ) ||
-            Boolean(
-              node.querySelector(
-                '.el-overlay, .el-overlay-dialog, .ml-ui-dialog-backdrop, .ml-ex-ui-fullscreen'
-              )
-            ))
-      )
+    return (
+      hasModalOverlayNode(mutation.addedNodes) ||
+      hasModalOverlayNode(mutation.removedNodes)
+    )
   })
   if (!relevant) return
   if (domModalRaf) cancelAnimationFrame(domModalRaf)
@@ -593,10 +606,9 @@ onUnmounted(() => {
   height: 38px;
   padding: 0 5px;
   border-radius: 19px;
-  background: var(--ml-tablet-glass, rgba(22, 26, 36, 0.84));
+  background: var(--ml-tablet-glass, rgba(22, 26, 36, 0.94));
   border: 1px solid rgba(148, 163, 184, 0.22);
   box-shadow: 0 6px 18px rgba(0, 0, 0, 0.28);
-  backdrop-filter: blur(14px);
   color: #e5e7eb;
   pointer-events: auto;
 }
@@ -759,12 +771,11 @@ onUnmounted(() => {
   padding: 0 12px;
   border-radius: 16px;
   border: 1px solid rgba(148, 163, 184, 0.28);
-  background: rgba(22, 26, 36, 0.84);
+  background: rgba(22, 26, 36, 0.94);
   color: #f1f5f9;
   font: inherit;
   font-size: 12px;
   font-weight: 600;
-  backdrop-filter: blur(12px);
   box-shadow: 0 4px 14px rgba(0, 0, 0, 0.28);
   cursor: pointer;
 }
@@ -786,10 +797,9 @@ onUnmounted(() => {
   overflow-y: auto;
   padding: 4px;
   border-radius: 14px;
-  background: rgba(22, 26, 36, 0.94);
+  background: rgba(22, 26, 36, 0.96);
   border: 1px solid rgba(148, 163, 184, 0.26);
   box-shadow: 0 10px 28px rgba(0, 0, 0, 0.4);
-  backdrop-filter: blur(14px);
   display: flex;
   flex-direction: column;
   gap: 2px;

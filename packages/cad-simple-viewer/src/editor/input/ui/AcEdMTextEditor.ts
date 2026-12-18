@@ -692,6 +692,7 @@ export class AcEdMTextEditor {
 
       mtextInputBox.on('close', onClose)
       view.events.renderFrame.addEventListener(onRenderFrame)
+      view.isDirty = true
       AcDbSysVarManager.instance().events.sysVarChanged.addEventListener(
         onSysVarChanged
       )

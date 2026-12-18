@@ -454,6 +454,16 @@ export class AcEdInputManager {
     return false
   }
 
+  /** Whether the active prompt can open the CAD distance/coordinate keypad. */
+  get canOpenNumericPad(): boolean {
+    return this._mobileChrome.canOpenNumericPad
+  }
+
+  /** Opens the CAD distance/coordinate keypad for the active mobile prompt. */
+  openNumericPad(): boolean {
+    return this._mobileChrome.openNumericPad()
+  }
+
   private setStagedPenPointActive(staged: boolean): void {
     if (this._stagedPenPointActive === staged) return
     this._stagedPenPointActive = staged

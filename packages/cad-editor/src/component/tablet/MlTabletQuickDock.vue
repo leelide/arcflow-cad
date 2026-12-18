@@ -105,6 +105,32 @@
             </button>
 
             <button
+              v-if="canOpenDistancePad"
+              type="button"
+              class="ml-tablet-dock-item is-active"
+              data-testid="tablet-dock-distance"
+              :title="t('main.tablet.actions.inputDistance')"
+              @click="openDistancePad"
+            >
+              <span class="ml-tablet-dock-icon" aria-hidden="true">
+                <svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                >
+                  <path d="M4 7h16v10H4z" />
+                  <path d="M8 7v4m4-4v3m4-3v4" />
+                </svg>
+              </span>
+              <span class="ml-tablet-dock-label">{{
+                t('main.tablet.inputDistanceShort')
+              }}</span>
+            </button>
+
+            <button
               type="button"
               class="ml-tablet-dock-item is-danger"
               data-testid="tablet-dock-cancel"
@@ -197,6 +223,32 @@
               </span>
               <span class="ml-tablet-dock-label">{{
                 t('main.tablet.propertiesShort')
+              }}</span>
+            </button>
+
+            <button
+              v-if="canOpenDistancePad"
+              type="button"
+              class="ml-tablet-dock-item is-active"
+              data-testid="tablet-dock-distance"
+              :title="t('main.tablet.actions.inputDistance')"
+              @click="openDistancePad"
+            >
+              <span class="ml-tablet-dock-icon" aria-hidden="true">
+                <svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                >
+                  <path d="M4 7h16v10H4z" />
+                  <path d="M8 7v4m4-4v3m4-3v4" />
+                </svg>
+              </span>
+              <span class="ml-tablet-dock-label">{{
+                t('main.tablet.inputDistanceShort')
               }}</span>
             </button>
 
@@ -855,6 +907,7 @@ const activeCommandCount = ref(0)
 const selectionCount = ref(0)
 const hasTransientSelection = ref(false)
 const hasStagedPoint = ref(false)
+const canOpenDistancePad = ref(false)
 
 const isWriteMode = computed(() => props.openMode >= AcEdOpenMode.Write)
 const dockPosition = computed<AcApTabletDockPosition>(
@@ -1126,6 +1179,12 @@ function cancelCommand() {
   AcApDocManager.instance.curView.editor.cancelActiveInput()
 }
 
+function openDistancePad() {
+  guideOpen.value = false
+  adjustOpen.value = false
+  AcApDocManager.instance.curView.editor.openNumericPad()
+}
+
 function clearSelection() {
   guideOpen.value = false
   adjustOpen.value = false
@@ -1167,6 +1226,11 @@ function onPenStageChange(e: Event) {
   hasStagedPoint.value = Boolean(detail?.staged)
 }
 
+function onMobileChromeChange(e: Event) {
+  const detail = (e as CustomEvent<{ canOpenNumericPad?: boolean }>).detail
+  canOpenDistancePad.value = Boolean(detail?.canOpenNumericPad)
+}
+
 function onCommandWillStart(args?: { command?: { globalName?: string } }) {
   activeCommandCount.value += 1
   activeCommand.value = args?.command?.globalName ?? ''
@@ -1178,6 +1242,7 @@ function onCommandEnded() {
   if (activeCommandCount.value === 0) {
     activeCommand.value = ''
     hasStagedPoint.value = false
+    canOpenDistancePad.value = false
   }
   syncViewMode()
   syncSelection()
@@ -1197,6 +1262,10 @@ function unbindViewEvents() {
     'ml-pen-stage-change',
     onPenStageChange
   )
+  boundView.container?.removeEventListener(
+    'ml-mobile-chrome-change',
+    onMobileChromeChange
+  )
   boundView = null
 }
 
@@ -1210,7 +1279,12 @@ function bindViewEvents() {
     view.editor.events.commandWillStart.addEventListener(onCommandWillStart)
     view.editor.events.commandEnded.addEventListener(onCommandEnded)
     view.container?.addEventListener('ml-pen-stage-change', onPenStageChange)
+    view.container?.addEventListener(
+      'ml-mobile-chrome-change',
+      onMobileChromeChange
+    )
     hasStagedPoint.value = Boolean(view.editor.hasStagedPenPoint)
+    canOpenDistancePad.value = Boolean(view.editor.canOpenNumericPad)
     syncViewMode()
     syncSelection()
   } catch {
@@ -1282,13 +1356,12 @@ onUnmounted(() => {
   padding: 0 10px;
   border-radius: 15px;
   border: 1px solid rgba(148, 163, 184, 0.28);
-  background: var(--ml-tablet-glass, rgba(22, 26, 36, 0.86));
+  background: var(--ml-tablet-glass, rgba(22, 26, 36, 0.94));
   color: #f1f5f9;
   font: inherit;
   font-size: 11px;
   font-weight: 600;
   box-shadow: 0 6px 18px rgba(0, 0, 0, 0.32);
-  backdrop-filter: blur(14px);
   cursor: pointer;
 }
 
@@ -1299,10 +1372,9 @@ onUnmounted(() => {
   width: 54px;
   max-height: 100%;
   border-radius: 15px;
-  background: var(--ml-tablet-glass, rgba(22, 26, 36, 0.88));
+  background: var(--ml-tablet-glass, rgba(22, 26, 36, 0.95));
   border: 1px solid rgba(148, 163, 184, 0.24);
   box-shadow: 0 10px 26px rgba(0, 0, 0, 0.36);
-  backdrop-filter: blur(14px);
   color: #e5e7eb;
   overflow: hidden;
 }
@@ -1513,10 +1585,9 @@ onUnmounted(() => {
   overflow-y: auto;
   padding: 12px 14px;
   border-radius: 15px;
-  background: rgba(15, 23, 42, 0.95);
+  background: rgba(15, 23, 42, 0.97);
   border: 1px solid rgba(148, 163, 184, 0.28);
   box-shadow: 0 16px 36px rgba(0, 0, 0, 0.48);
-  backdrop-filter: blur(16px);
   color: #f8fafc;
 }
 

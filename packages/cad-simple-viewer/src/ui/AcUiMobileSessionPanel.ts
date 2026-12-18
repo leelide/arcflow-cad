@@ -412,6 +412,21 @@ export class AcUiMobileSessionPanel {
     return this.open && this.numpadOpen
   }
 
+  /** Whether the current prompt supports opening the CAD numeric keypad. */
+  get canOpenNumericPad(): boolean {
+    return this.open && !this.showStringInput && this.allowNumericPad
+  }
+
+  /** Expands the panel if collapsed and opens the numeric keypad drawer. */
+  openNumericPad(): boolean {
+    if (!this.canOpenNumericPad) return false
+    if (this.collapsed) {
+      this.setCollapsed(false)
+    }
+    this.setNumpadOpen(true)
+    return true
+  }
+
   /** Mount slot for custom session accessories (left of help / collapse). */
   get accessoryHost(): HTMLElement {
     return this.accessoryContentEl

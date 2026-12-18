@@ -958,8 +958,7 @@ onUnmounted(() => {
   position: absolute;
   inset: 0;
   pointer-events: auto;
-  background: rgba(8, 12, 20, 0.16);
-  backdrop-filter: blur(1px);
+  background: rgba(8, 12, 20, 0.22);
 }
 
 .ml-tablet-disc-anchor {
@@ -979,10 +978,9 @@ onUnmounted(() => {
   height: 56px;
   border-radius: 50%;
   border: 1.5px solid rgba(8, 232, 222, 0.65);
-  background: rgba(20, 24, 34, 0.88);
+  background: rgba(20, 24, 34, 0.95);
   color: #f1f5f9;
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.42);
-  backdrop-filter: blur(14px);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -1081,10 +1079,9 @@ onUnmounted(() => {
   );
   border-radius: 16px;
   border: 1px solid rgba(148, 163, 184, 0.28);
-  background: rgba(22, 28, 40, 0.92);
+  background: rgba(22, 28, 40, 0.96);
   color: #e2e8f0;
   box-shadow: 0 6px 16px rgba(0, 0, 0, 0.34);
-  backdrop-filter: blur(12px);
   display: flex;
   flex-direction: column;
   align-items: center;

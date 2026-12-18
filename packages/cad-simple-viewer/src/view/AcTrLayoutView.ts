@@ -19,6 +19,10 @@ import {
   type AcApNavigationQuality,
   AcApSettingManager
 } from '../app/AcApSettingManager.js'
+import {
+  acedIsHandheldDevice,
+  acedIsMobileOrPadUi
+} from '../editor/global/AcEdUiLayout.js'
 import { AcEdViewMode } from '../editor/view/AcEdBaseView.js'
 import type { AcApLayoutPaperSheet } from '../util/AcApLayoutPaperSheet.js'
 import {
@@ -94,6 +98,9 @@ export class AcTrLayoutView extends AcTrBaseView {
   private static readonly ORBIT_TARGET_SPHERE_PX = 8
   private static readonly _lodDirection = new THREE.Vector3()
   private static readonly _zPlaneNormal = new THREE.Vector3(0, 0, 1)
+  private static readonly _clipBoxScratch = new THREE.Box3()
+  /** Optional hook invoked when interactive pan/zoom/orbit starts or ends. */
+  public onNavigationStateChange?: (navigating: boolean) => void
   private _dragging = false
   private _lodScene: THREE.Scene | undefined
   private _lodHidden: THREE.Object3D[] = []
@@ -561,10 +568,16 @@ export class AcTrLayoutView extends AcTrBaseView {
     this.fitDepthToScene(scene)
     this.syncOrbitTargetSphere(scene)
     const quality = AcApSettingManager.instance.get('navigationQuality')
-    const minPixels = AcTrLayoutView.DRAG_LOD_MIN_PX[quality]
-    if (minPixels === undefined) {
+    const configuredMinPixels = AcTrLayoutView.DRAG_LOD_MIN_PX[quality]
+    if (configuredMinPixels === undefined) {
       throw new Error(`Invalid navigation quality: ${quality}`)
     }
+    const useTabletBalancedFallback =
+      (acedIsMobileOrPadUi() || acedIsHandheldDevice()) &&
+      quality === 'quality'
+    const minPixels = useTabletBalancedFallback
+      ? AcTrLayoutView.DRAG_LOD_MIN_PX.balanced
+      : configuredMinPixels
     if (this._dragging && minPixels > 0) {
       this.simplifyForNavigation(scene, minPixels)
     } else if (this._lodScene) {
@@ -988,6 +1001,7 @@ export class AcTrLayoutView extends AcTrBaseView {
   /** Marks a ViewCube-driven camera gesture as active. */
   beginNavigation = () => {
     this._dragging = true
+    this.onNavigationStateChange?.(true)
     if (this._orbitCommandSession) {
       this._orbitTargetSphereVisible = true
     }
@@ -1001,6 +1015,7 @@ export class AcTrLayoutView extends AcTrBaseView {
     }
     if (!this._dragging && !this._lodScene) return
     this._dragging = false
+    this.onNavigationStateChange?.(false)
     this.restoreAfterNavigation()
     this.events.viewChanged.dispatch({ view: this })
   }
@@ -1103,7 +1118,7 @@ export class AcTrLayoutView extends AcTrBaseView {
    * of large flat drawings are not clipped by the near/far planes.
    */
   private fitDepthToScene(scene: AcTrScene) {
-    const clipBox = new THREE.Box3()
+    const clipBox = AcTrLayoutView._clipBoxScratch.makeEmpty()
     let minZ = Infinity
     let maxZ = -Infinity
     for (const layout of [scene.activeLayout, scene.modelSpaceLayout]) {

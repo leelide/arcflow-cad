@@ -47,6 +47,11 @@ import {
   acedHideMobileSnapLoupe,
   acedRefreshMobileSnapLoupe
 } from '../input/ui/AcEdMobileSnapLoupe.js'
+import {
+  acedIsGhostClientOrigin,
+  acedIsTouchDerivedMouseEvent,
+  acedShouldIgnoreCompatMouse
+} from '../input/ui/AcEdTouchPointSession.js'
 import { AcEdHoverController } from './AcEdHoverController.js'
 import {
   AcEdSelectionAction,
@@ -373,7 +378,16 @@ export abstract class AcEdBaseView {
     const domSignal = this._domAbortController.signal
     this._canvas.addEventListener(
       'mousemove',
-      event => this.onMouseMove(event),
+      event => {
+        if (
+          acedShouldIgnoreCompatMouse() ||
+          acedIsTouchDerivedMouseEvent(event) ||
+          acedIsGhostClientOrigin(event)
+        ) {
+          return
+        }
+        this.onMouseMove(event)
+      },
       { signal: domSignal }
     )
     // Leaving the canvas (e.g. to click a ribbon control) must drop the live

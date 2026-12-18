@@ -483,10 +483,10 @@ test.describe('ArcFlow Landing & Tablet Mode', () => {
     expect(focusedTagDuringLine).not.toBe('INPUT')
     expect(focusedTagDuringLine).not.toBe('TEXTAREA')
 
-    // While numeric pad is open (after first point), dragging a direction on canvas
-    // aims the reticle without premature commit, then bare number "50" commits that exact length
-    await expect(page.locator('.ml-mobile-cmd-numpad-toggle')).toBeVisible()
-    await page.locator('.ml-mobile-cmd-numpad-toggle').click()
+    // While numeric pad is closed, Quick Dock exposes a 1-tap Distance/Size button;
+    // clicking it opens the CAD numeric keypad without triggering the OS keyboard.
+    await expect(page.getByTestId('tablet-dock-distance')).toBeVisible()
+    await page.getByTestId('tablet-dock-distance').click()
     await expect(page.locator('.ml-mobile-cmd-numpad')).toBeVisible()
 
     // Switch stylus workflow back to drag-release during command to prove numpad still holds aim safely
@@ -577,6 +577,16 @@ test.describe('ArcFlow Landing & Tablet Mode', () => {
     expect(focusedAfterPoint).not.toBe('INPUT')
     expect(focusedAfterPoint).not.toBe('TEXTAREA')
     await page.locator('.ml-mobile-cmd-cancel').click()
+
+    // Demand-driven animation loop sleeps when idle (_rafId === null after settling)
+    await page.waitForTimeout(120)
+    const idleRafId = await page.evaluate(() => {
+      const view = (
+        window as Window & { AcApDocManager: typeof AcApDocManager }
+      ).AcApDocManager.instance.curView as unknown as { _rafId?: number | null }
+      return view._rafId ?? null
+    })
+    expect(idleRafId).toBeNull()
 
     // Backup CLI toggles cleanly in Tablet Mode without disrupting the canvas
     await page.getByRole('button', { name: /^(CLI|指令)$/ }).click()

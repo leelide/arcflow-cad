@@ -42,20 +42,28 @@ export class AcEdGripEditSession {
   private readonly _mouseButton: number
 
   private _finished = false
+  private _pendingMoveClient: {
+    x: number
+    y: number
+    isPen: boolean
+    isPressed: boolean
+  } | null = null
+  private _moveRafId: number | null = null
 
   private _boundMouseMove = (e: MouseEvent) => this.onMouseMove(e)
   private _boundMouseUp = (e: MouseEvent) => this.onMouseUp(e)
   private _boundPointerMove = (e: PointerEvent) => {
     if (e.pointerType === 'mouse') return
     if (e.pointerType === 'pen') {
-      acedRefreshPenCrosshair(
-        this._view,
+      this.scheduleMoveSample(
         e.clientX,
         e.clientY,
+        true,
         (e.buttons & 1) !== 0
       )
+      return
     }
-    this.onMouseMove(e)
+    this.scheduleMoveSample(e.clientX, e.clientY, false, false)
   }
   private _boundPointerUp = (e: PointerEvent) => {
     if (e.pointerType === 'mouse') return
@@ -96,13 +104,58 @@ export class AcEdGripEditSession {
   }
 
   onMouseMove(e: MouseEvent) {
-    const wcs = this.resolveWcs(e)
+    this.scheduleMoveSample(e.clientX, e.clientY, false, false)
+  }
+
+  private scheduleMoveSample(
+    clientX: number,
+    clientY: number,
+    isPen: boolean,
+    isPressed: boolean
+  ) {
+    if (this._finished) return
+    this._pendingMoveClient = { x: clientX, y: clientY, isPen, isPressed }
+    if (typeof requestAnimationFrame !== 'function') {
+      this.flushPendingMoveSample()
+      return
+    }
+    if (this._moveRafId != null) return
+    this._moveRafId = requestAnimationFrame(() => {
+      this._moveRafId = null
+      this.flushPendingMoveSample()
+    })
+  }
+
+  private flushPendingMoveSample() {
+    const sample = this._pendingMoveClient
+    this._pendingMoveClient = null
+    if (!sample || this._finished) return
+    if (sample.isPen) {
+      acedRefreshPenCrosshair(
+        this._view,
+        sample.x,
+        sample.y,
+        sample.isPressed
+      )
+    }
+    const wcs = this.resolveWcs({
+      clientX: sample.x,
+      clientY: sample.y
+    } as MouseEvent)
     this._jig.update(wcs)
     // Viewport-drilled entities live in model WCS; a paper-layout transient
     // would draw at the wrong place. Skip live preview and commit on mouseup.
     if (this._target.viewportId == null) {
       this._jig.render()
     }
+  }
+
+  private cancelPendingMoveSample() {
+    if (this._moveRafId != null) {
+      cancelAnimationFrame(this._moveRafId)
+      this._moveRafId = null
+    }
+    this._pendingMoveClient = null
   }
 
   private onMouseUp(e: MouseEvent) {
@@ -112,6 +165,7 @@ export class AcEdGripEditSession {
 
   private commitAt(e: MouseEvent) {
     if (this._finished) return
+    this.cancelPendingMoveSample()
     const wcs = this.resolveWcs(e)
     const offset = this._jig.computeOffset(wcs)
     const db = this._entity.database
@@ -150,6 +204,7 @@ export class AcEdGripEditSession {
   private finish() {
     if (this._finished) return
     this._finished = true
+    this.cancelPendingMoveSample()
     this._jig.end()
     this._osnapMarkerManager.clear()
     this._view.osnapResolver.clearAcquiredCenters()

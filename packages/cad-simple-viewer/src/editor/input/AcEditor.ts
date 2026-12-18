@@ -205,6 +205,16 @@ export class AcEditor {
     return this._inputManager.hasStagedPenPoint
   }
 
+  /** Whether the active prompt can open the CAD distance/coordinate keypad. */
+  get canOpenNumericPad(): boolean {
+    return this._inputManager.canOpenNumericPad
+  }
+
+  /** Opens the CAD distance/coordinate keypad for the active mobile prompt. */
+  openNumericPad(): boolean {
+    return this._inputManager.openNumericPad()
+  }
+
   /**
    * Tears down the input manager (command line, mobile chrome, accessories).
    *

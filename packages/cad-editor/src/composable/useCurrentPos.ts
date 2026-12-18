@@ -36,10 +36,33 @@ export function useCurrentPos(view: AcEdBaseView) {
   /** Bumped on UCS change so computed display re-projects the last WCS sample. */
   const ucsEpoch = ref(0)
 
-  function update(event: AcEdMouseEventArgs) {
-    wcsX.value = event.x
-    wcsY.value = event.y
+  let pendingMove: AcEdMouseEventArgs | null = null
+  let moveRafId: number | null = null
+
+  function flushPendingMove() {
+    if (moveRafId != null) {
+      cancelAnimationFrame(moveRafId)
+      moveRafId = null
+    }
+    const next = pendingMove
+    pendingMove = null
+    if (!next) return
+    wcsX.value = next.x
+    wcsY.value = next.y
     update3dPosition()
+  }
+
+  function update(event: AcEdMouseEventArgs) {
+    pendingMove = event
+    if (typeof requestAnimationFrame !== 'function') {
+      flushPendingMove()
+      return
+    }
+    if (moveRafId != null) return
+    moveRafId = requestAnimationFrame(() => {
+      moveRafId = null
+      flushPendingMove()
+    })
   }
 
   function update3dPosition() {
@@ -70,6 +93,11 @@ export function useCurrentPos(view: AcEdBaseView) {
     AcApUcsService.events.ucsChanged.addEventListener(onUcsChanged)
   })
   onUnmounted(() => {
+    if (moveRafId != null) {
+      cancelAnimationFrame(moveRafId)
+      moveRafId = null
+    }
+    pendingMove = null
     view.events.mouseMove.removeEventListener(update)
     view.events.viewChanged.removeEventListener(onViewChanged)
     AcApUcsService.events.ucsChanged.removeEventListener(onUcsChanged)
