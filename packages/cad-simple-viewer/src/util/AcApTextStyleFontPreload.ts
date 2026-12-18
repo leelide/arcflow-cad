@@ -37,6 +37,42 @@ export function collectTextStyleFontNames(database: AcDbDatabase): string[] {
   return dedupeFontNames(names)
 }
 
+/**
+ * Returns `true` when at least one text style record has no explicit font or
+ * big-font file name (e.g. a bare `Standard` style that falls back to the
+ * viewer default CJK font).
+ */
+export function hasEmptyTextStyleFont(database: AcDbDatabase): boolean {
+  try {
+    const table = database.tables.textStyleTable
+    if (!table.newIterator) return false
+    for (const record of table.newIterator()) {
+      const rec = record as {
+        fileName?: string
+        bigFontFileName?: string
+        textStyle?: {
+          font?: string
+          bigFont?: string
+          extendedFont?: string
+        }
+      }
+      const style = rec.textStyle
+      const hasAny =
+        !!rec.fileName?.trim() ||
+        !!rec.bigFontFileName?.trim() ||
+        !!style?.font?.trim() ||
+        !!style?.bigFont?.trim() ||
+        !!style?.extendedFont?.trim()
+      if (!hasAny) {
+        return true
+      }
+    }
+  } catch {
+    return false
+  }
+  return false
+}
+
 export interface AcApTextStyleFontPreloadPlan {
   /**
    * Style-table faces loaded on the main thread before deferred glyph finalize.

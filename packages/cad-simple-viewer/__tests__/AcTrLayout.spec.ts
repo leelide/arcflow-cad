@@ -810,6 +810,69 @@ describe('AcTrLayout insert layer freeze', () => {
     expect(wallSetVisible).not.toHaveBeenCalled()
   })
 
+  it('temporarily hides cross-layer INSERT fragments case-insensitively for a viewport and preserves globally hidden ones', () => {
+    const layout = new AcTrLayout()
+    layout.addLayer(createLayerInfo('Wall'))
+    layout.addLayer(createLayerInfo('0'))
+
+    const onWall = createEntity('insert-vp', 'Wall')
+    onWall.userData.insertLayerName = 'Wall'
+    const onZero = createEntity('insert-vp', '0')
+    onZero.userData.insertLayerName = 'Wall'
+    layout.addEntity(onWall)
+    layout.addEntity(onZero)
+
+    const alreadyHiddenOnZero = createEntity('insert-global-hidden', '0')
+    alreadyHiddenOnZero.userData.insertLayerName = 'Wall'
+    layout.addEntity(alreadyHiddenOnZero)
+
+    const zero = layout.getLayer('0')!
+    jest.spyOn(zero, 'hasEntity').mockReturnValue(true)
+    jest
+      .spyOn(zero, 'getEntityVisible')
+      .mockImplementation(id => id === 'insert-vp')
+    const zeroSetVisible = jest
+      .spyOn(zero, 'setEntityVisible')
+      .mockReturnValue(true)
+
+    let seenInsideDraw = false
+    layout.withViewportFrozenInsertsHidden(['WALL'], () => {
+      seenInsideDraw = true
+      expect(zeroSetVisible).toHaveBeenCalledTimes(1)
+      expect(zeroSetVisible).toHaveBeenCalledWith('insert-vp', false)
+    })
+
+    expect(seenInsideDraw).toBe(true)
+    expect(zeroSetVisible).toHaveBeenCalledTimes(2)
+    expect(zeroSetVisible).toHaveBeenLastCalledWith('insert-vp', true)
+  })
+
+  it('restores cross-layer INSERT visibility even when viewport draw throws', () => {
+    const layout = new AcTrLayout()
+    layout.addLayer(createLayerInfo('Wall'))
+    layout.addLayer(createLayerInfo('0'))
+
+    const onZero = createEntity('insert-err', '0')
+    onZero.userData.insertLayerName = 'Wall'
+    layout.addEntity(onZero)
+
+    const zero = layout.getLayer('0')!
+    jest.spyOn(zero, 'hasEntity').mockReturnValue(true)
+    jest.spyOn(zero, 'getEntityVisible').mockReturnValue(true)
+    const zeroSetVisible = jest
+      .spyOn(zero, 'setEntityVisible')
+      .mockReturnValue(true)
+
+    expect(() =>
+      layout.withViewportFrozenInsertsHidden(['Wall'], () => {
+        throw new Error('vp draw error')
+      })
+    ).toThrow('vp draw error')
+
+    expect(zeroSetVisible).toHaveBeenNthCalledWith(1, 'insert-err', false)
+    expect(zeroSetVisible).toHaveBeenNthCalledWith(2, 'insert-err', true)
+  })
+
   it('replays compare-display options onto layers created after setCompareDisplay', () => {
     mockSetCompareDisplay.mockClear()
     const layout = new AcTrLayout()

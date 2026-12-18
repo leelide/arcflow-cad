@@ -912,6 +912,9 @@ export default {
     switchbg: {
       description: '作図領域の背景を白と黒で切り替えます'
     },
+    grid: {
+      description: '作図領域にグリッドを表示し、間隔を設定します'
+    },
     readingmode: {
       description:
         '閲覧モードを切り替えます: 確認しやすいように白いキャンバスに黒い線で表示します'

@@ -20,6 +20,7 @@ permissions:
 
 jobs:
   build:
+    if: github.repository == 'mlightcad/mlightcad'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout

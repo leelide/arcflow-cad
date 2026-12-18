@@ -1,11 +1,14 @@
 /** @jest-environment jsdom */
 
+import { AcApSettingManager } from '../src/app/AcApSettingManager'
 import {
+  acedGetEffectiveUiMode,
   acedGetUiLayout,
   acedIsCompactUiLayout,
   acedIsHandheldDevice,
   acedIsMobileOrPadUi,
   acedIsMobileUiLayout,
+  acedIsPenOnlyTouchGuard,
   acedShouldHideDesktopCommandLine,
   acedSubscribeUiLayout,
   ML_UI_COARSE_POINTER_MEDIA_QUERY,
@@ -198,6 +201,40 @@ describe('acedShouldHideDesktopCommandLine', () => {
     expect(acedGetUiLayout()).toBe('pad')
     expect(acedShouldHideDesktopCommandLine(false)).toBe(false)
     expect(acedShouldHideDesktopCommandLine(true)).toBe(true)
+    media.restore()
+  })
+
+  it('honors explicit desktop and tablet uiMode overrides', () => {
+    const media = installMatchMedia(() => false)
+    AcApSettingManager.resetInstanceForTesting()
+    const listener = jest.fn()
+    const unsubscribe = acedSubscribeUiLayout(listener)
+
+    expect(acedGetEffectiveUiMode()).toBe('desktop')
+    expect(acedIsMobileOrPadUi()).toBe(false)
+
+    AcApSettingManager.instance.uiMode = 'tablet'
+    expect(acedGetEffectiveUiMode()).toBe('tablet')
+    expect(acedIsMobileOrPadUi()).toBe(true)
+    expect(acedShouldHideDesktopCommandLine(false)).toBe(true)
+    expect(listener).toHaveBeenCalledTimes(1)
+
+    AcApSettingManager.instance.tabletFallbackCommandLine = true
+    expect(acedShouldHideDesktopCommandLine(false)).toBe(false)
+    expect(acedShouldHideDesktopCommandLine(true)).toBe(true)
+
+    AcApSettingManager.instance.tabletPenOnlyMode = true
+    expect(acedIsPenOnlyTouchGuard()).toBe(true)
+
+    AcApSettingManager.instance.uiMode = 'desktop'
+    expect(acedGetEffectiveUiMode()).toBe('desktop')
+    expect(acedIsMobileOrPadUi()).toBe(false)
+    expect(acedIsPenOnlyTouchGuard()).toBe(false)
+    expect(acedShouldHideDesktopCommandLine(true)).toBe(false)
+    expect(listener).toHaveBeenCalledTimes(2)
+
+    unsubscribe()
+    AcApSettingManager.resetInstanceForTesting()
     media.restore()
   })
 })

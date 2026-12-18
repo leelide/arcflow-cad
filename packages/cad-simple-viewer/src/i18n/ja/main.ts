@@ -54,7 +54,9 @@ export default {
     canceled: '*キャンセル*',
     noHistory: '(履歴なし)',
     invalidInput: '無効な入力です。',
-    close: 'コマンド ラインを閉じる'
+    close: 'コマンド ラインを閉じる',
+    gridPrompt:
+      'グリッド ({state}、間隔 {spacing}) — 間隔を指定 または [オン(ON)/オフ(OFF)/設定(S)]:'
   },
   mobileCommand: {
     length: '長さ',
@@ -78,6 +80,7 @@ export default {
     onLockedLayer: 'ロックされた画層上にあります。',
     fetchingDrawingFile: 'ファイルを取得しています...',
     exportingDxf: 'DXF を書き出しています...',
+    savedDxf: '図面ファイル「{fileName}」を保存しました。',
     exportingPdf: 'PDF を書き出しています...',
     exportingSvg: 'SVG を書き出しています...',
     calculatingSmartExtents: 'スマート範囲を計算しています...',
@@ -208,7 +211,25 @@ export default {
     grips: 'グリップ',
     gripObjLimit: 'グリップを表示するオブジェクト選択の上限',
     on: 'オン',
-    off: 'オフ'
+    off: 'オフ',
+    tabGrid: 'グリッド',
+    drawingColors: '作図領域の色',
+    modelSpaceBgColor: 'モデル空間の背景色',
+    paperSpaceBgColor: 'ペーパー空間の背景色',
+    gridDisplay: 'グリッド表示',
+    gridEnabled: '図面グリッドを表示 (F7)',
+    gridEnabledHint: '作図領域に参照グリッド線またはドットを表示します。',
+    gridShowInPaperSpace: 'ペーパー空間でも表示',
+    gridStyle: 'グリッドスタイル',
+    gridStyleLines: 'ライン',
+    gridStyleDots: 'ドット',
+    gridColor: 'グリッド色',
+    gridColorAuto: '自動',
+    gridSpacing: 'グリッド間隔',
+    gridSpacingX: 'X 間隔',
+    gridSpacingY: 'Y 間隔',
+    gridMajorInterval: '主グリッド間隔',
+    gridMajorIntervalHint: 'N 本ごとに太い主グリッド線を表示します。'
   },
   ucsIconDlg: {
     title: 'UCS アイコン',

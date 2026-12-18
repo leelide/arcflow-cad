@@ -75,12 +75,32 @@
           </svg>
         </button>
 
-        <div
-          ref="localeRoot"
-          class="locale"
-          :class="{ 'is-open': localeOpen }"
-          @keydown="onLocaleKeydown"
-        >
+        <div class="toolbar-right">
+          <div
+            class="mode-switcher"
+            role="group"
+            :aria-label="t('example.fileUpload.workspaceMode')"
+          >
+            <button
+              v-for="modeOpt in WORKSPACE_MODE_OPTIONS"
+              :key="modeOpt.value"
+              type="button"
+              class="mode-pill"
+              :class="{ 'is-active': uiMode === modeOpt.value }"
+              :aria-pressed="uiMode === modeOpt.value"
+              :data-testid="`landing-mode-${modeOpt.value}`"
+              @click="setUiMode(modeOpt.value)"
+            >
+              {{ modeOpt.label }}
+            </button>
+          </div>
+
+          <div
+            ref="localeRoot"
+            class="locale"
+            :class="{ 'is-open': localeOpen }"
+            @keydown="onLocaleKeydown"
+          >
           <button
             type="button"
             class="locale-trigger"
@@ -125,7 +145,8 @@
                 ></span>
               </button>
             </li>
-          </ul>
+            </ul>
+          </div>
         </div>
       </div>
 
@@ -164,6 +185,55 @@
             <LandingBlueprintArt />
           </div>
         </header>
+
+        <section
+          v-if="draftRecord"
+          class="glass-card draft-recovery-card"
+          data-testid="draft-recovery-card"
+        >
+          <div class="draft-recovery-info">
+            <strong class="draft-recovery-title">
+              {{
+                t('example.fileUpload.draftFoundTitle', {
+                  fileName: draftRecord.fileName
+                })
+              }}
+            </strong>
+            <span class="draft-recovery-meta">
+              {{
+                t('example.fileUpload.draftSavedAt', {
+                  time: formatOpenedAt(draftRecord.savedAt)
+                })
+              }}
+            </span>
+          </div>
+          <div class="draft-recovery-actions">
+            <button
+              type="button"
+              class="action-primary"
+              data-testid="draft-recover-btn"
+              @click="recoverDraft"
+            >
+              {{ t('example.fileUpload.draftRecover') }}
+            </button>
+            <button
+              type="button"
+              class="action-secondary"
+              data-testid="draft-download-btn"
+              @click="downloadDraft"
+            >
+              {{ t('example.fileUpload.draftDownload') }}
+            </button>
+            <button
+              type="button"
+              class="recent-clear"
+              data-testid="draft-discard-btn"
+              @click="discardDraft"
+            >
+              {{ t('example.fileUpload.draftDiscard') }}
+            </button>
+          </div>
+        </section>
 
         <section class="glass-card open-card">
           <div ref="fileOpenHost" class="file-open-host"></div>
@@ -275,25 +345,10 @@
         </section>
 
         <footer class="landing-footer">
+          <span class="footer-copyright">{{
+            t('example.fileUpload.copyright')
+          }}</span>
           <div class="footer-links">
-            <a
-              class="footer-link"
-              :href="SITE_LINKS.website"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              {{ t('example.fileUpload.website') }}
-            </a>
-            <span class="footer-sep" aria-hidden="true"></span>
-            <a
-              class="footer-link"
-              :href="SITE_LINKS.docs"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              {{ t('example.fileUpload.docs') }}
-            </a>
-            <span class="footer-sep" aria-hidden="true"></span>
             <a
               class="footer-link"
               :href="SITE_LINKS.github"
@@ -303,9 +358,6 @@
               {{ t('example.fileUpload.github') }}
             </a>
           </div>
-          <span class="footer-copyright">{{
-            t('example.fileUpload.copyright')
-          }}</span>
         </footer>
       </div>
 
@@ -317,8 +369,13 @@
 <script setup lang="ts">
 import { LOCALE_OPTIONS, useLocale } from '@mlightcad/cad-editor'
 import {
+  acapClearDraft,
   AcApDataSourceManager,
+  type AcApDraftRecord,
+  acapLoadLatestDraft,
   type AcApLocale,
+  AcApSettingManager,
+  type AcApUiMode,
   type AcEdUiTheme,
   AcUiFileOpenLanding,
   type AcUiFileOpenRequest
@@ -397,8 +454,6 @@ const openMenuId = ref<string | null>(null)
 const recentRoot = ref<HTMLElement | null>(null)
 
 const SITE_LINKS = {
-  website: 'https://mlightcad.com',
-  docs: 'https://mlightcad.com/mlightcad/docs/',
   github: 'https://github.com/mlightcad/mlightcad'
 } as const
 
@@ -406,6 +461,25 @@ const localeRoot = ref<HTMLElement | null>(null)
 const localeOpen = ref(false)
 const localeMenuId = 'landing-locale-menu'
 const localeActiveIndex = ref(0)
+const uiMode = ref<AcApUiMode>(AcApSettingManager.instance.uiMode)
+
+const WORKSPACE_MODE_OPTIONS = computed(() => [
+  { value: 'auto' as const, label: t('example.fileUpload.workspaceAuto') },
+  {
+    value: 'desktop' as const,
+    label: t('example.fileUpload.workspaceDesktop')
+  },
+  { value: 'tablet' as const, label: t('example.fileUpload.workspaceTablet') }
+])
+
+function setUiMode(mode: AcApUiMode) {
+  AcApSettingManager.instance.uiMode = mode
+  uiMode.value = AcApSettingManager.instance.uiMode
+}
+
+const syncUiModeFromSettings = () => {
+  uiMode.value = AcApSettingManager.instance.uiMode
+}
 
 const currentLocaleLabel = computed(
   () =>
@@ -788,7 +862,41 @@ watch(
 )
 
 const fileOpenHost = ref<HTMLElement | null>(null)
+const draftRecord = ref<AcApDraftRecord | null>(null)
 let fileOpenLanding: AcUiFileOpenLanding | null = null
+
+const toBlobPart = (content: string | Uint8Array) =>
+  typeof content === 'string' ? content : new Uint8Array(content)
+
+const recoverDraft = () => {
+  const draft = draftRecord.value
+  if (!draft) return
+  const file = new File([toBlobPart(draft.dxfContent)], draft.fileName, {
+    type: 'application/dxf'
+  })
+  void openLocalFile(file)
+}
+
+const downloadDraft = () => {
+  const draft = draftRecord.value
+  if (!draft) return
+  const blob = new Blob([toBlobPart(draft.dxfContent)], {
+    type: 'application/dxf;charset=utf-8'
+  })
+  const url = URL.createObjectURL(blob)
+  const link = document.createElement('a')
+  link.href = url
+  link.download = draft.fileName
+  document.body.appendChild(link)
+  link.click()
+  document.body.removeChild(link)
+  URL.revokeObjectURL(url)
+}
+
+const discardDraft = () => {
+  draftRecord.value = null
+  void acapClearDraft()
+}
 
 const handleLandingOpen = (request: AcUiFileOpenRequest) => {
   if (request.kind === 'file') {
@@ -834,9 +942,18 @@ watch(currentLocale, locale => {
 onMounted(() => {
   applyDocumentDirection(currentLocale.value)
   mountFileOpenLanding()
+  AcApSettingManager.instance.events.modified.addEventListener(
+    syncUiModeFromSettings
+  )
+  void acapLoadLatestDraft().then(draft => {
+    draftRecord.value = draft
+  })
 })
 
 onUnmounted(() => {
+  AcApSettingManager.instance.events.modified.removeEventListener(
+    syncUiModeFromSettings
+  )
   document.removeEventListener('pointerdown', onDocumentPointerDown)
   fileOpenLanding?.dispose()
   fileOpenLanding = null
@@ -933,9 +1050,9 @@ onUnmounted(() => {
   border-radius: 12px;
   background: linear-gradient(145deg, #55a0ff 0%, #1d4ed8 100%);
   color: #ffffff;
-  font-size: 19px;
+  font-size: 15px;
   font-weight: 800;
-  letter-spacing: -0.04em;
+  letter-spacing: -0.02em;
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.28),
     0 8px 20px rgba(37, 99, 235, 0.32);
@@ -1047,6 +1164,44 @@ onUnmounted(() => {
   margin: 0 auto;
   padding: 8px 28px 20px;
   box-sizing: border-box;
+}
+
+.toolbar-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.mode-switcher {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px;
+  border-radius: 9px;
+  border: 1px solid rgba(140, 175, 230, 0.2);
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.mode-pill {
+  height: 26px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--landing-text-dim);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.mode-pill:hover {
+  color: var(--landing-text);
+}
+
+.mode-pill.is-active {
+  background: rgba(59, 130, 246, 0.25);
+  color: #cfe2ff;
 }
 
 .locale {
@@ -1542,5 +1697,41 @@ onUnmounted(() => {
   .recent-time {
     display: none;
   }
+}
+
+.draft-recovery-card {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 16px;
+  border-color: rgba(245, 158, 11, 0.45);
+  background: rgba(245, 158, 11, 0.08);
+}
+
+.draft-recovery-info {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.draft-recovery-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--landing-text);
+  overflow-wrap: anywhere;
+}
+
+.draft-recovery-meta {
+  font-size: 12px;
+  color: var(--landing-text-dim);
+}
+
+.draft-recovery-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
 }
 </style>

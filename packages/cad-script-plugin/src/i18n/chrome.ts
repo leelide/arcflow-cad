@@ -13,8 +13,8 @@ export const scriptChrome: Record<AcApLocale, ScriptChromeStrings> = {
     tooltip: 'Open the CAD script console to run a script on the current drawing.'
   },
   zh: {
-    command: '脚本',
-    tooltip: '打开 CAD 脚本控制台，在当前图纸上运行脚本。'
+    command: '腳本',
+    tooltip: '開啟 CAD 腳本主控台，在目前圖面上執行腳本。'
   },
   ja: {
     command: 'スクリプト',

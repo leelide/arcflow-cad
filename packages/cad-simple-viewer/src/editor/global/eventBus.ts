@@ -107,6 +107,11 @@ export type AcEdEvents = {
   }
   /** Emitted after missing resource caches change and UI state should refresh */
   'missed-data-changed': {}
+  /** Emitted when the active drawing is explicitly saved or exported as DXF */
+  'document-saved': {
+    /** Output file name written to the user's device */
+    fileName: string
+  }
   /** Emitted after the active document undo/redo stack changes */
   'undo-stack-changed': {}
   /**
@@ -116,6 +121,10 @@ export type AcEdEvents = {
   'session-db-edit-committed': {}
   /** Emitted when the application busy indicator is shown or hidden */
   'busy-indicator': AcEdBusyIndicatorEventArgs
+  /** Emitted when a tablet touch gesture triggers a shortcut action */
+  'tablet-gesture-feedback': {
+    action: 'undo' | 'redo' | 'zoomExtents'
+  }
 }
 
 /**

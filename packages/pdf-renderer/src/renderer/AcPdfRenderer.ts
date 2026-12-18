@@ -740,7 +740,7 @@ export class AcPdfRenderer implements AcGiRenderer<AcPdfEntity> {
     const measure = (text: string, size: number, font?: string) => {
       if (font) {
         const width = fonts.widthOfText(
-          this._fontMapping[font] ?? font,
+          this.resolveMappedFontName(font),
           text,
           size
         )
@@ -765,7 +765,7 @@ export class AcPdfRenderer implements AcGiRenderer<AcPdfEntity> {
     // Every run must paint: a missing or glyph-incomplete run font falls
     // back to the entity font; if that misses too, the vector path takes over.
     const fontFor = (raw: string | undefined): string => {
-      const mapped = raw ? (this._fontMapping[raw] ?? raw) : fontName
+      const mapped = raw ? this.resolveMappedFontName(raw) : fontName
       return fonts.has(mapped) ? mapped : fontName
     }
     for (const line of layout.lines) {
@@ -1635,9 +1635,22 @@ export class AcPdfRenderer implements AcGiRenderer<AcPdfEntity> {
     return this.pushEntity(entity)
   }
 
+  private resolveMappedFontName(fontName: string): string {
+    return (
+      this._fontMapping[fontName] ??
+      this._fontMapping[fontName.toLowerCase()] ??
+      fontName
+    )
+  }
+
   private resolveStyle(style: AcGiTextStyle): AcGiTextStyle {
-    const mappedFont = this._fontMapping[style.font] ?? style.font
-    return mappedFont !== style.font ? { ...style, font: mappedFont } : style
+    const mappedFont = this.resolveMappedFontName(style.font)
+    const mappedBigFont = style.bigFont
+      ? this.resolveMappedFontName(style.bigFont)
+      : style.bigFont
+    return mappedFont !== style.font || mappedBigFont !== style.bigFont
+      ? { ...style, font: mappedFont, bigFont: mappedBigFont }
+      : style
   }
 }
 

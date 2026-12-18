@@ -104,6 +104,7 @@ import {
   LAYER_FILTER_ALL,
   useDataSources,
   useDocument,
+  useDocumentDirtyState,
   useIsMobile,
   useLayerFilters,
   useLayers,
@@ -221,6 +222,7 @@ import {
   clearMarkups,
   clearMeasurements,
   exportIcon,
+  exportPdf as exportPdfIcon,
   importIcon,
   layer,
   markupLine,
@@ -238,6 +240,7 @@ import {
   revCloud,
   revRect,
   revText,
+  saveDxf as saveDxfIcon,
   undo as undoIcon,
   zoomToBox,
   zoomToExtent
@@ -287,6 +290,7 @@ const systemVars = useSystemVars(AcApDocManager.instance)
 const { isSmallViewport } = useIsMobile()
 const ribbonContainerRef = ref<HTMLElement>()
 const { isDocumentOpening, openMode: docOpenMode } = useDocument()
+const { hasUnsavedChanges } = useDocumentDirtyState()
 const { canUndo, canRedo } = useUndoRedo()
 const { menuItems: dataSourceMenuItems, isSingleLocalOpen } = useDataSources()
 const { t, locale } = useI18n()
@@ -3889,9 +3893,17 @@ const fileMenuItems = computed<FileMenuItemModel[]>(() => {
   ]
   if (!AcApDocManager.instance.disableExport) {
     items.push({
+      id: 'FileSaveDxf',
+      label: t('main.mainMenu.saveDxf'),
+      divided: true
+    })
+    items.push({
+      id: 'FileExportPdf',
+      label: t('main.mainMenu.exportPdf')
+    })
+    items.push({
       id: 'Export',
       label: t('main.mainMenu.exportMenu'),
-      divided: true,
       children: mlApplyPluginMenu(
         [
           {
@@ -4034,18 +4046,37 @@ const handleHeaderRedo = () => {
   AcApDocManager.instance.sendStringToExecute('redo')
 }
 
+const canExportPdf = computed(() => !AcApDocManager.instance.disableExport)
+
+const handleHeaderExportPdf = () => {
+  if (isRibbonDisabled.value || AcApDocManager.instance.disableExport) return
+  AcApDocManager.instance.sendStringToExecute('cpdf')
+}
+
+const handleHeaderSaveDxf = () => {
+  if (isRibbonDisabled.value || AcApDocManager.instance.disableExport) return
+  AcApDocManager.instance.sendStringToExecute('cdxf')
+}
+
 const handleFileMenuSelect = async (command: unknown) => {
   if (isRibbonDisabled.value) return
   // Element Plus defaults unset dropdown `command` to `{}`; ignore non-strings.
   if (typeof command !== 'string') return
   if (
     AcApDocManager.instance.disableExport &&
-    (command === 'Convert' || command === 'PngOut')
+    (command === 'Convert' ||
+      command === 'FileSaveDxf' ||
+      command === 'PngOut' ||
+      command === 'FileExportPdf')
   ) {
     return
   }
   if (mlRunPluginMenuItem(command)) return
-  if (command === 'Convert') {
+  if (command === 'FileSaveDxf') {
+    AcApDocManager.instance.sendStringToExecute('cdxf')
+  } else if (command === 'FileExportPdf') {
+    AcApDocManager.instance.sendStringToExecute('cpdf')
+  } else if (command === 'Convert') {
     const cmd = new AcApConvertToDxfCmd()
     cmd.trigger(AcApDocManager.instance.context)
   } else if (command === 'PngOut') {
@@ -4120,6 +4151,35 @@ const handleFileMenuSelect = async (command: unknown) => {
               @click="handleHeaderRedo"
             />
           </el-tooltip>
+          <el-tooltip
+            v-if="canExportPdf"
+            :content="t('main.mainMenu.saveDxf')"
+            :hide-after="0"
+            :show-after="1000"
+          >
+            <el-button
+              class="ml-ribbon-tabs-after__button ml-ribbon-save-dxf-button"
+              :class="{ 'is-dirty': hasUnsavedChanges }"
+              :disabled="disabled"
+              :icon="saveDxfIcon"
+              :aria-label="t('main.mainMenu.saveDxf')"
+              @click="handleHeaderSaveDxf"
+            />
+          </el-tooltip>
+          <el-tooltip
+            v-if="canExportPdf"
+            :content="t('main.mainMenu.exportPdf')"
+            :hide-after="0"
+            :show-after="1000"
+          >
+            <el-button
+              class="ml-ribbon-tabs-after__button ml-ribbon-export-pdf-button"
+              :disabled="disabled"
+              :icon="exportPdfIcon"
+              :aria-label="t('main.mainMenu.exportPdf')"
+              @click="handleHeaderExportPdf"
+            />
+          </el-tooltip>
         </div>
       </template>
       <template #tabs-extra="{ disabled }">
@@ -4155,11 +4215,23 @@ const handleFileMenuSelect = async (command: unknown) => {
 }
 
 .ml-ribbon-tabs-after__button {
+  position: relative;
   min-height: 24px;
   height: 24px;
   width: 24px;
   min-width: 24px;
   padding: 0;
+}
+
+.ml-ribbon-save-dxf-button.is-dirty::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--el-color-warning, #e6a23c);
 }
 
 .ml-ribbon-toolbar-container

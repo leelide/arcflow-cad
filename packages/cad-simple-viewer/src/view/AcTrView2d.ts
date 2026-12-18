@@ -6,6 +6,7 @@ import {
   AcDbDatabase,
   AcDbEntity,
   acdbHostApplicationServices,
+  acdbIsAnonymousUserBlockName,
   AcDbLayerTableRecord,
   AcDbLayerTableRecordAttrs,
   AcDbLayout,
@@ -63,10 +64,12 @@ import { applySelectionEffectColor } from '../editor/global/AcEdSelectionEffectC
 import {
   ACGI_MODEL_SPACE_BACKGROUND,
   isModelSpaceDatabase,
+  layoutBackgroundColorFromRgb,
   readLayoutBackgroundColor
 } from '../editor/global/AcEdUiColor.js'
 import {
   acedIsHandheldDevice,
+  acedIsMobileOrPadUi,
   ML_UI_Z_CANVAS_HTML_OVERLAY
 } from '../editor/global/AcEdUiLayout.js'
 import {
@@ -75,6 +78,7 @@ import {
 } from '../editor/grip/AcEdGripViewport.js'
 import {
   acedAttachMobileBoxGesture,
+  acedAttachTabletMultiFingerGestures,
   AcEdBaseView,
   AcEdCalculateSizeCallback,
   acedCollectViewportBoxSelectionIds,
@@ -114,6 +118,7 @@ import {
 import type { AcTrSpatialSearchOptions } from '../spatialIndex/AcTrSpatialIndex.js'
 import type { AcTrLazySpatialChildren } from '../spatialIndex/index.js'
 import { acapRunDatabaseEdit } from '../util/AcApDatabaseEdit.js'
+import { acapResolvePaperSheetForLayoutBtr } from '../util/AcApLayoutPaperSheet.js'
 import {
   acapResolveContentFrameBox,
   acapResolveLayoutFrameBox,
@@ -121,11 +126,19 @@ import {
 } from '../util/AcApLayoutViewFraming.js'
 import {
   collectTextStyleFontNames,
+  dedupeFontNames,
+  hasEmptyTextStyleFont,
   planTextStyleFontPreload
 } from '../util/AcApTextStyleFontPreload.js'
 import { AcTrGeometryUtil } from '../util/index.js'
 import { acapCommitTextEditorResult } from './acapCommitTextEditorResult.js'
 import type { AcApCompareDisplayOptions } from './AcApCompareDisplay.js'
+import {
+  AcApGridSysVars,
+  acapParseGridUnitValue,
+  acapReadGridConfig,
+  acapSyncGridSysVarsFromSettings
+} from './AcApGridSysVars.js'
 import {
   ACAP_READING_MODE_BACKGROUND,
   AcApReadingModeState
@@ -494,6 +507,8 @@ export class AcTrView2d extends AcEdBaseView {
    * open-time `fontLoaded` regen that replays the loading spinner.
    */
   private _entityProcessingIdleAt = 0
+  /** Listeners notified immediately when entity processing reaches idle. */
+  private _entityProcessingIdleListeners = new Set<() => void>()
   /**
    * Convert epoch for which text-style font preload was started.
    */
@@ -512,6 +527,8 @@ export class AcTrView2d extends AcEdBaseView {
   private _disposeCanvasTouchCallout: (() => void) | undefined
   /** Removes mobile long-press box-selection gesture listeners. */
   private _disposeMobileBoxGesture: (() => void) | undefined
+  /** Removes multi-finger tablet gesture listeners (2-finger Undo, 3-finger Redo). */
+  private _disposeTabletGestures: (() => void) | undefined
   /**
    * Aborts canvas / document DOM listeners registered on this view.
    * Custom singleton listeners are removed explicitly in {@link dispose}.
@@ -547,6 +564,7 @@ export class AcTrView2d extends AcEdBaseView {
    * font preload.
    */
   private _deferredFontsReady: Promise<void> | null = null
+  private _deferredFontsResolved = false
 
   /** Convert-phase wall timers (ms) for OPENPERF diagnostics. */
   private _convertPhaseMs = {
@@ -598,6 +616,7 @@ export class AcTrView2d extends AcEdBaseView {
       )
       this._deferredFontsReady = ready.then(() => {
         this._convertPhaseMs.awaitFonts += performance.now() - t0
+        this._deferredFontsResolved = true
       })
     }
     return this._deferredFontsReady
@@ -858,6 +877,8 @@ export class AcTrView2d extends AcEdBaseView {
     const ucsIconVar = AcDbSystemVariables.UCSICON.toLowerCase()
     const selectionEffectColorVar =
       AcDbSystemVariables.SELECTIONEFFECTCOLOR.toLowerCase()
+    const gridModeVar = AcApGridSysVars.GRIDMODE.toLowerCase()
+    const gridUnitVar = AcApGridSysVars.GRIDUNIT.toLowerCase()
     this._onSysVarChanged = args => {
       const nameLower = args.name.toLowerCase()
       if (nameLower === ucsIconVar && args.database) {
@@ -880,6 +901,37 @@ export class AcTrView2d extends AcEdBaseView {
           readLayoutBackgroundColor(database, isModelSpace)
         )
       }
+      if (nameLower === gridModeVar && args.database) {
+        const raw = sysVarManager.getVar(
+          AcApGridSysVars.GRIDMODE,
+          args.database
+        )
+        const nextEnabled = Number(raw) !== 0
+        if (AcApSettingManager.instance.gridEnabled !== nextEnabled) {
+          AcApSettingManager.instance.gridEnabled = nextEnabled
+        }
+        this.syncAllLayoutGridConfigs()
+        this._isDirty = true
+      }
+      if (nameLower === gridUnitVar && args.database) {
+        const raw = sysVarManager.getVar(
+          AcApGridSysVars.GRIDUNIT,
+          args.database
+        )
+        const parsed = acapParseGridUnitValue(raw)
+        if (
+          parsed &&
+          (parsed.x !== AcApSettingManager.instance.gridSpacingX ||
+            parsed.y !== AcApSettingManager.instance.gridSpacingY)
+        ) {
+          AcApSettingManager.instance.apply({
+            gridSpacingX: parsed.x,
+            gridSpacingY: parsed.y
+          })
+        }
+        this.syncAllLayoutGridConfigs()
+        this._isDirty = true
+      }
     }
     sysVarManager.events.sysVarChanged.addEventListener(this._onSysVarChanged)
 
@@ -887,8 +939,25 @@ export class AcTrView2d extends AcEdBaseView {
       if (args.key == 'isShowStats') {
         this.toggleStatsVisibility(this._stats, args.value as boolean)
       }
-      if (args.key === 'isShowViewCubeCompass') {
+      if (args.key === 'fontMapping') {
+        this._renderer.setFontMapping(AcApSettingManager.instance.fontMapping)
+      }
+      if (args.key === 'isShowViewCubeCompass' || args.key === 'uiMode') {
         this._viewCubeCompassController?.sync()
+      }
+      if (
+        args.key === 'gridEnabled' ||
+        args.key === 'gridSpacingX' ||
+        args.key === 'gridSpacingY' ||
+        args.key === 'gridMajorInterval' ||
+        args.key === 'gridStyle' ||
+        args.key === 'gridColor' ||
+        args.key === 'gridShowInPaperSpace'
+      ) {
+        const db = AcApDocManager.tryGetInstance()?.curDocument?.database
+        acapSyncGridSysVarsFromSettings(db)
+        this.syncAllLayoutGridConfigs()
+        this._isDirty = true
       }
     }
     AcApSettingManager.instance.events.modified.addEventListener(
@@ -1140,8 +1209,48 @@ export class AcTrView2d extends AcEdBaseView {
         selectionStartWcs = this.screenToWorld(selectionStartCanvas)
         finishSelection(clientX, clientY, 'replace', true)
       },
+      onDoubleTap: (clientX, clientY) => {
+        if (!canHandleIdlePointer()) return
+        void (async () => {
+          if (
+            canHandleSelectionGesture() &&
+            this.entitySelectionEnabled &&
+            AcApDocManager.instance.curDocument.openMode === AcEdOpenMode.Write
+          ) {
+            const opened = await this.openPickedEntityEditorAt(clientX, clientY)
+            if (opened) return
+          }
+          if (
+            acedIsMobileOrPadUi() &&
+            AcApSettingManager.instance.tabletGestureShortcuts
+          ) {
+            AcApDocManager.instance.sendStringToExecute('zoom\nall')
+            eventBus.emit('tablet-gesture-feedback', { action: 'zoomExtents' })
+          }
+        })()
+      },
       onAbort: () => {
         resetSelectionDrag()
+      }
+    })
+
+    this._disposeTabletGestures = acedAttachTabletMultiFingerGestures({
+      element: this.canvas,
+      shouldTrigger: () =>
+        acedIsMobileOrPadUi() &&
+        AcApSettingManager.instance.tabletGestureShortcuts &&
+        canHandleIdlePointer(),
+      onTwoFingerTap: () => {
+        if (AcApDocManager.instance.lookupGlobalCmd('undo')) {
+          AcApDocManager.instance.sendStringToExecute('undo')
+          eventBus.emit('tablet-gesture-feedback', { action: 'undo' })
+        }
+      },
+      onThreeFingerTap: () => {
+        if (AcApDocManager.instance.lookupGlobalCmd('redo')) {
+          AcApDocManager.instance.sendStringToExecute('redo')
+          eventBus.emit('tablet-gesture-feedback', { action: 'redo' })
+        }
       }
     })
 
@@ -1152,7 +1261,7 @@ export class AcTrView2d extends AcEdBaseView {
       if (AcApDocManager.instance.curDocument.openMode !== AcEdOpenMode.Write) {
         return
       }
-      void this.openPickedEntityEditor(e)
+      void this.openPickedEntityEditorAt(e.clientX, e.clientY, e)
     }
     this.canvas.addEventListener('dblclick', openDoubleClickedEntity, {
       signal: viewDomSignal
@@ -1311,12 +1420,14 @@ export class AcTrView2d extends AcEdBaseView {
         },
         isModelSpace: () => this.isModelSpaceLayout(),
         isFreeOrbitEnabled: () => this.isFreeOrbit,
-        // Desktop-only chrome: hide on handheld devices even when preferred.
-        // Uses device heuristics, not viewport width, so narrowing a desktop
-        // window does not hide the compass.
-        isCompassEnabled: () =>
-          AcApSettingManager.instance.isShowViewCubeCompass &&
-          !acedIsHandheldDevice(),
+        // Desktop-only chrome: hide on handheld devices or explicit tablet mode.
+        isCompassEnabled: () => {
+          if (!AcApSettingManager.instance.isShowViewCubeCompass) return false
+          const mode = AcApSettingManager.instance.uiMode
+          if (mode === 'tablet') return false
+          if (mode === 'desktop') return true
+          return !acedIsHandheldDevice()
+        },
         getWidth: () => this.width,
         getCanvas: () => this.canvas,
         getDatabase: () =>
@@ -1491,9 +1602,7 @@ export class AcTrView2d extends AcEdBaseView {
     if (layoutView.orbitCommandSessionActive) return false
     const pivot = this.getSelectionOrbitPivot()
     layoutView.beginOrbitCommandSession(
-      pivot
-        ? { x: pivot.x, y: pivot.y, z: pivot.z }
-        : undefined
+      pivot ? { x: pivot.x, y: pivot.y, z: pivot.z } : undefined
     )
     this._viewCubeCompassController?.sync()
     this.events.viewChanged.dispatch()
@@ -1962,8 +2071,10 @@ export class AcTrView2d extends AcEdBaseView {
     )
     // Style-manager changeForeground only updates cache entries; batch
     // containers own private material clones and must be repainted too.
-    this._scene.repaintForegroundMaterials(
-      acgiForegroundColorForBackground(value)
+    const foregroundColor = acgiForegroundColorForBackground(value)
+    this._scene.repaintForegroundMaterials(foregroundColor)
+    AcTrMTextRenderer.getInstance().repaintMeshGlyphForegroundMaterials(
+      foregroundColor
     )
     // Wipeouts track the canvas background (isBackgroundFill); repaint their
     // batch-owned clones the same way as ACI-7 foreground materials.
@@ -1985,6 +2096,8 @@ export class AcTrView2d extends AcEdBaseView {
    */
   private applyViewClearColor(value: number) {
     this._renderer.setClearColor(value)
+    this._layoutViewManager?.activeLayoutView?.setPaperColor(value)
+    this._layoutViewManager?.activeLayoutView?.setGridBackgroundColor(value)
     this.editor.syncCursorBackground(value)
     this._isDirty = true
   }
@@ -2158,9 +2271,27 @@ export class AcTrView2d extends AcEdBaseView {
    */
   syncDisplaySysVars(database: AcDbDatabase) {
     this.bindDrawDatabase(database)
+    const settings = AcApSettingManager.instance
+    const sysVarManager = AcDbSysVarManager.instance()
+    if (settings.modelSpaceBgColor != null) {
+      sysVarManager.setVar(
+        AcDbSystemVariables.MODELBKCOLOR,
+        layoutBackgroundColorFromRgb(settings.modelSpaceBgColor),
+        database
+      )
+    }
+    if (settings.paperSpaceBgColor != null) {
+      sysVarManager.setVar(
+        AcDbSystemVariables.PAPERBKCOLOR,
+        layoutBackgroundColorFromRgb(settings.paperSpaceBgColor),
+        database
+      )
+    }
+    acapSyncGridSysVarsFromSettings(database)
     this.applyCanvasBackground(
       readLayoutBackgroundColor(database, this.isModelSpaceLayout(database))
     )
+    this.syncAllLayoutGridConfigs()
     this.applySelectionEffectColorFromDatabase(database)
     this.editor.syncCursorFromDatabase(database)
     this._readingMode.reapplyIfEnabled()
@@ -2252,10 +2383,7 @@ export class AcTrView2d extends AcEdBaseView {
 
           threeEntity.objectId = entity.objectId
           threeEntity.ownerId = entity.ownerId
-          threeEntity.layerName = this.ensureSceneLayer(
-            entity.layer,
-            overlayDb
-          )
+          threeEntity.layerName = this.ensureSceneLayer(entity.layer, overlayDb)
           threeEntity.visible = entity.visibility !== false
           if (
             threeEntity instanceof AcTrGroup &&
@@ -2303,10 +2431,65 @@ export class AcTrView2d extends AcEdBaseView {
     const database = docManager._instance?.curDocument?.database
     if (!database) return
 
+    this.syncLayoutPaperSheet(this.activeLayoutBtrId)
     const isModelSpace = this.activeLayoutBtrId === this.modelSpaceBtrId
     this.applyCanvasBackground(
       readLayoutBackgroundColor(database, isModelSpace)
     )
+  }
+
+  /**
+   * Resolves the Paper Space sheet & printable margin geometry for
+   * `layoutBtrId` and updates the corresponding {@link AcTrLayoutView}.
+   */
+  private syncLayoutPaperSheet(layoutBtrId: AcDbObjectId) {
+    const layoutView = this._layoutViewManager.getAt(layoutBtrId)
+    if (!layoutView) return
+    const db = AcApDocManager.tryGetInstance()?.curDocument?.database
+    const sheet = acapResolvePaperSheetForLayoutBtr(db, layoutBtrId)
+    if (sheet && db) {
+      const paperColor = this._readingMode.isEnabled
+        ? ACAP_READING_MODE_BACKGROUND
+        : readLayoutBackgroundColor(db, false)
+      layoutView.setPaperSheet(sheet, paperColor)
+    } else {
+      layoutView.setPaperSheet(undefined)
+    }
+    this.syncLayoutGridForView(layoutView, db)
+  }
+
+  private isPaperLayoutBtr(
+    layoutBtrId: AcDbObjectId,
+    db: AcDbDatabase | undefined
+  ): boolean {
+    if (!db) {
+      return (
+        Boolean(this.modelSpaceBtrId) && layoutBtrId !== this.modelSpaceBtrId
+      )
+    }
+    const btr = db.tables.blockTable.getIdAt(layoutBtrId)
+    return Boolean(btr?.isPaperSapce && !btr.isModelSapce)
+  }
+
+  private syncLayoutGridForView(
+    layoutView: AcTrLayoutView,
+    db = AcApDocManager.tryGetInstance()?.curDocument?.database
+  ) {
+    const cfg = acapReadGridConfig()
+    const isPaper = this.isPaperLayoutBtr(layoutView.layoutBtrId, db)
+    const bgColor = this._readingMode.isEnabled
+      ? ACAP_READING_MODE_BACKGROUND
+      : db
+        ? readLayoutBackgroundColor(db, !isPaper)
+        : this._renderer.currentBackgroundColor
+    layoutView.setGridConfig(cfg, isPaper, bgColor)
+  }
+
+  private syncAllLayoutGridConfigs() {
+    const db = AcApDocManager.tryGetInstance()?.curDocument?.database
+    this._layoutViewManager?.forEach(layoutView => {
+      this.syncLayoutGridForView(layoutView, db)
+    })
   }
 
   /**
@@ -2330,6 +2513,7 @@ export class AcTrView2d extends AcEdBaseView {
     this.ensureLayoutView(value)
     this._layoutViewManager.activeLayoutBtrId = value
     this._scene.activeLayoutBtrId = value
+    this.syncLayoutPaperSheet(value)
     this.htmlTransientManager.setActiveLayoutId(value)
     this._isDirty = true
     if (previous !== value) {
@@ -2567,7 +2751,7 @@ export class AcTrView2d extends AcEdBaseView {
     ) {
       return
     }
-    const delay = this.isConvertingEntities ? 50 : 0
+    const delay = this.isConvertingEntities ? 16 : 0
     this._openLineworkFrameTimer = setTimeout(() => {
       this._openLineworkFrameTimer = null
       if (!this._openLineworkFramePending) return
@@ -2577,6 +2761,52 @@ export class AcTrView2d extends AcEdBaseView {
       }
       this.frameOpenLineworkIfReady()
     }, delay)
+  }
+
+  /**
+   * Creates an {@link AcEdConditionWaiter} that wakes up immediately when entity
+   * processing becomes idle, with a 16 ms fallback poll instead of 300 ms.
+   */
+  private createIdleAwareWaiter(
+    condition: () => boolean,
+    action: () => void,
+    timeout: number = 0
+  ): AcEdConditionWaiter {
+    const listeners = (this._entityProcessingIdleListeners ??= new Set())
+    let settled = false
+    const waiter = new AcEdConditionWaiter(
+      condition,
+      () => {
+        if (settled) return
+        settled = true
+        listeners.delete(onIdle)
+        action()
+      },
+      16,
+      timeout
+    )
+    const onIdle = () => {
+      if (!settled && condition()) {
+        settled = true
+        listeners.delete(onIdle)
+        waiter.stop()
+        action()
+      }
+    }
+    const origStop = waiter.stop.bind(waiter)
+    waiter.stop = () => {
+      listeners.delete(onIdle)
+      origStop()
+    }
+    const origStart = waiter.start.bind(waiter)
+    waiter.start = () => {
+      listeners.add(onIdle)
+      origStart()
+      if (!waiter.isRunning()) {
+        listeners.delete(onIdle)
+      }
+    }
+    return waiter
   }
 
   /**
@@ -2598,7 +2828,7 @@ export class AcTrView2d extends AcEdBaseView {
       waiter.stop()
       complete()
     }
-    const waiter = new AcEdConditionWaiter(
+    const waiter = this.createIdleAwareWaiter(
       // Include deferred glyph/group jobs so text extents land before final fit.
       () => !this.isProcessingEntities,
       () => {
@@ -2607,7 +2837,11 @@ export class AcTrView2d extends AcEdBaseView {
           complete()
           return
         }
-        this._progressiveOpenFit.applyFinalFit(() => this.getDrawingExtents())
+        this._progressiveOpenFit.applyFinalFit(
+          () =>
+            this.getDrawingExtents() ??
+            this.getPaperSheetFallbackBox(layoutBtrId)
+        )
         this.endProgressiveOpenFit()
         const originalBtrId = layoutBtrId ?? this.activeLayoutBtrId
         if (originalBtrId) {
@@ -2615,7 +2849,6 @@ export class AcTrView2d extends AcEdBaseView {
         }
         complete()
       },
-      300, // check every 300 ms
       timeout
     )
     if (signal?.aborted) {
@@ -2648,7 +2881,7 @@ export class AcTrView2d extends AcEdBaseView {
    */
   zoomToSmartExtents(timeout: number = 0): Promise<void> {
     return new Promise((resolve, reject) => {
-      const waiter = new AcEdConditionWaiter(
+      const waiter = this.createIdleAwareWaiter(
         () => !this.isProcessingEntities,
         () => {
           void (async () => {
@@ -2661,8 +2894,9 @@ export class AcTrView2d extends AcEdBaseView {
                 resolve()
                 return
               }
-              this._progressiveOpenFit.applyFinalFit(() =>
-                this.getDrawingExtents()
+              this._progressiveOpenFit.applyFinalFit(
+                () =>
+                  this.getDrawingExtents() ?? this.getPaperSheetFallbackBox()
               )
               this.endProgressiveOpenFit()
               resolve()
@@ -2674,7 +2908,6 @@ export class AcTrView2d extends AcEdBaseView {
             }
           })()
         },
-        300,
         timeout
       )
       waiter.start()
@@ -2723,59 +2956,88 @@ export class AcTrView2d extends AcEdBaseView {
     this._isDirty = true
   }
 
-  private async openPickedEntityEditor(e: MouseEvent) {
+  private async openPickedEntityEditorAt(
+    clientX: number,
+    clientY: number,
+    e?: Event
+  ): Promise<boolean> {
     const point = this.viewportToCanvas({
-      x: e.clientX,
-      y: e.clientY
+      x: clientX,
+      y: clientY
     })
     const worldPoint = this.screenToWorld(point)
     const picked = this.pick(worldPoint, undefined, true)
-    if (!picked.length) return
+    if (!picked.length) return false
 
-    const entity =
-      AcApDocManager.instance.curDocument.database.tables.blockTable.getEntityById(
-        picked[0].id
-      )
-    if (!entity) return
+    const db = AcApDocManager.instance.curDocument.database
+    const entity = db.tables.blockTable.getEntityById(picked[0].id)
+    if (!entity) return false
 
     const attributedBlock = this.resolveAttributedBlockReference(entity)
     if (attributedBlock) {
-      e.preventDefault()
+      e?.preventDefault()
       this.selectionSet.clear()
       this.selectionSet.add(attributedBlock.objectId)
       AcApDocManager.instance.sendStringToExecute('attedit')
-      return
+      return true
     }
 
     if (entity instanceof AcDbBlockReference) {
-      const blockName = entity.blockName?.trim()
-      if (blockName) {
-        e.preventDefault()
+      const rawName = entity.blockName?.trim()
+      const drawableName =
+        entity.drawableBlockTableRecord?.name?.trim() || rawName
+      const {
+        acapBlockEditSession,
+        acapCanRefEditBlock,
+        acapResolveEditableBlockName
+      } = await import('../command/block/index.js')
+      const editableName = acapResolveEditableBlockName(db, entity)
+      const isAnonUserBlock = Boolean(
+        (rawName && acdbIsAnonymousUserBlockName(rawName)) ||
+        (drawableName && acdbIsAnonymousUserBlockName(drawableName))
+      )
+      if (
+        isAnonUserBlock &&
+        drawableName &&
+        acapCanRefEditBlock(db, drawableName).ok &&
+        AcApDocManager.instance.lookupGlobalCmd('refedit')
+      ) {
+        e?.preventDefault()
         this.selectionSet.clear()
         this.selectionSet.add(entity.objectId)
-        const { acapBlockEditSession } = await import(
-          '../command/block/AcApBlockEditSession.js'
-        )
-        acapBlockEditSession.setPreferredBlockName(blockName)
+        AcApDocManager.instance.sendStringToExecute('refedit')
+        return true
+      }
+
+      const targetBlockName =
+        editableName ?? (!isAnonUserBlock ? rawName : undefined)
+      if (targetBlockName) {
+        e?.preventDefault()
+        this.selectionSet.clear()
+        this.selectionSet.add(entity.objectId)
+        acapBlockEditSession.setPreferredBlockName(targetBlockName)
         if (AcApDocManager.instance.lookupGlobalCmd('bedit')) {
           AcApDocManager.instance.sendStringToExecute('bedit')
         } else {
           AcApDocManager.instance.sendStringToExecute('-bedit')
         }
-        return
+        return true
       }
     }
 
     if (entity instanceof AcDbMText) {
-      e.preventDefault()
+      e?.preventDefault()
       await this.editMTextEntity(entity)
-      return
+      return true
     }
 
     if (entity instanceof AcDbText) {
-      e.preventDefault()
+      e?.preventDefault()
       await this.editTextEntity(entity)
+      return true
     }
+
+    return false
   }
 
   /**
@@ -4072,7 +4334,7 @@ export class AcTrView2d extends AcEdBaseView {
       this._scene !== scene ||
       this.activeLayoutBtrId !== layoutId ||
       this.activeLayoutView !== layoutView
-    const waiter = new AcEdConditionWaiter(
+    const waiter = this.createIdleAwareWaiter(
       () =>
         cancelled() ||
         // An idle initial scene without drawable extents has nothing to fit.
@@ -4090,7 +4352,6 @@ export class AcTrView2d extends AcEdBaseView {
           AcApZoomCmd.rememberOriginalView(this, layoutId)
         }
       },
-      300,
       120_000
     )
     this._autoSavedViewValidation = { waiter, dispose }
@@ -4140,7 +4401,7 @@ export class AcTrView2d extends AcEdBaseView {
    * finishes before framing.
    */
   private applyInitialZoom(btrId: AcDbObjectId, layout: AcDbLayout) {
-    const waiter = new AcEdConditionWaiter(
+    const waiter = this.createIdleAwareWaiter(
       () => !this.isProcessingEntities,
       () => {
         if (this._externallyFramedLayouts.delete(btrId)) {
@@ -4169,7 +4430,6 @@ export class AcTrView2d extends AcEdBaseView {
           }
         }
       },
-      300,
       0
     )
     waiter.start()
@@ -4204,34 +4464,69 @@ export class AcTrView2d extends AcEdBaseView {
 
     const layoutView = this._layoutViewManager.getAt(btrId)
     const extents = layout.extents
-    const layoutExtents =
-      extents && !extents.isEmpty()
-        ? {
-            min: { x: extents.min.x, y: extents.min.y },
-            max: { x: extents.max.x, y: extents.max.y }
-          }
+    const hasNonZeroExtents =
+      extents &&
+      !extents.isEmpty() &&
+      (Math.abs(extents.max.x - extents.min.x) > 1e-6 ||
+        Math.abs(extents.max.y - extents.min.y) > 1e-6)
+    const layoutExtents = hasNonZeroExtents
+      ? {
+          min: { x: extents.min.x, y: extents.min.y },
+          max: { x: extents.max.x, y: extents.max.y }
+        }
+      : undefined
+    const rawEntityBox = this.getDrawingExtents()
+    const entityBox =
+      rawEntityBox &&
+      !rawEntityBox.isEmpty() &&
+      (Math.abs(rawEntityBox.max.x - rawEntityBox.min.x) > 1e-6 ||
+        Math.abs(rawEntityBox.max.y - rawEntityBox.min.y) > 1e-6)
+        ? rawEntityBox
         : undefined
-    const entityBox = this.getDrawingExtents()
     const viewportsBox = layoutView?.viewportsBoundingBox
 
     if (wantSaved && !isModelSpace) {
-      // Paper Saved: trust LIMMIN/LIMMAX only when they contain viewports.
-      return acapResolveLayoutFrameBox({
-        limits: layout.limits,
-        viewportsBox,
-        layoutExtents,
-        entityBox
-      })?.box
+      // Paper Saved: trust LIMMIN/LIMMAX only when they contain viewports,
+      // and fall back to the resolved paper sheet when the layout is empty.
+      return (
+        acapResolveLayoutFrameBox({
+          limits: layout.limits,
+          viewportsBox,
+          layoutExtents,
+          entityBox
+        })?.box ??
+        acapResolvePaperSheetForLayoutBtr(
+          AcApDocManager.instance.curDocument.database,
+          btrId
+        )?.sheetBox
+      )
     }
 
     // Extents (any layout), or Saved model fallback without *ACTIVE:
     // prefer drawable content; never lead with template model/paper limits.
-    return acapResolveContentFrameBox({
+    const contentBox = acapResolveContentFrameBox({
       isModelSpace,
       viewportsBox,
       layoutExtents,
       entityBox
     })?.box
+    if (contentBox) return contentBox
+    if (!isModelSpace) {
+      return acapResolvePaperSheetForLayoutBtr(
+        AcApDocManager.instance.curDocument.database,
+        btrId
+      )?.sheetBox
+    }
+    return undefined
+  }
+
+  private getPaperSheetFallbackBox(
+    layoutBtrId?: AcDbObjectId
+  ): AcGeBox2d | undefined {
+    const btrId = layoutBtrId ?? this.activeLayoutBtrId
+    if (!btrId || btrId === this.modelSpaceBtrId) return undefined
+    const db = AcApDocManager.instance?.curDocument?.database
+    return acapResolvePaperSheetForLayoutBtr(db, btrId)?.sheetBox
   }
 
   /**
@@ -4850,6 +5145,8 @@ export class AcTrView2d extends AcEdBaseView {
     this._disposeProgressiveInputWatch = undefined
     this._disposeMobileBoxGesture?.()
     this._disposeMobileBoxGesture = undefined
+    this._disposeTabletGestures?.()
+    this._disposeTabletGestures = undefined
     this._viewDomAbort.abort()
 
     if (this._onFontNotFound) {
@@ -4907,6 +5204,7 @@ export class AcTrView2d extends AcEdBaseView {
     this._gripManager.dispose()
     this.clearFontLoadedRedrawTimer()
     this.cancelOpenLineworkFrame()
+    this._entityProcessingIdleListeners?.clear()
     this.stopAnimationLoop()
 
     this.selectionSet.clear()
@@ -4976,9 +5274,9 @@ export class AcTrView2d extends AcEdBaseView {
     // Refresh size first, then sync WebGL / CSS2D / frustum before notifying
     // listeners so `worldToScreen` consumers see the new projection.
     this.refreshViewSize()
-    this._renderer.setSize(this.width, this.height)
-    this._css2dRenderer.setSize(this.width, this.height)
-    this._layoutViewManager.resize(this.width, this.height)
+    this._renderer?.setSize(this.width, this.height)
+    this._css2dRenderer?.setSize(this.width, this.height)
+    this._layoutViewManager?.resize(this.width, this.height)
     this._isDirty = true
     this.events.viewResize.dispatch({
       width: this.width,
@@ -5108,6 +5406,7 @@ export class AcTrView2d extends AcEdBaseView {
     // Viewport entities may already have been converted while this view was
     // missing. Creating it is the moment those AcTrViewportViews can exist.
     this.flushViewportViewRepairs()
+    this.syncLayoutPaperSheet(layoutBtrId)
     return layoutView
   }
 
@@ -5370,9 +5669,23 @@ export class AcTrView2d extends AcEdBaseView {
     //
     // Main mode: gate deferred glyph jobs on style-table faces only. Unused
     // preset faces were already started at open — do not re-request here.
-    const styleFonts = collectTextStyleFontNames(database)
+    const rawStyleFonts = collectTextStyleFontNames(database)
+    const fontMapping = AcApSettingManager.instance.fontMapping
+    this._renderer.setFontMapping(fontMapping)
+    const styleFonts = dedupeFontNames(
+      rawStyleFonts.map(
+        name => fontMapping[name] ?? fontMapping[name.toLowerCase()] ?? name
+      )
+    )
     const fallbackFonts = FontManager.instance.getFontsToLoad()
     const firstDefault = [...FontManager.instance.defaultFonts][0]
+    if (
+      firstDefault &&
+      !styleFonts.some(f => f.toLowerCase() === firstDefault.toLowerCase()) &&
+      hasEmptyTextStyleFont(database)
+    ) {
+      styleFonts.push(firstDefault)
+    }
     const plan = planTextStyleFontPreload(styleFonts, fallbackFonts, {
       firstDefaultFont: firstDefault
     })
@@ -5464,7 +5777,7 @@ export class AcTrView2d extends AcEdBaseView {
         (threeEntity instanceof AcTrGlyphEntity &&
           !threeEntity.hasDrawableGeometry())
 
-      if (needsGlyphDraw) {
+      if (needsGlyphDraw && !this._deferredFontsResolved) {
         await this.ensureDeferredFontsReady()
       }
 
@@ -5799,6 +6112,7 @@ export class AcTrView2d extends AcEdBaseView {
     this._textStyleFontPreloadPromise = null
     this._textStyleFontPreloadEpoch = -1
     this._deferredFontsReady = null
+    this._deferredFontsResolved = false
     this._fontPreloadDiag = null
   }
 
@@ -6456,17 +6770,15 @@ export class AcTrView2d extends AcEdBaseView {
             if (clipped) {
               childBoxes = clipped.boxes
               if (clipped.aggregate) {
-                textSpatial.aggregateSpatialBbox =
-                  spatial.aggregateSpatialBbox.clone().union(clipped.aggregate)
+                textSpatial.aggregateSpatialBbox = spatial.aggregateSpatialBbox
+                  .clone()
+                  .union(clipped.aggregate)
               }
             }
           }
           if (childBoxes.length > 0) {
             textSpatial.groupChildBoxes = childBoxes
-            if (
-              !spatial.spatialClip ||
-              spatial.spatialClip.inverted
-            ) {
+            if (!spatial.spatialClip || spatial.spatialClip.inverted) {
               textSpatial.aggregateSpatialBbox = spatial.aggregateSpatialBbox
                 .clone()
                 .union(unionGroupWcsChildBoxes(group))
@@ -6858,6 +7170,14 @@ export class AcTrView2d extends AcEdBaseView {
       // Missed images (and fonts already tracked) are collected during convert;
       // notify the Resources / External References palette once the queue is idle.
       eventBus.emit('missed-data-changed', {})
+      if (
+        this._openLineworkFramePending &&
+        this._openLineworkFrameTimer != null
+      ) {
+        clearTimeout(this._openLineworkFrameTimer)
+        this._openLineworkFrameTimer = null
+        this.scheduleOpenLineworkFrame()
+      }
     }
     this.stampEntityProcessingIdle()
   }
@@ -6895,6 +7215,12 @@ export class AcTrView2d extends AcEdBaseView {
       // keeping templates until the next open kept baked shells in memory and
       // OOMed large drawings.
       AcDbRenderingCache.instance.clear()
+      if (this._entityProcessingIdleListeners?.size) {
+        const listeners = [...this._entityProcessingIdleListeners]
+        for (const listener of listeners) {
+          listener()
+        }
+      }
     }
   }
 

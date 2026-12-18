@@ -14,6 +14,7 @@ import {
   ICON_ANNOTATION_SHOW,
   ICON_CLEAR_MARKUPS,
   ICON_CLEAR_MEASUREMENTS,
+  ICON_EXPORT_PDF,
   ICON_LAYER,
   ICON_MARKUP_ARROW,
   ICON_MARKUP_CALLOUT,
@@ -35,6 +36,7 @@ import {
   ICON_REV_CIRCLE,
   ICON_REV_CLOUD,
   ICON_REV_RECT,
+  ICON_SAVE,
   ICON_SELECT,
   ICON_SWITCH_BG,
   ICON_ZOOM_EXTENT,
@@ -170,6 +172,22 @@ const buildItems = (): AcUiToolbarItem[] => {
         off: { icon: ICON_READING_MODE }
       }
     },
+    ...(!AcApDocManager.instance.disableExport
+      ? [
+          {
+            id: 'save-dxf',
+            label: 'main.mainMenu.saveDxf',
+            icon: ICON_SAVE,
+            command: 'cdxf'
+          },
+          {
+            id: 'export-pdf',
+            label: 'main.mainMenu.exportPdf',
+            icon: ICON_EXPORT_PDF,
+            command: 'cpdf'
+          }
+        ]
+      : []),
     {
       id: 'measure',
       label: 'main.verticalToolbar.measure.text',

@@ -79,7 +79,7 @@ test('limits the simple UI language picker without removing other locales', asyn
     AcApI18n.setCurrentLocale('zh')
     return AcApI18n.t('simpleUi.toolbar.layerShort')
   }, i18nUrl)
-  expect(chinese).toBe('图层')
+  expect(chinese).toBe('圖層')
   await expect(
     page.locator('[data-toolbar-item-id="locale"] .ml-ex-ui-locale-badge')
   ).toHaveText('中')

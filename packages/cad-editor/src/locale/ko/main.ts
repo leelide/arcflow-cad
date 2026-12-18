@@ -6,6 +6,8 @@ export default {
     exportMenu: '내보내기',
     export: 'DXF로 내보내기',
     exportImage: '이미지로 내보내기',
+    exportPdf: 'PDF로 내보내기',
+    saveDxf: '도면 저장 (DXF)',
     options: '옵션',
     about: '정보',
     quit: '끝내기'
@@ -882,7 +884,8 @@ export default {
       languageSelector: '언어 선택',
       ribbon: '리본',
       toolbar: '도구막대',
-      stats: '통계'
+      stats: '통계',
+      options: '옵션(배경 및 그리드)...'
     },
     cannoscale: {
       tooltip: '주석 축척 (CANNOSCALE)'
@@ -925,6 +928,23 @@ export default {
       on: '극좌표 추적 끄기',
       off: '극좌표 추적 켜기'
     },
+    grid: {
+      on: '그리드 끄기 (F7)',
+      off: '그리드 켜기 (F7)',
+      spacingItem: '간격: {value}',
+      styleLines: '선',
+      styleDots: '점',
+      showInPaper: '배치 공간에 표시',
+      settings: '그리드 설정...'
+    },
+    bgColor: {
+      tooltip: '배경 색상 설정',
+      modelSpace: '모형',
+      paperSpace: '배치',
+      custom: '사용자 지정 색상',
+      reset: '기본값',
+      moreOptions: '화면 및 그리드 옵션...'
+    },
     theme: {
       dark: '밝은 테마로 전환',
       light: '어두운 테마로 전환'
@@ -949,6 +969,12 @@ export default {
         multipleEntitySelected: '객체 {count}개 선택됨',
         propValCopied: '특성 값을 복사했습니다',
         failedToCopyPropVal: '특성 값을 복사하지 못했습니다!'
+      },
+      blockActions: {
+        editAttributes: '속성 편집',
+        editReference: '참조 편집',
+        editBlock: '블록 편집',
+        explode: '분해'
       }
     },
     layerManager: {
@@ -1390,5 +1416,13 @@ export default {
       systemError: '시스템 오류',
       systemInfo: '시스템 정보'
     }
+  },
+  unsavedGuard: {
+    title: '저장되지 않은 변경 사항',
+    message:
+      '지금 나가면 다운로드되지 않은 편집 내용이 사라질 수 있습니다. 먼저 DXF로 저장하거나 편집을 계속하세요.',
+    saveDxf: 'DXF로 저장하고 머무르기',
+    stay: '계속 편집',
+    discardLeave: '저장하지 않고 나가기'
   }
 }

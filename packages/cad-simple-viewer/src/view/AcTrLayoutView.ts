@@ -20,6 +20,14 @@ import {
   AcApSettingManager
 } from '../app/AcApSettingManager.js'
 import { AcEdViewMode } from '../editor/view/AcEdBaseView.js'
+import type { AcApLayoutPaperSheet } from '../util/AcApLayoutPaperSheet.js'
+import {
+  acapBuildThreeGridGroup,
+  acapDisposeThreeGridGroup,
+  type AcApGridBounds2d
+} from './AcApGridHelper.js'
+import type { AcApGridConfig } from './AcApGridSysVars.js'
+import { AcTrLayout } from './AcTrLayout.js'
 import { AcTrScene } from './AcTrScene.js'
 
 /**
@@ -85,11 +93,21 @@ export class AcTrLayoutView extends AcTrBaseView {
   /** Screen-space radius of the 3DORBIT target sphere (CSS pixels). */
   private static readonly ORBIT_TARGET_SPHERE_PX = 8
   private static readonly _lodDirection = new THREE.Vector3()
+  private static readonly _zPlaneNormal = new THREE.Vector3(0, 0, 1)
   private _dragging = false
   private _lodScene: THREE.Scene | undefined
   private _lodHidden: THREE.Object3D[] = []
   private _lodZoom = 0
   private _lodMinPixels = 0
+  private _paperSheet: AcApLayoutPaperSheet | undefined
+  private _paperColor = 0xffffff
+  private _paperSheetGroup: THREE.Group | null = null
+  private _paperSheetDirty = true
+  private _gridConfig: AcApGridConfig | undefined
+  private _gridIsPaperSpace = false
+  private _gridBackgroundColor = 0x000000
+  private _gridGroup: THREE.Group | null = null
+  private _gridCacheKey = ''
 
   /**
    * Construct one instance of this class.
@@ -544,6 +562,329 @@ export class AcTrLayoutView extends AcTrBaseView {
   }
 
   /**
+   * Configures the Paper Space sheet and printable margin overlay drawn behind
+   * layout entities. Pass `undefined` for Model Space or non-paper views.
+   */
+  setPaperSheet(
+    sheet: AcApLayoutPaperSheet | undefined,
+    paperColor?: number
+  ): void {
+    this._paperSheet = sheet
+    if (paperColor != null) {
+      this._paperColor = paperColor
+    }
+    this._paperSheetDirty = true
+    if (!sheet) {
+      this.disposePaperSheetVisuals()
+    }
+  }
+
+  /**
+   * Updates the paper surface fill color (derived from `PAPERBKCOLOR`) without
+   * altering the physical sheet dimensions.
+   */
+  setPaperColor(paperColor: number): void {
+    if (this._paperColor === paperColor) return
+    this._paperColor = paperColor
+    this._paperSheetDirty = true
+  }
+
+  private disposePaperSheetVisuals(): void {
+    if (!this._paperSheetGroup) return
+    this._paperSheetGroup.traverse(obj => {
+      if (obj instanceof THREE.Mesh || obj instanceof THREE.Line) {
+        obj.geometry?.dispose()
+        if (Array.isArray(obj.material)) {
+          obj.material.forEach(mat => mat.dispose())
+        } else {
+          obj.material?.dispose()
+        }
+      }
+    })
+    this._paperSheetGroup = null
+  }
+
+  /**
+   * Configures drawing grid rendering for this layout view.
+   */
+  setGridConfig(
+    config: AcApGridConfig | undefined,
+    isPaperSpace: boolean,
+    backgroundColor?: number
+  ): void {
+    this._gridConfig = config ? { ...config } : undefined
+    this._gridIsPaperSpace = isPaperSpace
+    if (backgroundColor != null) {
+      this._gridBackgroundColor = backgroundColor
+    }
+    this._gridCacheKey = ''
+    if (
+      !this._gridConfig?.enabled ||
+      (isPaperSpace && !this._gridConfig.showInPaperSpace)
+    ) {
+      this.disposeGridVisuals()
+    }
+  }
+
+  /**
+   * Updates the background contrast reference for automatic grid coloring.
+   */
+  setGridBackgroundColor(backgroundColor: number): void {
+    if (this._gridBackgroundColor === backgroundColor) return
+    this._gridBackgroundColor = backgroundColor
+    this._gridCacheKey = ''
+  }
+
+  private disposeGridVisuals(): void {
+    if (!this._gridGroup) return
+    acapDisposeThreeGridGroup(this._gridGroup)
+    this._gridGroup = null
+    this._gridCacheKey = ''
+  }
+
+  private resolveGridBounds(): AcApGridBounds2d | null {
+    const w = this._width
+    const h = this._height
+    if (!(w > 0) || !(h > 0) || !this._camera) return null
+
+    let minX = Infinity
+    let minY = Infinity
+    let maxX = -Infinity
+    let maxY = -Infinity
+
+    const corners = [
+      { x: 0, y: 0 },
+      { x: w, y: 0 },
+      { x: w, y: h },
+      { x: 0, y: h }
+    ]
+
+    if (this.isPlanView()) {
+      for (const corner of corners) {
+        const pt = this.screenToWorld(corner)
+        if (!Number.isFinite(pt.x) || !Number.isFinite(pt.y)) continue
+        minX = Math.min(minX, pt.x)
+        minY = Math.min(minY, pt.y)
+        maxX = Math.max(maxX, pt.x)
+        maxY = Math.max(maxY, pt.y)
+      }
+    } else {
+      const cam = this._camera.internalCamera
+      const zoom = Math.max(cam.zoom || 1, 1e-9)
+      const frustumW = Math.abs(cam.right - cam.left) / zoom
+      const frustumH = Math.abs(cam.top - cam.bottom) / zoom
+      const maxHalf = Math.max(frustumW, frustumH, 1) * 3
+      const target = this._cameraControls.target
+      const origin = { x: 0, y: 0, z: 0 }
+      for (const corner of corners) {
+        const pt = this.screenToPlane(
+          corner,
+          origin,
+          AcTrLayoutView._zPlaneNormal
+        )
+        if (
+          !pt ||
+          !Number.isFinite(pt.x) ||
+          !Number.isFinite(pt.y) ||
+          Math.abs(pt.x - target.x) > maxHalf ||
+          Math.abs(pt.y - target.y) > maxHalf
+        ) {
+          continue
+        }
+        minX = Math.min(minX, pt.x)
+        minY = Math.min(minY, pt.y)
+        maxX = Math.max(maxX, pt.x)
+        maxY = Math.max(maxY, pt.y)
+      }
+      if (!Number.isFinite(minX)) {
+        const fallbackHalf = Math.max(frustumW, frustumH, 1)
+        minX = target.x - fallbackHalf
+        maxX = target.x + fallbackHalf
+        minY = target.y - fallbackHalf
+        maxY = target.y + fallbackHalf
+      }
+    }
+
+    if (
+      !Number.isFinite(minX) ||
+      !Number.isFinite(minY) ||
+      !Number.isFinite(maxX) ||
+      !Number.isFinite(maxY)
+    ) {
+      return null
+    }
+
+    if (this._gridIsPaperSpace && this._paperSheet) {
+      const { sheetBox } = this._paperSheet
+      minX = Math.max(minX, sheetBox.min.x)
+      minY = Math.max(minY, sheetBox.min.y)
+      maxX = Math.min(maxX, sheetBox.max.x)
+      maxY = Math.min(maxY, sheetBox.max.y)
+      if (maxX - minX <= 1e-6 || maxY - minY <= 1e-6) {
+        return null
+      }
+    }
+
+    return { minX, minY, maxX, maxY }
+  }
+
+  private syncGridVisuals(): THREE.Group | null {
+    const cfg = this._gridConfig
+    if (!cfg?.enabled) return null
+    if (this._gridIsPaperSpace && !cfg.showInPaperSpace) return null
+
+    const bounds = this.resolveGridBounds()
+    if (!bounds) return null
+
+    const effectiveBg =
+      this._gridIsPaperSpace && this._paperSheet
+        ? this._paperColor
+        : this._gridBackgroundColor
+    const showOriginAxes = !this._gridIsPaperSpace
+    const cacheKey = [
+      bounds.minX.toPrecision(6),
+      bounds.minY.toPrecision(6),
+      bounds.maxX.toPrecision(6),
+      bounds.maxY.toPrecision(6),
+      this._width,
+      this._height,
+      cfg.spacingX,
+      cfg.spacingY,
+      cfg.majorInterval,
+      cfg.style,
+      cfg.color ?? 'auto',
+      effectiveBg,
+      showOriginAxes ? 1 : 0
+    ].join('|')
+
+    if (this._gridCacheKey === cacheKey && this._gridGroup) {
+      return this._gridGroup
+    }
+
+    this.disposeGridVisuals()
+    const nextGroup = acapBuildThreeGridGroup({
+      bounds,
+      viewportWidthPx: this._width,
+      viewportHeightPx: this._height,
+      spacingX: cfg.spacingX,
+      spacingY: cfg.spacingY,
+      majorInterval: cfg.majorInterval,
+      style: cfg.style,
+      backgroundColor: effectiveBg,
+      customColor: cfg.color,
+      showOriginAxes
+    })
+    this._gridCacheKey = cacheKey
+    this._gridGroup = nextGroup
+    return nextGroup
+  }
+
+  private resolvePaperDeskColor(): number {
+    const color = new THREE.Color(this._paperColor)
+    const luminance = 0.2126 * color.r + 0.7152 * color.g + 0.0722 * color.b
+    return luminance > 0.5 ? 0x8c8c8c : 0x1e2024
+  }
+
+  private syncPaperSheetVisuals(): THREE.Group | null {
+    const sheet = this._paperSheet
+    if (!sheet) return null
+    if (!this._paperSheetDirty && this._paperSheetGroup) {
+      return this._paperSheetGroup
+    }
+
+    this.disposePaperSheetVisuals()
+    this._paperSheetDirty = false
+
+    const { sheetBox, printableBox } = sheet
+    const sheetW = Math.max(sheetBox.max.x - sheetBox.min.x, 1e-6)
+    const sheetH = Math.max(sheetBox.max.y - sheetBox.min.y, 1e-6)
+    const minDim = Math.min(sheetW, sheetH)
+    const cx = (sheetBox.min.x + sheetBox.max.x) / 2
+    const cy = (sheetBox.min.y + sheetBox.max.y) / 2
+
+    const color = new THREE.Color(this._paperColor)
+    const isLightPaper =
+      0.2126 * color.r + 0.7152 * color.g + 0.0722 * color.b > 0.5
+    const shadowColor = isLightPaper ? 0x4f4f4f : 0x050507
+    const borderColor = isLightPaper ? 0x2f2f2f : 0x828995
+    const marginColor = isLightPaper ? 0x64748b : 0x94a3b8
+
+    const group = new THREE.Group()
+    group.name = 'LayoutPaperSheetBackdrop'
+
+    const shadowOffset = minDim * 0.015
+    const shadowGeo = new THREE.PlaneGeometry(sheetW, sheetH)
+    const shadowMat = new THREE.MeshBasicMaterial({
+      color: shadowColor,
+      depthTest: false,
+      depthWrite: false,
+      toneMapped: false
+    })
+    const shadowMesh = new THREE.Mesh(shadowGeo, shadowMat)
+    shadowMesh.position.set(cx + shadowOffset, cy - shadowOffset, -2)
+    shadowMesh.renderOrder = -30
+    group.add(shadowMesh)
+
+    const paperGeo = new THREE.PlaneGeometry(sheetW, sheetH)
+    const paperMat = new THREE.MeshBasicMaterial({
+      color: this._paperColor,
+      depthTest: false,
+      depthWrite: false,
+      toneMapped: false
+    })
+    const paperMesh = new THREE.Mesh(paperGeo, paperMat)
+    paperMesh.position.set(cx, cy, -1)
+    paperMesh.renderOrder = -20
+    group.add(paperMesh)
+
+    const borderPoints = [
+      new THREE.Vector3(sheetBox.min.x, sheetBox.min.y, 0),
+      new THREE.Vector3(sheetBox.max.x, sheetBox.min.y, 0),
+      new THREE.Vector3(sheetBox.max.x, sheetBox.max.y, 0),
+      new THREE.Vector3(sheetBox.min.x, sheetBox.max.y, 0),
+      new THREE.Vector3(sheetBox.min.x, sheetBox.min.y, 0)
+    ]
+    const borderGeo = new THREE.BufferGeometry().setFromPoints(borderPoints)
+    const borderMat = new THREE.LineBasicMaterial({
+      color: borderColor,
+      depthTest: false,
+      depthWrite: false,
+      toneMapped: false
+    })
+    const borderLine = new THREE.Line(borderGeo, borderMat)
+    borderLine.renderOrder = -10
+    group.add(borderLine)
+
+    const printW = printableBox.max.x - printableBox.min.x
+    const printH = printableBox.max.y - printableBox.min.y
+    if (printW > 1e-6 && printH > 1e-6) {
+      const marginPoints = [
+        new THREE.Vector3(printableBox.min.x, printableBox.min.y, 0),
+        new THREE.Vector3(printableBox.max.x, printableBox.min.y, 0),
+        new THREE.Vector3(printableBox.max.x, printableBox.max.y, 0),
+        new THREE.Vector3(printableBox.min.x, printableBox.max.y, 0),
+        new THREE.Vector3(printableBox.min.x, printableBox.min.y, 0)
+      ]
+      const marginGeo = new THREE.BufferGeometry().setFromPoints(marginPoints)
+      const marginMat = new THREE.LineDashedMaterial({
+        color: marginColor,
+        dashSize: minDim * 0.016,
+        gapSize: minDim * 0.01,
+        depthTest: false,
+        depthWrite: false,
+        toneMapped: false
+      })
+      const marginLine = new THREE.Line(marginGeo, marginMat)
+      marginLine.computeLineDistances()
+      marginLine.renderOrder = -5
+      group.add(marginLine)
+    }
+
+    this._paperSheetGroup = group
+    return group
+  }
+
+  /**
    * Offscreen export pass: paper-space content plus paper viewports.
    *
    * Matches the interactive paper pass without navigation LOD or HUD
@@ -569,21 +910,65 @@ export class AcTrLayoutView extends AcTrBaseView {
     if (this._lodScene) {
       this.restoreAfterNavigation()
     }
-    this.renderPaperAndViewports(scene)
+    this.renderPaperAndViewports(scene, false)
   }
 
   /**
    * Clears, draws the active layout, then scissor-renders model space through
    * each paper-space viewport.
    */
-  private renderPaperAndViewports(scene: AcTrScene) {
-    this._renderer.clear()
-    const needsRedraw = this._renderer.render(scene.internalScene, this._camera)
-    const modelSpaceLayout = scene.modelSpaceLayout
-    if (modelSpaceLayout) {
-      this.drawViewports(modelSpaceLayout.internalObject)
+  private renderPaperAndViewports(scene: AcTrScene, drawPaperBackdrop = true) {
+    const backdrop = drawPaperBackdrop ? this.syncPaperSheetVisuals() : null
+    const gridGroup = drawPaperBackdrop ? this.syncGridVisuals() : null
+    if (!backdrop && !gridGroup) {
+      this._renderer.clear()
+      return this.renderSceneAndViewports(scene)
     }
-    return needsRedraw
+
+    const prevAutoClear = this._renderer.autoClear
+    const prevClearColor =
+      backdrop && typeof this._renderer.getClearColor === 'function'
+        ? this._renderer.getClearColor()
+        : undefined
+    try {
+      if (backdrop) {
+        this._renderer.setClearColor?.(this.resolvePaperDeskColor())
+      }
+      this._renderer.clear()
+      this._renderer.autoClear = false
+      if (backdrop) {
+        this._renderer.render(backdrop, this._camera)
+      }
+      if (gridGroup) {
+        this._renderer.render(gridGroup, this._camera)
+      }
+      return this.renderSceneAndViewports(scene)
+    } finally {
+      this._renderer.autoClear = prevAutoClear
+      if (prevClearColor !== undefined) {
+        this._renderer.setClearColor?.(prevClearColor)
+      }
+    }
+  }
+
+  private renderSceneAndViewports(scene: AcTrScene) {
+    const modelSpaceLayout = scene.modelSpaceLayout
+    const hasLiveViewports = (this._viewportViews?.size ?? 0) > 0
+    const prevAutoClear = this._renderer.autoClear
+    if (hasLiveViewports) {
+      this._renderer.autoClear = false
+    }
+    try {
+      if (modelSpaceLayout) {
+        this.drawViewports(modelSpaceLayout)
+        if (hasLiveViewports) {
+          this._renderer.clearDepth?.()
+        }
+      }
+      return this._renderer.render(scene.internalScene, this._camera)
+    } finally {
+      this._renderer.autoClear = prevAutoClear
+    }
   }
 
   /** Marks a ViewCube-driven camera gesture as active. */
@@ -754,10 +1139,11 @@ export class AcTrLayoutView extends AcTrBaseView {
    * Handles the complex rendering process for paper space layouts that contain
    * multiple viewports, each with their own view of model space.
    *
-   * @param scene - Input the scene object to draw in each viewport
+   * @param modelSpaceLayout - Model-space layout whose scene graph is drawn in each viewport
    */
-  private drawViewports(scene: THREE.Object3D) {
+  private drawViewports(modelSpaceLayout: AcTrLayout) {
     if (this._viewportViews.size > 0) {
+      const scene = modelSpaceLayout.internalObject
       // Store autoClear flag value
       const autoClear = this._renderer.autoClear
       this._renderer.autoClear = false
@@ -769,7 +1155,12 @@ export class AcTrLayoutView extends AcTrBaseView {
       const visibility = scene.visible
       scene.visible = true
       this._viewportViews.forEach(viewportView => {
-        viewportView.render(scene)
+        modelSpaceLayout.withViewportFrozenInsertsHidden(
+          viewportView.viewport.frozenLayers,
+          () => {
+            viewportView.render(scene)
+          }
+        )
       })
       scene.visible = visibility
 
@@ -798,20 +1189,21 @@ export class AcTrLayoutView extends AcTrBaseView {
     overlay.render(scene.internalScene, this._height)
     const modelSpaceLayout = scene.modelSpaceLayout
     if (!modelSpaceLayout || this._viewportViews.size === 0) return
-    this.drawOverlayViewports(modelSpaceLayout.internalObject, overlay)
+    this.drawOverlayViewports(modelSpaceLayout, overlay)
   }
 
   /**
    * For each paper-space viewport that intersects the overlay, draws the
    * corresponding model-space content into the overlap with a nested scissor.
    *
-   * @param modelScene - Model-space scene graph to draw inside nested viewports.
+   * @param modelSpaceLayout - Model-space layout drawn inside nested viewports.
    * @param overlay - Overlay whose screen rect and view box define the loupe.
    */
   private drawOverlayViewports(
-    modelScene: THREE.Object3D,
+    modelSpaceLayout: AcTrLayout,
     overlay: AcTrOverlayViewport
   ) {
+    const modelScene = modelSpaceLayout.internalObject
     const loupe = overlay.screenRect
     const viewBox = overlay.viewBox
     const visibility = modelScene.visible
@@ -839,16 +1231,21 @@ export class AcTrLayoutView extends AcTrBaseView {
         viewportView.paperPointToModel({ x: paperHit.minX, y: paperHit.maxY })
       )
       if (modelBox.isEmpty()) return
-      viewportView.withFrozenLayersHidden(modelScene, () => {
-        overlay.renderNested(
-          modelScene,
-          modelBox,
-          hit,
-          hit,
-          this._height,
-          viewportView.viewport.viewTwistAngle
-        )
-      })
+      modelSpaceLayout.withViewportFrozenInsertsHidden(
+        viewportView.viewport.frozenLayers,
+        () => {
+          viewportView.withFrozenLayersHidden(modelScene, () => {
+            overlay.renderNested(
+              modelScene,
+              modelBox,
+              hit,
+              hit,
+              this._height,
+              viewportView.viewport.viewTwistAngle
+            )
+          })
+        }
+      )
     })
     modelScene.visible = visibility
   }

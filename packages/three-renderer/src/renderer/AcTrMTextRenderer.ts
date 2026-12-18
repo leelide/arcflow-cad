@@ -133,6 +133,11 @@ export class AcTrMTextRenderer {
     enabled: false,
     baseColor: 0x9ca3af
   }
+  /** Latest canvas foreground color (ACI 7) for live and flushed glyph batches. */
+  private _meshGlyphForegroundColor: number | null = null
+  /** Fonts successfully pushed into the active worker pool (or main renderer) */
+  private _fontMapping: Record<string, string> = {}
+  private _fontMappingLower = new Map<string, string>()
   /**
    * Fonts successfully pushed into the active worker pool (or main renderer)
    * via {@link loadFonts}. Cleared when the unified renderer is destroyed.
@@ -202,6 +207,7 @@ export class AcTrMTextRenderer {
       // Placement / InstancedMesh path is main-thread only; drop any live batch.
       this._meshGlyphBatch.dispose()
       this._meshGlyphBatch = new AcTrMeshGlyphWorldBatch()
+      this.reapplyMeshGlyphForegroundColor()
     }
     if (this._renderer) {
       this._renderer.setDefaultMode(mode)
@@ -351,6 +357,7 @@ export class AcTrMTextRenderer {
   resetMeshGlyphBatch(): void {
     this._meshGlyphBatch.dispose()
     this._meshGlyphBatch = new AcTrMeshGlyphWorldBatch()
+    this.reapplyMeshGlyphForegroundColor()
     this.reapplyMeshGlyphCompare()
   }
 
@@ -361,6 +368,7 @@ export class AcTrMTextRenderer {
   detachMeshGlyphBatch(): AcTrMeshGlyphWorldBatch {
     const previous = this._meshGlyphBatch
     this._meshGlyphBatch = new AcTrMeshGlyphWorldBatch()
+    this.reapplyMeshGlyphForegroundColor()
     this.reapplyMeshGlyphCompare()
     return previous
   }
@@ -375,7 +383,25 @@ export class AcTrMTextRenderer {
     }
     this._meshGlyphBatch.dispose()
     this._meshGlyphBatch = batch
+    this.reapplyMeshGlyphForegroundColor()
     this.reapplyMeshGlyphCompare()
+  }
+
+  /**
+   * Repaints cloned ACI-7 / foreground materials inside the scene-level
+   * mesh-glyph batch when the canvas background changes.
+   */
+  repaintMeshGlyphForegroundMaterials(color: number): number {
+    this._meshGlyphForegroundColor = color
+    return this._meshGlyphBatch.repaintForegroundMaterials(color)
+  }
+
+  private reapplyMeshGlyphForegroundColor(): void {
+    if (this._meshGlyphForegroundColor !== null) {
+      this._meshGlyphBatch.repaintForegroundMaterials(
+        this._meshGlyphForegroundColor
+      )
+    }
   }
 
   /**
@@ -599,11 +625,79 @@ export class AcTrMTextRenderer {
     this._renderer?.resetTextRenderProfiler()
   }
 
+  /**
+   * Updates the font mapping applied to style and inline `\f` font names
+   * before dispatching text to main-thread or Web Worker renderers.
+   */
+  setFontMapping(mapping: Record<string, string>): void {
+    this._fontMapping = { ...mapping }
+    this._fontMappingLower.clear()
+    for (const [key, value] of Object.entries(mapping)) {
+      if (!key || !value) continue
+      const lower = key.toLowerCase()
+      this._fontMappingLower.set(lower, value)
+      const normalized = normalizeRendererFontKey(key)
+      if (normalized && !this._fontMappingLower.has(normalized)) {
+        this._fontMappingLower.set(normalized, value)
+      }
+    }
+  }
+
+  private resolveMappedFontName(name: string): string
+  private resolveMappedFontName(name: string | undefined): string | undefined
+  private resolveMappedFontName(
+    name: string | undefined
+  ): string | undefined {
+    if (!name) return name
+    const direct = this._fontMapping[name]
+    if (direct) return direct
+    const lower = name.toLowerCase()
+    const mappedLower = this._fontMappingLower.get(lower)
+    if (mappedLower) return mappedLower
+    const normalized = normalizeRendererFontKey(name)
+    return (normalized && this._fontMappingLower.get(normalized)) || name
+  }
+
+  private applyFontMappingToStyle(textStyle: TextStyle): TextStyle {
+    const ext = (textStyle as TextStyle & { extendedFont?: string })
+      .extendedFont
+    const font = this.resolveMappedFontName(textStyle.font)
+    const bigFont = this.resolveMappedFontName(textStyle.bigFont)
+    const extendedFont = this.resolveMappedFontName(ext)
+    if (
+      font === textStyle.font &&
+      bigFont === textStyle.bigFont &&
+      extendedFont === ext
+    ) {
+      return textStyle
+    }
+    return {
+      ...textStyle,
+      font,
+      bigFont,
+      ...(ext !== undefined ? { extendedFont } : {})
+    }
+  }
+
+  private applyFontMappingToMTextData(mtextContent: MTextData): MTextData {
+    if (!mtextContent.text || !mtextContent.text.includes('\\')) {
+      return mtextContent
+    }
+    const replaced = mtextContent.text.replace(
+      /\\([fF])([^|;\\}]+)(?=[|;])/g,
+      (_match, code: string, face: string) =>
+        `\\${code}${this.resolveMappedFontName(face.trim())}`
+    )
+    return replaced !== mtextContent.text
+      ? { ...mtextContent, text: replaced }
+      : mtextContent
+  }
+
   private applyMeshFontRenderMode(mtextContent: MTextData): MTextData {
-    let next = mtextContent
+    let next = this.applyFontMappingToMTextData(mtextContent)
     if (
       this._meshFontRenderMode &&
-      mtextContent.meshFontRenderMode !== this._meshFontRenderMode
+      next.meshFontRenderMode !== this._meshFontRenderMode
     ) {
       next = {
         ...next,
@@ -634,7 +728,7 @@ export class AcTrMTextRenderer {
     }
     const mtext = await this._renderer!.asyncRenderMText(
       this.applyMeshFontRenderMode(mtextContent),
-      textStyle,
+      this.applyFontMappingToStyle(textStyle),
       colorSettings
     )
     return mtext
@@ -654,7 +748,7 @@ export class AcTrMTextRenderer {
     }
     const mtext = this._renderer.syncRenderMText(
       this.applyMeshFontRenderMode(mtextContent),
-      textStyle,
+      this.applyFontMappingToStyle(textStyle),
       colorSettings
     )
     return mtext
@@ -670,7 +764,7 @@ export class AcTrMTextRenderer {
     }
     return this._renderer.asyncRenderShape(
       shapeContent,
-      textStyle,
+      this.applyFontMappingToStyle(textStyle),
       colorSettings
     )
   }
@@ -686,7 +780,7 @@ export class AcTrMTextRenderer {
     }
     return this._renderer.syncRenderShape(
       shapeContent,
-      textStyle,
+      this.applyFontMappingToStyle(textStyle),
       colorSettings
     )
   }

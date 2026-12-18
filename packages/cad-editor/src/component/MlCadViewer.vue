@@ -88,22 +88,29 @@
  * @see {@link https://github.com/mlightcad/mlightcad/blob/main/packages/cad-editor/src/component/MlCadViewer.vue | Source Code}
  */
 import {
+  acapClearDraft,
+  acapConsumeFileBuffer,
   AcApDocManager,
   AcApOpenDatabaseOptions,
   AcApOpenViewMode,
+  AcApSettingManager,
   AcApTextLoadingMode,
   AcEdMTextEditor,
   AcEdOpenMode,
   eventBus,
   layoutBackgroundColorFromRgb
 } from '@mlightcad/cad-simple-viewer'
-import { ACDB_DRAW_CIRCLE_SIDES_DRAFT, ACGI_PAPER_SPACE_BACKGROUND, log } from '@mlightcad/data-model'
+import {
+  ACDB_DRAW_CIRCLE_SIDES_DRAFT,
+  ACGI_PAPER_SPACE_BACKGROUND,
+  log
+} from '@mlightcad/data-model'
 import {
   isMlLocaleName,
   type MlLocaleId,
   provideLocale
 } from '@mlightcad/ui-components'
-import { ElConfigProvider, ElMessage } from 'element-plus'
+import { ElButton, ElConfigProvider, ElDialog, ElMessage } from 'element-plus'
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
@@ -124,6 +131,8 @@ import {
   setColorTheme,
   toggleDark,
   useDocument,
+  useDocumentDirtyState,
+  useIsMobile,
   useLocale,
   useSettings
 } from '../composable'
@@ -135,6 +144,7 @@ import { MlNotificationCenter } from './notification'
 import { MlPaletteManager } from './palette'
 import { MlRibbonCommands } from './ribbon'
 import { MlStatusBar } from './statusBar'
+import { MlTabletWorkspace } from './tablet'
 
 const emit = defineEmits<{
   /**
@@ -264,18 +274,29 @@ const props = withDefaults(defineProps<Props>(), {
   paperSpaceBackground: ACGI_PAPER_SPACE_BACKGROUND
 })
 
-const buildOpenOptions = (): AcApOpenDatabaseOptions => ({
-  minimumChunkSize: 1000,
-  mode: props.mode,
-  drawNoPlotLayers: props.drawNoPlotLayers,
-  progressiveRendering: props.progressiveRendering,
-  textLoading: props.textLoading,
-  circleSides: props.circleSides,
-  sysVars: {
-    paperbkcolor: layoutBackgroundColorFromRgb(props.paperSpaceBackground)
-  },
-  ...(props.openViewMode != null ? { openViewMode: props.openViewMode } : {})
-})
+const buildOpenOptions = (): AcApOpenDatabaseOptions => {
+  const savedSettings = AcApSettingManager.instance
+  const paperBg = savedSettings.paperSpaceBgColor ?? props.paperSpaceBackground
+  return {
+    minimumChunkSize: 1000,
+    mode: props.mode,
+    drawNoPlotLayers: props.drawNoPlotLayers,
+    progressiveRendering: props.progressiveRendering,
+    textLoading: props.textLoading,
+    circleSides: props.circleSides,
+    sysVars: {
+      paperbkcolor: layoutBackgroundColorFromRgb(paperBg),
+      ...(savedSettings.modelSpaceBgColor != null
+        ? {
+            modelbkcolor: layoutBackgroundColorFromRgb(
+              savedSettings.modelSpaceBgColor
+            )
+          }
+        : {})
+    },
+    ...(props.openViewMode != null ? { openViewMode: props.openViewMode } : {})
+  }
+}
 
 const { t } = useI18n()
 const { currentLocale, effectiveLocale, elementPlusLocale } = useLocale(
@@ -285,8 +306,9 @@ const { currentLocale, effectiveLocale, elementPlusLocale } = useLocale(
 syncViewerAcApI18n()
 // Narrow AcApLocale → MlLocaleId (ui-components packs: en/zh/tr/cs/ar).
 provideLocale(
-  computed((): MlLocaleId =>
-    isMlLocaleName(currentLocale.value) ? currentLocale.value : 'en'
+  computed(
+    (): MlLocaleId =>
+      isMlLocaleName(currentLocale.value) ? currentLocale.value : 'en'
   )
 )
 // Canvas element reference
@@ -309,12 +331,109 @@ const viewerThemeClass = computed(() =>
 )
 
 const features = useSettings()
+const { isTabletMode } = useIsMobile()
+
+/**
+ * Tablet Mode hides the desktop chrome (ribbon, toolbars, status bar,
+ * shortcut toolbar) and only shows the command line when the user opens the
+ * backup CLI. Session overrides keep desktop preferences in storage intact.
+ */
+const syncTabletSessionOverrides = () => {
+  const settings = AcApSettingManager.instance
+  if (isTabletMode.value) {
+    settings.set('isShowShortCutToolbar', false, { persist: false })
+    settings.set('isShowCommandLine', features.tabletFallbackCommandLine, {
+      persist: false
+    })
+  } else {
+    settings.clearSessionOverride('isShowShortCutToolbar')
+    settings.clearSessionOverride('isShowCommandLine')
+  }
+}
+
+watch(
+  [isTabletMode, () => features.tabletFallbackCommandLine],
+  syncTabletSessionOverrides,
+  { immediate: true }
+)
+
 const {
   beginDocumentOpening,
   endDocumentOpening,
   isDocumentOpening,
   openMode: docOpenMode
 } = useDocument()
+const { hasUnsavedChanges, flushDraftBackup } = useDocumentDirtyState()
+const showUnsavedLeaveDialog = ref(false)
+const BACK_GUARD_KEY = '__mlCadBackGuard'
+let allowLeaveOnce = false
+
+watch(hasUnsavedChanges, dirty => {
+  if (!dirty) {
+    showUnsavedLeaveDialog.value = false
+    return
+  }
+  if (
+    typeof window !== 'undefined' &&
+    !(window.history.state as Record<string, unknown> | null)?.[BACK_GUARD_KEY]
+  ) {
+    window.history.pushState(
+      {
+        ...((window.history.state as Record<string, unknown> | null) ?? {}),
+        [BACK_GUARD_KEY]: true
+      },
+      ''
+    )
+  }
+})
+
+const onBeforeUnload = (e: BeforeUnloadEvent) => {
+  if (allowLeaveOnce || !hasUnsavedChanges.value) return
+  void flushDraftBackup()
+  e.preventDefault()
+  e.returnValue = ''
+}
+
+const onPopState = () => {
+  if (allowLeaveOnce || !hasUnsavedChanges.value) return
+  void flushDraftBackup()
+  if (typeof window !== 'undefined') {
+    window.history.pushState(
+      {
+        ...((window.history.state as Record<string, unknown> | null) ?? {}),
+        [BACK_GUARD_KEY]: true
+      },
+      ''
+    )
+  }
+  showUnsavedLeaveDialog.value = true
+}
+
+const handleStayInDrawing = () => {
+  showUnsavedLeaveDialog.value = false
+}
+
+const handleSaveDxfAndStay = () => {
+  showUnsavedLeaveDialog.value = false
+  if (!AcApDocManager.instance.disableExport) {
+    AcApDocManager.instance.sendStringToExecute('cdxf')
+  }
+}
+
+const handleDiscardAndLeave = () => {
+  allowLeaveOnce = true
+  showUnsavedLeaveDialog.value = false
+  void acapClearDraft()
+  if (typeof window !== 'undefined' && window.history.length > 2) {
+    window.history.go(-2)
+    return
+  }
+  if (AcApDocManager.instance.commandManager.lookupGlobalCmd('quit')) {
+    AcApDocManager.instance.sendStringToExecute('quit')
+    return
+  }
+  window.history.back()
+}
 const pendingOpenMode = ref<AcEdOpenMode>()
 const effectiveOpenMode = computed(
   () => pendingOpenMode.value ?? docOpenMode.value
@@ -407,21 +526,7 @@ const openLocalFile = async (file: File) => {
   beginPendingOpen(options.mode ?? AcEdOpenMode.Read)
   let fileContent: ArrayBuffer | null = null
   try {
-    const reader = new FileReader()
-    reader.readAsArrayBuffer(file)
-
-    // Wait for file reading to complete
-    fileContent = await new Promise<ArrayBuffer>((resolve, reject) => {
-      reader.onload = event => {
-        const result = event.target?.result
-        if (result) {
-          resolve(result as ArrayBuffer)
-        } else {
-          reject(new Error('Failed to read file content'))
-        }
-      }
-      reader.onerror = () => reject(new Error('Failed to read file'))
-    })
+    fileContent = await acapConsumeFileBuffer(file)
 
     // Open the file using the document manager
     const success = await AcApDocManager.instance.openDocument(
@@ -508,7 +613,22 @@ watch(
  * find text drawn on the canvas, so it is only left alone while the user is
  * typing in a field outside the viewer or editing MText.
  */
-const onFindShortcut = (e: KeyboardEvent) => {
+const onViewerKeydown = (e: KeyboardEvent) => {
+  if (
+    (e.ctrlKey || e.metaKey) &&
+    !e.altKey &&
+    !e.shiftKey &&
+    e.key.toLowerCase() === 's' &&
+    !e.defaultPrevented &&
+    !AcEdMTextEditor.getActiveInputBox() &&
+    isFindShortcutInViewer(e.target, layoutRef.value) &&
+    !AcApDocManager.instance.disableExport
+  ) {
+    e.preventDefault()
+    e.stopPropagation()
+    AcApDocManager.instance.sendStringToExecute('cdxf')
+    return
+  }
   if (!isFindShortcut(e) || e.defaultPrevented) return
   if (AcEdMTextEditor.getActiveInputBox()) return
   if (!isFindShortcutInViewer(e.target, layoutRef.value)) return
@@ -519,7 +639,9 @@ const onFindShortcut = (e: KeyboardEvent) => {
 
 // Component lifecycle: Initialize and load initial file if URL or localFile is provided
 onMounted(async () => {
-  window.addEventListener('keydown', onFindShortcut, true)
+  window.addEventListener('keydown', onViewerKeydown, true)
+  window.addEventListener('beforeunload', onBeforeUnload)
+  window.addEventListener('popstate', onPopState)
   beginPendingOpen(props.mode)
 
   if (props.url || props.localFile) {
@@ -575,9 +697,13 @@ onUnmounted(() => {
   // Notify consumers first
   emit('destroy')
 
-  window.removeEventListener('keydown', onFindShortcut, true)
+  window.removeEventListener('keydown', onViewerKeydown, true)
+  window.removeEventListener('beforeunload', onBeforeUnload)
+  window.removeEventListener('popstate', onPopState)
 
   AcEdMTextEditor.setDefaultToolbarEnabled(true)
+  AcApSettingManager.instance.clearSessionOverride('isShowShortCutToolbar')
+  AcApSettingManager.instance.clearSessionOverride('isShowCommandLine')
   headerResizeObserver?.disconnect()
   unregisterCadViewerNotificationCenter()
   AcApDocManager.instance.destroy()
@@ -587,6 +713,7 @@ watch(
   [
     editorRef,
     isWriteMode,
+    isTabletMode,
     () => features.isShowRibbon,
     () => features.isShowToolbar
   ],
@@ -661,9 +788,17 @@ const closeNotificationCenter = () => {
   >
     <!-- Element Plus configuration provider for internationalization -->
     <el-config-provider :locale="elementPlusLocale">
-      <div ref="layoutRef" class="ml-cad-layout">
+      <div
+        ref="layoutRef"
+        class="ml-cad-layout"
+        :class="{ 'is-tablet-mode': isTabletMode }"
+      >
         <!-- Header section with command ribbon -->
-        <header v-if="editorRef" ref="headerRef" class="ml-cad-header">
+        <header
+          v-if="editorRef && !isTabletMode"
+          ref="headerRef"
+          class="ml-cad-header"
+        >
           <ml-ribbon-commands
             v-if="features.isShowRibbon"
             :current-locale="effectiveLocale"
@@ -680,7 +815,13 @@ const closeNotificationCenter = () => {
           ></div>
 
           <!-- Toolbar with common CAD operations (zoom, pan, select, etc.) -->
-          <ml-tool-bars v-if="editorRef" />
+          <ml-tool-bars v-if="editorRef && !isTabletMode" />
+
+          <!-- Tablet workspace: capsule bar, radial disc, tools drawer -->
+          <ml-tablet-workspace
+            v-if="editorRef && isTabletMode"
+            :open-mode="effectiveOpenMode"
+          />
 
           <!-- Layer manager palette and entity properties palette for controlling entity visibility and properties -->
           <ml-palette-manager v-if="editorRef" :editor="editor" />
@@ -696,7 +837,7 @@ const closeNotificationCenter = () => {
         </main>
 
         <!-- Footer section with command line and status information -->
-        <footer v-if="editorRef" class="ml-cad-footer">
+        <footer v-if="editorRef && !isTabletMode" class="ml-cad-footer">
           <!-- Status bar with progress, settings, and theme controls -->
           <ml-status-bar
             :is-dark="isDark"
@@ -711,6 +852,37 @@ const closeNotificationCenter = () => {
 
       <!-- Entity info panel for displaying object properties -->
       <ml-entity-info v-if="editorRef" />
+
+      <!-- Tablet accidental back-swipe confirmation when unsaved edits exist -->
+      <el-dialog
+        v-model="showUnsavedLeaveDialog"
+        class="ml-unsaved-leave-dialog"
+        :title="t('main.unsavedGuard.title')"
+        width="min(420px, calc(100vw - 32px))"
+        :close-on-click-modal="false"
+        align-center
+      >
+        <p class="ml-unsaved-leave-dialog__body">
+          {{ t('main.unsavedGuard.message') }}
+        </p>
+        <template #footer>
+          <div class="ml-unsaved-leave-dialog__actions">
+            <el-button type="danger" text @click="handleDiscardAndLeave">
+              {{ t('main.unsavedGuard.discardLeave') }}
+            </el-button>
+            <el-button @click="handleStayInDrawing">
+              {{ t('main.unsavedGuard.stay') }}
+            </el-button>
+            <el-button
+              v-if="!AcApDocManager.instance.disableExport"
+              type="primary"
+              @click="handleSaveDxfAndStay"
+            >
+              {{ t('main.unsavedGuard.saveDxf') }}
+            </el-button>
+          </div>
+        </template>
+      </el-dialog>
     </el-config-provider>
   </div>
 </template>
@@ -725,6 +897,8 @@ const closeNotificationCenter = () => {
   outline: none;
   z-index: 1; /* Canvas below UI overlays inside main */
   pointer-events: auto; /* Ensure container can receive mouse events */
+  touch-action: none;
+  overscroll-behavior: none;
 }
 
 /* Main CAD viewer container styling */
@@ -734,6 +908,20 @@ const closeNotificationCenter = () => {
   z-index: 2;
   pointer-events: auto;
   overflow: hidden;
+  overscroll-behavior: none;
+  overscroll-behavior-x: none;
+}
+
+.ml-unsaved-leave-dialog__body {
+  margin: 0;
+  line-height: 1.6;
+}
+
+.ml-unsaved-leave-dialog__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
 }
 
 .ml-cad-layout {
@@ -783,5 +971,4 @@ const closeNotificationCenter = () => {
   visibility: hidden;
   pointer-events: none;
 }
-
 </style>

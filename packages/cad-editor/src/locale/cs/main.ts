@@ -82,6 +82,8 @@ export default {
     exportMenu: 'Exportovat',
     export: 'Exportovat do DXF',
     exportImage: 'Exportovat do obrázku',
+    exportPdf: 'Exportovat do PDF',
+    saveDxf: 'Uložit výkres (DXF)',
     options: 'Možnosti',
     about: 'O aplikaci',
     quit: 'Konec'
@@ -909,7 +911,8 @@ export default {
       languageSelector: 'Volba jazyka',
       ribbon: 'Pás karet',
       toolbar: 'Panel nástrojů',
-      stats: 'Statistiky'
+      stats: 'Statistiky',
+      options: 'Možnosti (Pozadí a mřížka)...'
     },
     cannoscale: {
       tooltip: 'Měřítko anotací (CANNOSCALE)'
@@ -952,6 +955,23 @@ export default {
       on: 'Vypnout polární trasování',
       off: 'Zapnout polární trasování'
     },
+    grid: {
+      on: 'Vypnout mřížku výkresu (F7)',
+      off: 'Zapnout mřížku výkresu (F7)',
+      spacingItem: 'Rozestup: {value}',
+      styleLines: 'Čáry',
+      styleDots: 'Body',
+      showInPaper: 'Zobrazit na rozvržení',
+      settings: 'Nastavení mřížky...'
+    },
+    bgColor: {
+      tooltip: 'Barva pozadí kreslicí plochy',
+      modelSpace: 'Model',
+      paperSpace: 'Rozvržení',
+      custom: 'Vlastní barva',
+      reset: 'Výchozí',
+      moreOptions: 'Možnosti zobrazení a mřížky...'
+    },
     theme: {
       dark: 'Přepnout na světlý motiv',
       light: 'Přepnout na tmavý motiv'
@@ -976,6 +996,12 @@ export default {
         multipleEntitySelected: 'Vybráno objektů: {count}',
         propValCopied: 'Hodnota vlastnosti zkopírována',
         failedToCopyPropVal: 'Nepodařilo se zkopírovat hodnotu vlastnosti!'
+      },
+      blockActions: {
+        editAttributes: 'Upravit atributy',
+        editReference: 'Upravit referenci',
+        editBlock: 'Upravit blok',
+        explode: 'Rozložit'
       }
     },
     layerManager: {
@@ -1414,5 +1440,13 @@ export default {
       systemError: 'Systémová chyba',
       systemInfo: 'Systémové informace'
     }
+  },
+  unsavedGuard: {
+    title: 'Neuložené změny',
+    message:
+      'Pokud nyní odejdete, dosud neuložené úpravy se mohou ztratit. Nejprve uložte výkres jako DXF nebo pokračujte v úpravách.',
+    saveDxf: 'Uložit DXF a zůstat',
+    stay: 'Pokračovat v úpravách',
+    discardLeave: 'Odejít bez uložení'
   }
 }

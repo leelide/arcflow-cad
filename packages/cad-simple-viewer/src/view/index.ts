@@ -1,4 +1,5 @@
 export * from './AcApCompareDisplay.js'
+export * from './AcApGridSysVars.js'
 export * from './AcApReadingMode.js'
 export * from './AcEdReviewOverlayPick.js'
 export * from './AcEdViewKeyHandler.js'

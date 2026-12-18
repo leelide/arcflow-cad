@@ -3,8 +3,10 @@ import {
   AcDbAttributeDefinition,
   AcDbBlockReference,
   AcDbBlockTableRecord,
+  AcDbBlockTableRecordFlag,
   type AcDbDatabase,
   type AcDbEntity,
+  acdbIsAnonymousUserBlockName,
   type AcDbObjectId,
   AcGeMatrix3d,
   AcGePoint3d
@@ -132,7 +134,8 @@ export interface AcApRefEditNestingCandidate {
 export function acapBuildRefEditNestingCandidates(
   insert: AcDbBlockReference
 ): AcApRefEditNestingCandidate[] {
-  const rootName = insert.blockName?.trim()
+  const record = insert.drawableBlockTableRecord
+  const rootName = record?.name?.trim() || insert.blockName?.trim()
   if (!rootName) return []
 
   const rootToWcs = acapBlockReferenceExplodeTransform(insert)
@@ -144,12 +147,12 @@ export function acapBuildRefEditNestingCandidates(
     }
   ]
 
-  const record = insert.drawableBlockTableRecord
   if (!record) return candidates
 
   for (const entity of record.newIterator()) {
     if (!(entity instanceof AcDbBlockReference)) continue
-    const nestedName = entity.blockName?.trim()
+    const nestedRecord = entity.drawableBlockTableRecord
+    const nestedName = nestedRecord?.name?.trim() || entity.blockName?.trim()
     if (!nestedName) continue
     const nestedToWcs = new AcGeMatrix3d().multiplyMatrices(
       rootToWcs,
@@ -166,7 +169,8 @@ export function acapBuildRefEditNestingCandidates(
 }
 
 /**
- * True when `blockName` can be edited in place (local named user block).
+ * True when `blockName` can be edited in place (local named user block or
+ * anonymous `*U...` user/dynamic-evaluation block).
  */
 export function acapCanRefEditBlock(
   db: AcDbDatabase,
@@ -177,6 +181,14 @@ export function acapCanRefEditBlock(
   const record = db.tables.blockTable.getAt(trimmed)
   if (!record) return { ok: false, reason: 'missing' }
   if (record.isXref) return { ok: false, reason: 'xref' }
+  if (
+    acdbIsAnonymousUserBlockName(trimmed) &&
+    !record.isModelSapce &&
+    !record.isPaperSapce &&
+    (record.flags & AcDbBlockTableRecordFlag.ExternallyDependent) === 0
+  ) {
+    return { ok: true }
+  }
   const reason = acapValidateBlockName(db, trimmed, { allowExisting: true })
   if (reason === 'xref') return { ok: false, reason: 'xref' }
   if (reason === 'reserved' || reason === 'invalid' || reason === 'empty') {
@@ -472,9 +484,7 @@ export class AcApRefEditSessionManager {
       if (extracted.length > 0) {
         try {
           acapRunDatabaseEdit(context.doc.database, 'REFCLOSE', () => {
-            new AcApEntityService(context.doc.database).eraseEntities(
-              extracted
-            )
+            new AcApEntityService(context.doc.database).eraseEntities(extracted)
           })
         } catch {
           // Best-effort cleanup while the document is going away.

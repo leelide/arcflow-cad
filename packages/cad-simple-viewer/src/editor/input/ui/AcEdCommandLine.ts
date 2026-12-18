@@ -1,6 +1,9 @@
 import { AcApDocManager, AcApSettingManager } from '../../../app/index.js'
 import { AcApI18n } from '../../../i18n/index.js'
-import { ML_UI_Z_COMMAND_LINE } from '../../global/AcEdUiLayout.js'
+import {
+  acedIsMobileOrPadUi,
+  ML_UI_Z_COMMAND_LINE
+} from '../../global/AcEdUiLayout.js'
 import { AcEdPromptKeywordOptions } from '../prompt/index.js'
 import {
   AcEdCommandLineSessionControl,
@@ -126,6 +129,28 @@ export class AcEdCommandLine {
 
   set visible(val: boolean) {
     this.cliContainer.style.display = val ? 'block' : 'none'
+  }
+
+  /**
+   * Positions the floating command line below the top bar on tablet layouts so
+   * it stays clear of bottom session chrome.
+   */
+  setTabletFallbackMode(tablet: boolean): void {
+    this.cliContainer.classList.toggle('ml-cli-tablet', tablet)
+  }
+
+  /**
+   * Submits raw text directly to the active prompt session (or executes it as
+   * a command when idle), without requiring the command line input to be visible.
+   */
+  submitText(rawText: string): boolean {
+    const trimmed = rawText.trim()
+    if (this.activeSession) {
+      return this.activeSession.handleEnter(trimmed)
+    }
+    if (!trimmed) return false
+    this.executeCommand(trimmed)
+    return true
   }
 
   setPrompt(message?: string) {
@@ -358,6 +383,22 @@ export class AcEdCommandLine {
         user-select: none;
         max-width: calc(100% - 20px);
         z-index: ${ML_UI_Z_COMMAND_LINE};
+      }
+
+      .ml-cli-container.ml-cli-tablet {
+        top: 60px;
+        bottom: auto;
+      }
+
+      .ml-cli-container.ml-cli-tablet .ml-cli-cmd-popup,
+      .ml-cli-container.ml-cli-tablet .ml-cli-msg-panel {
+        top: calc(100% + 4px);
+        bottom: auto;
+      }
+
+      .ml-cli-container.ml-cli-tablet .ml-cli-recent {
+        top: calc(100% + 8px);
+        bottom: auto;
       }
 
       .ml-cli-bar {
@@ -703,7 +744,11 @@ export class AcEdCommandLine {
       e => {
         e.stopPropagation()
         this.visible = false
-        AcApSettingManager.instance.isShowCommandLine = false
+        if (acedIsMobileOrPadUi()) {
+          AcApSettingManager.instance.tabletFallbackCommandLine = false
+        } else {
+          AcApSettingManager.instance.isShowCommandLine = false
+        }
       },
       { signal: domSignal }
     )

@@ -1,7 +1,7 @@
 import type { paddleOcrEn } from './en.js'
 
 export const paddleOcrZh = {
-  ocrLabel: 'PaddleOCR（本地）',
+  ocrLabel: 'PaddleOCR（本機）',
   ocrKeywordDisplay: 'PaddleOCR(P)',
   ocrKeywordLocal: 'PaddleOCR',
   ocrKeywordGlobal: 'PaddleOcr'

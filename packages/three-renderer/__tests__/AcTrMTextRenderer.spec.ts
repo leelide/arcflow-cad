@@ -167,4 +167,34 @@ describe('AcTrMTextRenderer', () => {
     )
     expect(renderer.getRendererLoadedFontCount()).toBe(3)
   })
+
+  it('resolves style and inline RTF font mappings before dispatching to workers', async () => {
+    const mockAsyncRenderMText = jest.fn(
+      async (_payload: { text: string }, _style: { font: string }) =>
+        ({}) as never
+    )
+    mockRendererInstances.length = 0
+    const renderer = AcTrMTextRenderer.getInstance()
+    renderer.initialize('./assets/mtext-renderer-worker.js')
+    ;(
+      mockRendererInstances[0] as unknown as {
+        asyncRenderMText: jest.Mock
+      }
+    ).asyncRenderMText = mockAsyncRenderMText
+
+    renderer.setFontMapping({
+      PMingLiU: 'simsun',
+      新細明體: 'simsun'
+    })
+
+    await renderer.asyncRenderMText(
+      { text: '{\\f新細明體|b0;內湖陳公館}' } as never,
+      { font: 'pmingliu.ttc', bigFont: '' } as never
+    )
+
+    expect(mockAsyncRenderMText).toHaveBeenCalledTimes(1)
+    const [payload, style] = mockAsyncRenderMText.mock.calls[0]
+    expect(payload.text).toBe('{\\fsimsun|b0;內湖陳公館}')
+    expect(style.font).toBe('simsun')
+  })
 })

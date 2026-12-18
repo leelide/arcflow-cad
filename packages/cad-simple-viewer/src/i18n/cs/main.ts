@@ -54,7 +54,9 @@ export default {
     canceled: '*Zrušeno*',
     noHistory: '(žádná historie)',
     invalidInput: 'Neplatný vstup.',
-    close: 'Zavřít příkazový řádek'
+    close: 'Zavřít příkazový řádek',
+    gridPrompt:
+      'Mřížka ({state}, rozestup {spacing}) — Zadejte rozestup nebo [Zapnout(ON)/Vypnout(OFF)/Nastavení(S)]:'
   },
   mobileCommand: {
     length: 'Délka',
@@ -78,6 +80,7 @@ export default {
     onLockedLayer: 'na uzamčené hladině.',
     fetchingDrawingFile: 'Načítám soubor…',
     exportingDxf: 'Exportuji DXF…',
+    savedDxf: 'Soubor výkresu „{fileName}“ byl uložen.',
     exportingPdf: 'Exportuji PDF…',
     exportingSvg: 'Exportuji SVG…',
     calculatingSmartExtents: 'Počítám chytrý rozsah…',
@@ -206,7 +209,25 @@ export default {
     grips: 'Úchopy',
     gripObjLimit: 'Limit výběru objektů pro zobrazení úchopů',
     on: 'Zapnuto',
-    off: 'Vypnuto'
+    off: 'Vypnuto',
+    tabGrid: 'Mřížka',
+    drawingColors: 'Barvy výkresu',
+    modelSpaceBgColor: 'Pozadí modelového prostoru',
+    paperSpaceBgColor: 'Pozadí výkresového prostoru',
+    gridDisplay: 'Zobrazení mřížky',
+    gridEnabled: 'Zobrazit mřížku výkresu (F7)',
+    gridEnabledHint: 'Zobrazí pomocné čáry nebo body mřížky v kreslicí ploše.',
+    gridShowInPaperSpace: 'Zobrazit na kartě rozvržení',
+    gridStyle: 'Styl mřížky',
+    gridStyleLines: 'Čáry',
+    gridStyleDots: 'Body',
+    gridColor: 'Barva mřížky',
+    gridColorAuto: 'Automaticky',
+    gridSpacing: 'Rozestup mřížky',
+    gridSpacingX: 'Rozestup X',
+    gridSpacingY: 'Rozestup Y',
+    gridMajorInterval: 'Hlavní čára každých',
+    gridMajorIntervalHint: 'Počet vedlejších buněk mezi hlavními čarami mřížky.'
   },
   ucsIconDlg: {
     title: 'Ikona USS',

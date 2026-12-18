@@ -571,6 +571,7 @@ export class AcTrRenderer implements AcGiRenderer<AcTrEntity> {
    */
   setFontMapping(mapping: AcGiFontMapping) {
     FontManager.instance.setFontMapping(mapping)
+    AcTrMTextRenderer.getInstance().setFontMapping(mapping)
   }
 
   /**

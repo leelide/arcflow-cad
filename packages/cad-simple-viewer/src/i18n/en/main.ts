@@ -54,7 +54,9 @@ export default {
     canceled: '*Canceled*',
     noHistory: '(no history)',
     invalidInput: 'Invalid input.',
-    close: 'Close command line'
+    close: 'Close command line',
+    gridPrompt:
+      'Grid ({state}, spacing {spacing}) — Specify spacing or [ON/OFF/Settings]:'
   },
   mobileCommand: {
     length: 'Length',
@@ -68,7 +70,10 @@ export default {
     help: 'Help',
     back: 'Back',
     collapse: 'Collapse',
-    expand: 'Expand'
+    expand: 'Expand',
+    numpad: 'Number keypad',
+    numpadPlaceholder: 'Distance / @X,Y / @L<A',
+    send: 'Apply'
   },
   inputManager: {
     firstCorner: 'Specify the first corner or',
@@ -78,6 +83,7 @@ export default {
     onLockedLayer: 'on a locked layer.',
     fetchingDrawingFile: 'Fetching file ...',
     exportingDxf: 'Exporting DXF ...',
+    savedDxf: 'Saved drawing file "{fileName}".',
     exportingPdf: 'Exporting PDF ...',
     exportingSvg: 'Exporting SVG ...',
     calculatingSmartExtents: 'Calculating smart extents ...',
@@ -207,7 +213,25 @@ export default {
     grips: 'Grips',
     gripObjLimit: 'Object selection limit for display of grips',
     on: 'On',
-    off: 'Off'
+    off: 'Off',
+    tabGrid: 'Grid',
+    drawingColors: 'Drawing Colors',
+    modelSpaceBgColor: 'Model space background',
+    paperSpaceBgColor: 'Paper space background',
+    gridDisplay: 'Grid Display',
+    gridEnabled: 'Show drawing grid (F7)',
+    gridEnabledHint: 'Display reference grid lines or dots in the drawing area.',
+    gridShowInPaperSpace: 'Show grid in Paper Space',
+    gridStyle: 'Grid style',
+    gridStyleLines: 'Lines',
+    gridStyleDots: 'Dots',
+    gridColor: 'Grid color',
+    gridColorAuto: 'Auto',
+    gridSpacing: 'Grid Spacing',
+    gridSpacingX: 'Grid X spacing',
+    gridSpacingY: 'Grid Y spacing',
+    gridMajorInterval: 'Major line every',
+    gridMajorIntervalHint: 'Number of minor grid intervals per major line.'
   },
   ucsIconDlg: {
     title: 'UCS Icon',

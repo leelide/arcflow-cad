@@ -27,7 +27,9 @@
             :editable="propertiesEditable"
             :layer-names="propertyLayerNames"
             :line-type-options="propertyLineTypeOptions"
+            :block-actions="selectedBlockActions"
             @update-property="handleUpdateProperty"
+            @block-action="handleBlockQuickAction"
           />
         </div>
         <div
@@ -111,6 +113,7 @@
 
 <script setup lang="ts">
 import {
+  acapBlockEditSession,
   AcApDocManager,
   AcApLayerService,
   AcApUiRegistry,
@@ -142,6 +145,11 @@ import {
   buildLineTypeOptions,
   type LineTypeOption
 } from '../common/lineTypeOptions'
+import {
+  type MlBlockQuickActionKind,
+  type MlBlockQuickActions,
+  mlResolveBlockQuickActions
+} from './blockQuickActions'
 import {
   type MlEntityPropertyUpdate,
   mlResolvePropertyEditTargets
@@ -415,6 +423,15 @@ const propertyRows = computed(() => {
 })
 const properties = computed(() => propertyRows.value.list)
 const propertyEntityLocked = computed(() => propertyRows.value.locked)
+const selectedBlockActions = computed<MlBlockQuickActions | null>(() => {
+  databaseRevision.value
+  if (propertyRows.value.ids.length !== 1) return null
+  const db = AcApDocManager.instance.curDocument?.database
+  if (!db) return null
+  const entity = db.tables.blockTable.getEntityById(propertyRows.value.ids[0])
+  if (!entity) return null
+  return mlResolveBlockQuickActions(db, entity) ?? null
+})
 
 /** Editing follows the document mode, like grips. */
 const propertiesEditable = computed(() => openMode.value === AcEdOpenMode.Write)
@@ -459,6 +476,41 @@ function handleUpdateProperty(update: MlEntityPropertyUpdate) {
   )
   // Values the entity rejected or normalized must show as stored.
   bumpDatabaseRevision()
+}
+
+/**
+ * Executes a block-editing quick action for the selected INSERT or ATTRIB.
+ */
+function handleBlockQuickAction(action: MlBlockQuickActionKind) {
+  if (!propertiesEditable.value || propertyEntityLocked.value[0]) return
+  const actions = selectedBlockActions.value
+  const view = AcApDocManager.instance.curView
+  if (!actions || !view) return
+
+  view.selectionSet.clear()
+  view.selectionSet.add(actions.targetObjectId)
+
+  if (action === 'attedit') {
+    AcApDocManager.instance.sendStringToExecute('attedit')
+    return
+  }
+  if (action === 'refedit') {
+    AcApDocManager.instance.sendStringToExecute('refedit')
+    return
+  }
+  if (action === 'bedit') {
+    if (!actions.editableBlockName) return
+    acapBlockEditSession.setPreferredBlockName(actions.editableBlockName)
+    if (AcApDocManager.instance.lookupGlobalCmd('bedit')) {
+      AcApDocManager.instance.sendStringToExecute('bedit')
+    } else {
+      AcApDocManager.instance.sendStringToExecute('-bedit')
+    }
+    return
+  }
+  if (action === 'explode') {
+    AcApDocManager.instance.sendStringToExecute('explode')
+  }
 }
 </script>
 

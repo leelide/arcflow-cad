@@ -41,26 +41,13 @@ import zhMain from './zh/main'
  */
 const getInitialLocale = (): AcApLocale => {
   const stored = localStorage.getItem('preferred_lang')
-  if (
-    stored === 'en' ||
-    stored === 'zh' ||
-    stored === 'ja' ||
-    stored === 'ko' ||
-    stored === 'tr' ||
-    stored === 'cs' ||
-    stored === 'ar'
-  ) {
+  if (stored === 'en' || stored === 'zh') {
     return stored
   }
 
   const browserLang = navigator.language.toLowerCase()
   const browserLocale = browserLang.substring(0, 2)
   if (browserLocale === 'zh') return 'zh'
-  if (browserLocale === 'ja') return 'ja'
-  if (browserLocale === 'ko') return 'ko'
-  if (browserLocale === 'tr') return 'tr'
-  if (browserLocale === 'cs') return 'cs'
-  if (browserLocale === 'ar') return 'ar'
   return 'en'
 }
 

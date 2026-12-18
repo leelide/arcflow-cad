@@ -867,6 +867,9 @@ export default {
     switchbg: {
       description: '도면 영역 배경을 흰색과 검은색 사이에서 전환합니다'
     },
+    grid: {
+      description: '도면 그리드 표시 및 간격을 제어합니다'
+    },
     readingmode: {
       description:
         '읽기 모드를 전환합니다: 검토하기 쉽도록 흰색 캔버스에 검은색 선을 표시합니다'

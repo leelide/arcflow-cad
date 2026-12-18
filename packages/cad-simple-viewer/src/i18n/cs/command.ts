@@ -916,6 +916,9 @@ export default {
     switchbg: {
       description: 'Přepíná pozadí oblasti výkresu mezi bílou a černou'
     },
+    grid: {
+      description: 'Zobrazuje mřížku výkresu a nastavuje její rozestup'
+    },
     readingmode: {
       description:
         'Přepíná režim čtení: černé čáry na bílém plátně pro snazší kontrolu'

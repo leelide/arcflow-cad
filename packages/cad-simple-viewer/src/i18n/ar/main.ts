@@ -54,7 +54,9 @@ export default {
     canceled: '*تم الإلغاء*',
     noHistory: '(لا يوجد سجل)',
     invalidInput: 'إدخال غير صالح.',
-    close: 'إغلاق سطر الأوامر'
+    close: 'إغلاق سطر الأوامر',
+    gridPrompt:
+      'الشبكة ({state}، التباعد {spacing}) — حدد التباعد أو [تشغيل(ON)/إيقاف(OFF)/إعدادات(S)]:'
   },
   mobileCommand: {
     length: 'الطول',
@@ -78,6 +80,7 @@ export default {
     onLockedLayer: 'على طبقة مقفلة.',
     fetchingDrawingFile: 'جارٍ جلب ملف الرسم ...',
     exportingDxf: 'جارٍ تصدير DXF ...',
+    savedDxf: 'تم حفظ ملف الرسم "{fileName}".',
     exportingPdf: 'جارٍ تصدير PDF ...',
     exportingSvg: 'جارٍ تصدير SVG ...',
     calculatingSmartExtents: 'جارٍ حساب الملاءمة الذكية ...',
@@ -205,7 +208,25 @@ export default {
     grips: 'المقابض',
     gripObjLimit: 'حد تحديد الكائنات لعرض المقابض',
     on: 'تشغيل',
-    off: 'إيقاف'
+    off: 'إيقاف',
+    tabGrid: 'الشبكة',
+    drawingColors: 'ألوان الرسم',
+    modelSpaceBgColor: 'خلفية مساحة النموذج',
+    paperSpaceBgColor: 'خلفية مساحة الورق',
+    gridDisplay: 'عرض الشبكة',
+    gridEnabled: 'إظهار شبكة الرسم (F7)',
+    gridEnabledHint: 'إظهار خطوط أو نقاط شبكة مرجعية في منطقة الرسم.',
+    gridShowInPaperSpace: 'إظهار الشبكة في التخطيط',
+    gridStyle: 'نمط الشبكة',
+    gridStyleLines: 'خطوط',
+    gridStyleDots: 'نقاط',
+    gridColor: 'لون الشبكة',
+    gridColorAuto: 'تلقائي',
+    gridSpacing: 'تباعد الشبكة',
+    gridSpacingX: 'تباعد X',
+    gridSpacingY: 'تباعد Y',
+    gridMajorInterval: 'الخط الرئيسي كل',
+    gridMajorIntervalHint: 'عدد الخلايا الفرعية بين كل خط رئيسي.'
   },
   ucsIconDlg: {
     title: 'أيقونة UCS',

@@ -16,9 +16,9 @@ export const agentChrome: Record<AcApLocale, AgentChromeStrings> = {
       'Open the CAD Agent palette tab to draw geometry using natural language.'
   },
   zh: {
-    group: '智能体',
-    command: '智能体',
-    tooltip: '打开 CAD Agent 工具面板，使用自然语言描述并绘制图形。'
+    group: '智能體',
+    command: '智能體',
+    tooltip: '開啟 CAD Agent 工具面板，使用自然語言描述並繪製圖形。'
   },
   ja: {
     group: 'エージェント',

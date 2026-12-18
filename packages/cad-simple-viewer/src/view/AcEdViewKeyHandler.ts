@@ -5,6 +5,7 @@ import { runMeasurementEdit } from '../command/measure/AcApMeasurementHistory.js
 import { MEASUREMENT_LAYER } from '../command/measure/AcApMeasurementStore.js'
 import { acedIsSpaceActivatedTarget } from '../editor/input/ui/AcEdKeyboardUtil.js'
 import { AcEdMTextEditor } from '../editor/input/ui/AcEdMTextEditor.js'
+import { acapToggleGridEnabled } from './AcApGridSysVars.js'
 import type { AcTrView2d } from './AcTrView2d.js'
 
 /**
@@ -62,6 +63,19 @@ export class AcEdViewKeyHandler {
         return false
       }
       acapToggleCommandLineVisible()
+      e.preventDefault()
+      e.stopPropagation()
+      return true
+    }
+
+    // F7 toggles drawing grid visibility (AutoCAD GRIDMODE shortcut).
+    if (e.code === 'F7' && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      if (AcEdMTextEditor.getActiveInputBox() || this.isModalDialogOpen()) {
+        return false
+      }
+      acapToggleGridEnabled(
+        AcApDocManager.tryGetInstance()?.curDocument?.database
+      )
       e.preventDefault()
       e.stopPropagation()
       return true

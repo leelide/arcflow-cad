@@ -25,7 +25,8 @@ import { scriptCommandDescriptions } from '../../packages/cad-script-plugin/src/
 import { scriptExampleCopyByLocale } from '../../packages/cad-script-plugin/src/i18n/exampleCopy'
 import { svgExportLabel } from '../../packages/cad-svg-plugin/src/i18n/chrome'
 
-const LOCALES = ['zh', 'ja', 'ko', 'tr', 'cs', 'ar'] as const
+// ArcFlow UI focuses on English and Traditional Chinese.
+const LOCALES = ['zh'] as const
 type Locale = 'en' | (typeof LOCALES)[number]
 
 const PKG = '../../packages'
@@ -87,9 +88,9 @@ const CATALOGS: Record<string, (locale: Locale) => unknown> = {
 /** Values that are identical to English in every language. */
 const NEUTRAL_VALUES = new Set<string>([
   'GitHub',
-  '© MLightCAD',
-  'M',
-  'MLightCAD',
+  'AF',
+  'ArcFlow',
+  'CAD',
   'v{version}',
   'OneDrive',
   'Google Drive',
@@ -124,7 +125,9 @@ const NEUTRAL_VALUES = new Set<string>([
 ])
 
 /** Values that are legitimately identical to English in one language. */
-const SAME_AS_ENGLISH: Partial<Record<Locale, Set<string>>> = {
+const SAME_AS_ENGLISH: Partial<
+  Record<'en' | 'zh' | 'ja' | 'ko' | 'tr' | 'cs' | 'ar', Set<string>>
+> = {
   // Command-line keyword the user types; zh keeps the English token.
   zh: new Set(['ZAxis']),
   // Turkish loanwords and CSS color proper names.

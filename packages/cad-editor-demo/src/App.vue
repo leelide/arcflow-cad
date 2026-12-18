@@ -42,6 +42,7 @@ import {
 import {
   AcApDataSourceManager,
   AcApOpenViewMode,
+  acapPreloadFileBuffer,
   AcEdOpenMode,
   acuiAttachDataSources
 } from '@mlightcad/cad-simple-viewer/file-open-panel'
@@ -50,7 +51,7 @@ import {
   ACGI_PAPER_SPACE_BACKGROUND,
   log
 } from '@mlightcad/data-model'
-import { computed, defineAsyncComponent, nextTick, ref } from 'vue'
+import { computed, defineAsyncComponent, nextTick, onMounted, ref } from 'vue'
 
 import FileUpload from './components/FileUpload.vue'
 import {
@@ -60,11 +61,28 @@ import {
 import type { LandingOpenOptions } from './landing/openOptions'
 import { initializeLocale } from './locale'
 import { getOneDriveEnvConfig, registerOneDriveFromEnv } from './onedriveEnv'
-import { registerLibreDwgConverter } from './registerLibreDwg'
+import {
+  registerLibreDwgConverter,
+  warmupLibreDwgConverter
+} from './registerLibreDwg'
 import { store } from './store'
 
+let mlCadViewerModulePromise: Promise<
+  typeof import('@mlightcad/cad-editor')
+> | null = null
+
+const preloadMlCadViewer = () => {
+  if (!mlCadViewerModulePromise) {
+    mlCadViewerModulePromise = import('@mlightcad/cad-editor').catch(error => {
+      mlCadViewerModulePromise = null
+      throw error
+    })
+  }
+  return mlCadViewerModulePromise
+}
+
 const MlCadViewer = defineAsyncComponent(() =>
-  import('@mlightcad/cad-editor').then(m => m.MlCadViewer)
+  preloadMlCadViewer().then(m => m.MlCadViewer)
 )
 
 initializeLocale()
@@ -165,16 +183,26 @@ AcApSettingManager.configure({
   defaults: settingsDefaults
 })
 
+let viewerRuntimePromise: Promise<void> | null = null
+
 const ensureViewerRuntime = async () => {
   if (viewerRuntimeReady) {
     viewerPrepared.value = true
     return
   }
-  const { LIBREDWG_PARSER_WORKER_FILE } =
-    await import('@mlightcad/cad-simple-viewer')
-  registerLibreDwgConverter(`./assets/${LIBREDWG_PARSER_WORKER_FILE}`)
-  viewerRuntimeReady = true
-  viewerPrepared.value = true
+  if (!viewerRuntimePromise) {
+    viewerRuntimePromise = (async () => {
+      const { LIBREDWG_PARSER_WORKER_FILE } =
+        await import('@mlightcad/cad-simple-viewer')
+      registerLibreDwgConverter(`./assets/${LIBREDWG_PARSER_WORKER_FILE}`)
+      viewerRuntimeReady = true
+      viewerPrepared.value = true
+    })().catch(error => {
+      viewerRuntimePromise = null
+      throw error
+    })
+  }
+  await viewerRuntimePromise
 }
 
 const registerOneDriveIfConfigured = async (
@@ -305,6 +333,7 @@ const openViewer = async (apply: () => void) => {
 }
 
 const handleFileSelect = (file: File, options: LandingOpenOptions) => {
+  void acapPreloadFileBuffer(file)
   void openViewer(() => {
     store.isNewDrawing = false
     store.selectedUrl = null
@@ -330,6 +359,21 @@ const handleNewDrawing = (options: LandingOpenOptions) => {
     applyOpenOptions(options)
   })
 }
+
+onMounted(() => {
+  const prewarm = () => {
+    void ensureViewerRuntime()
+      .then(() => warmupLibreDwgConverter())
+      .catch(() => {})
+    void preloadMlCadViewer().catch(() => {})
+    void fetch(`${BASE_URL}fonts/fonts.json`).catch(() => {})
+  }
+  if (typeof window.requestIdleCallback === 'function') {
+    window.requestIdleCallback(prewarm, { timeout: 1500 })
+  } else {
+    window.setTimeout(prewarm, 150)
+  }
+})
 </script>
 
 <style scoped>

@@ -6,7 +6,7 @@ import {
 /** File → Export label for SVG export. */
 export const svgExportLabel: Record<AcApLocale, string> = {
   en: 'Export to SVG',
-  zh: '导出为 SVG',
+  zh: '匯出為 SVG',
   ja: 'SVG に書き出し',
   ko: 'SVG로 내보내기',
   tr: 'SVG\'e Dışa Aktar',

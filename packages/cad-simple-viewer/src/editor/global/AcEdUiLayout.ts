@@ -1,3 +1,8 @@
+import {
+  AcApSettingManager,
+  type AcApSettingManagerEventArgs
+} from '../../app/AcApSettingManager.js'
+
 /**
  * Viewport-based UI layout detection for responsive viewer chrome.
  *
@@ -143,58 +148,100 @@ export function acedGetUiLayout(): AcEdUiLayoutKind {
 }
 
 /**
- * Whether the UI should behave as phone or pad: compact viewport, or a
- * handheld / touch device at any width (including landscape).
+ * Effective UI workspace mode (`'desktop'` or `'tablet'`), honoring any
+ * explicit user override in {@link AcApSettingManager.uiMode}.
+ */
+export function acedGetEffectiveUiMode(): 'desktop' | 'tablet' {
+  const override = AcApSettingManager.instance.uiMode
+  if (override === 'tablet') return 'tablet'
+  if (override === 'desktop') return 'desktop'
+  return acedGetUiLayout() !== 'desktop' || acedIsHandheldDevice()
+    ? 'tablet'
+    : 'desktop'
+}
+
+/**
+ * Whether the UI should behave as phone or pad: explicit `'tablet'` mode,
+ * or in `'auto'` mode a compact viewport / handheld touch device.
  */
 export function acedIsMobileOrPadUi(): boolean {
-  return acedGetUiLayout() !== 'desktop' || acedIsHandheldDevice()
+  return acedGetEffectiveUiMode() === 'tablet'
+}
+
+/**
+ * Whether tablet pure-pen guard is active: fingers only pan/zoom while stylus
+ * (`pen`) draws and picks.
+ */
+export function acedIsPenOnlyTouchGuard(): boolean {
+  return (
+    acedGetEffectiveUiMode() === 'tablet' &&
+    AcApSettingManager.instance.tabletPenOnlyMode
+  )
 }
 
 /**
  * Whether the desktop floating command line should be hidden.
  *
  * Phone layouts always hide it (commands start from the toolbar). Pad and
- * other handheld UIs hide it only while an input session is active so the
- * mobile command chrome can replace Enter/Esc and keyword chips.
+ * other handheld UIs hide it while an input session is active; explicit
+ * `'tablet'` mode hides it unless `tabletFallbackCommandLine` is toggled on.
  *
  * @param sessionActive - True while {@link AcEdInputManager} is acquiring input.
  */
 export function acedShouldHideDesktopCommandLine(
   sessionActive: boolean
 ): boolean {
+  const override = AcApSettingManager.instance.uiMode
+  if (override === 'desktop') return false
+  if (override === 'tablet') {
+    if (sessionActive) return true
+    return !AcApSettingManager.instance.tabletFallbackCommandLine
+  }
   if (acedIsMobileUiLayout()) return true
   return sessionActive && acedIsMobileOrPadUi()
 }
 
 /**
- * Subscribes to viewport layout-kind changes (mobile + compact media queries).
+ * Subscribes to viewport layout-kind changes (media queries and `uiMode` setting).
  *
- * @param listener - Invoked whenever {@link acedGetUiLayout} would return a new kind.
+ * @param listener - Invoked whenever {@link acedGetUiLayout} or effective mode changes.
  * @returns Unsubscribe function; no-op when `matchMedia` is unavailable.
  */
 export function acedSubscribeUiLayout(
   listener: (kind: AcEdUiLayoutKind) => void
 ): () => void {
-  if (typeof window.matchMedia !== 'function') {
-    return () => undefined
-  }
-
-  const mobileQuery = window.matchMedia(ML_UI_MOBILE_MEDIA_QUERY)
-  const compactQuery = window.matchMedia(ML_UI_COMPACT_MEDIA_QUERY)
-  let current = acedGetUiLayout()
+  const hasMatchMedia = typeof window.matchMedia === 'function'
+  const mobileQuery = hasMatchMedia
+    ? window.matchMedia(ML_UI_MOBILE_MEDIA_QUERY)
+    : null
+  const compactQuery = hasMatchMedia
+    ? window.matchMedia(ML_UI_COMPACT_MEDIA_QUERY)
+    : null
+  let current = hasMatchMedia ? acedGetUiLayout() : 'desktop'
+  let currentEffective = acedGetEffectiveUiMode()
 
   const notify = () => {
-    const next = acedGetUiLayout()
-    if (next === current) return
+    const next = hasMatchMedia ? acedGetUiLayout() : 'desktop'
+    const nextEffective = acedGetEffectiveUiMode()
+    if (next === current && nextEffective === currentEffective) return
     current = next
+    currentEffective = nextEffective
     listener(next)
   }
 
-  mobileQuery.addEventListener('change', notify)
-  compactQuery.addEventListener('change', notify)
+  const onSettingModified = (args: AcApSettingManagerEventArgs) => {
+    if (args.key === 'uiMode') notify()
+  }
+
+  mobileQuery?.addEventListener('change', notify)
+  compactQuery?.addEventListener('change', notify)
+  AcApSettingManager.instance.events.modified.addEventListener(onSettingModified)
 
   return () => {
-    mobileQuery.removeEventListener('change', notify)
-    compactQuery.removeEventListener('change', notify)
+    mobileQuery?.removeEventListener('change', notify)
+    compactQuery?.removeEventListener('change', notify)
+    AcApSettingManager.instance.events.modified.removeEventListener(
+      onSettingModified
+    )
   }
 }

@@ -1,0 +1,194 @@
+diff --git a/lib/AcDbEntitiyConverter.js b/lib/AcDbEntitiyConverter.js
+index 4ce0e0d2e57127da6ab1f572d2d871bf9d877ea0..20922aeb20dad394690815764b101e2374aaae9b 100644
+--- a/lib/AcDbEntitiyConverter.js
++++ b/lib/AcDbEntitiyConverter.js
+@@ -1427,6 +1427,9 @@ var AcDbEntityConverter = /** @class */ (function () {
+         if (centerAtOrigin && targetAtOrigin && oneToOne) {
+             dbViewport.centerPoint.copy(dbViewport.viewCenter);
+         }
++        if (Array.isArray(viewport.frozenLayerIds) && viewport.frozenLayerIds.length > 0) {
++            dbViewport.frozenLayerIds = viewport.frozenLayerIds.filter(Boolean);
++        }
+         if (viewport.visualStyleId) {
+             dbViewport.visualStyleId = viewport.visualStyleId;
+         }
+diff --git a/lib/AcDbLibreDwgConverter.js b/lib/AcDbLibreDwgConverter.js
+index 62f7350e29e4ddd5f677de07c401ac2553350022..6122327278b776ba837510769b78a65f87451b4c 100644
+--- a/lib/AcDbLibreDwgConverter.js
++++ b/lib/AcDbLibreDwgConverter.js
+@@ -80,6 +80,7 @@ import { AcCmColor, AcDbBatchProcessing, AcDbBlockTableRecord, acdbCreateWorkerA
+ import { AcDbEntityConverter } from './AcDbEntitiyConverter.js';
+ import { convertLibreDwgAssocObjects, linkLibreDwgAssocNetworkDictionary, linkLibreDwgAssocReactors } from './AcDbLibreDwgAssocConverter.js';
+ import { AcDbObjectConverter } from './AcDbObjectConverter.js';
++import { parseAcadMviewFrozenLayerNames } from './parseAcadMviewXdata.js';
+ var MODEL_SPACE = '*MODEL_SPACE';
+ /**
+  * Database converter for DWG/DXF files based on
+@@ -333,9 +334,16 @@ var AcDbLibreDwgConverter = /** @class */ (function (_super) {
+         layers.forEach(function (item) {
+             var color = new AcCmColor();
+             _this.applyLibreLayerColor(color, item);
++            var standardFlags = typeof item.standardFlag === 'number' ? item.standardFlag : 0;
++            if (item.frozen)
++                standardFlags |= 1;
++            if (item.frozenInNew)
++                standardFlags |= 2;
++            if (item.locked)
++                standardFlags |= 4;
+             var record = new AcDbLayerTableRecord({
+                 name: item.name,
+-                standardFlags: item.standardFlag,
++                standardFlags: standardFlags,
+                 linetype: item.lineType,
+                 lineWeight: item.lineweight,
+                 isOff: item.off,
+@@ -371,6 +379,24 @@ var AcDbLibreDwgConverter = /** @class */ (function (_super) {
+             return true;
+         return layers.some(function (layer) { return layer.plotFlag != 0; });
+     };
++    /**
++     * True when the drawing database version can carry BLOCK_RECORD explodability (DXF 280).
++     *
++     * Pre-R2007 DWGs (before AC1021) lack `explodable`, so LibreDWG zeroes it to `0`
++     * which would otherwise block EXPLODE on every block in those drawings.
++     */
++    AcDbLibreDwgConverter.prototype.isBlockExplodabilitySupported = function (model) {
++        var _a, _b, _c, _d;
++        var acadver = (_a = model.header) === null || _a === void 0 ? void 0 : _a.ACADVER;
++        var match = typeof acadver === 'string' ? /^AC(\d{4})$/.exec(acadver.trim()) : null;
++        if (match) {
++            return Number(match[1]) >= 1021;
++        }
++        var btrs = (_d = (_c = (_b = model.tables) === null || _b === void 0 ? void 0 : _b.BLOCK_RECORD) === null || _c === void 0 ? void 0 : _c.entries) !== null && _d !== void 0 ? _d : [];
++        if (btrs.length === 0)
++            return true;
++        return btrs.some(function (btr) { return btr.explodability != null && btr.explodability !== 0; });
++    };
+     /**
+      * Maps a libredwg-web {@link DwgLayerTableEntry} colour onto {@link AcCmColor}.
+      *
+@@ -523,6 +549,7 @@ var AcDbLibreDwgConverter = /** @class */ (function (_super) {
+     AcDbLibreDwgConverter.prototype.processBlockTables = function (model, db) {
+         var e_2, _a, e_3, _b;
+         var btrs = model.tables.BLOCK_RECORD.entries;
++        var explodabilitySupported = this.isBlockExplodabilitySupported(model);
+         // Pass 1: register every BTR shell (and metadata) before appending entities.
+         // Paper-space INSERTs often appear earlier in BLOCK_RECORD order than the
+         // symbol blocks they reference (e.g. *Paper_Space before 注解2). Filling
+@@ -544,7 +571,9 @@ var AcDbLibreDwgConverter = /** @class */ (function (_super) {
+                 // bind xref geometry, so those bits must not hide unresolved xrefs.
+                 dbBlock.flags = AcDbBlockTableRecord.sanitizeImportedFlags((_a = btr.flags) !== null && _a !== void 0 ? _a : 0);
+                 dbBlock.blockInsertUnits = btr.insertionUnits;
+-                dbBlock.explodability = btr.explodability;
++                dbBlock.explodability = explodabilitySupported && btr.explodability != null
++                    ? btr.explodability
++                    : 1;
+                 dbBlock.blockScaling = btr.scalability;
+                 dbBlock.objectId = btr.handle;
+                 db.tables.blockTable.add(dbBlock);
+@@ -612,6 +641,26 @@ var AcDbLibreDwgConverter = /** @class */ (function (_super) {
+                 for (i = 0; i < entityCount; i++) {
+                     entity = entities[i];
+                     dbEntity = converter.convert(entity);
++                    if (dbEntity &&
++                        entity.type === 'VIEWPORT' &&
++                        (!dbEntity.frozenLayerIds || dbEntity.frozenLayerIds.length === 0) &&
++                        entity.xdata &&
++                        blockTableRecord.database) {
++                        var frozenNames = parseAcadMviewFrozenLayerNames(entity.xdata);
++                        if (frozenNames.length > 0) {
++                            var layerTable = blockTableRecord.database.tables.layerTable;
++                            var resolvedIds = [];
++                            for (var j = 0; j < frozenNames.length; j++) {
++                                var layer = layerTable.getAt(frozenNames[j]);
++                                if (layer) {
++                                    resolvedIds.push(layer.objectId);
++                                }
++                            }
++                            if (resolvedIds.length > 0) {
++                                dbEntity.frozenLayerIds = resolvedIds;
++                            }
++                        }
++                    }
+                     if (dbEntity) {
+                         dbEntities.push(dbEntity);
+                     }
+diff --git a/lib/parseAcadMviewXdata.d.ts b/lib/parseAcadMviewXdata.d.ts
+index 4c354a0dce07805b1e9101e3f10cfec63997dd74..e09defefaf0dfc38d07dff4682a4002025c997cc 100644
+--- a/lib/parseAcadMviewXdata.d.ts
++++ b/lib/parseAcadMviewXdata.d.ts
+@@ -42,4 +42,6 @@ export interface LibreDwgXDataBlock {
+ export declare function parseAcadMviewXdata(xdata: LibreDwgXDataBlock | readonly LibreDwgXDataBlock[] | undefined): AcadMviewViewportData | undefined;
+ /** True when entity-body `viewHeight` is still the R13/R14 default. */
+ export declare function needsAcadMviewViewportFallback(viewHeight: unknown): boolean;
++/** Extracts frozen layer names (`1003`) from LibreDWG `ACAD`/`MVIEW` xdata. */
++export declare function parseAcadMviewFrozenLayerNames(xdata: LibreDwgXDataBlock | readonly LibreDwgXDataBlock[] | undefined): string[];
+ //# sourceMappingURL=parseAcadMviewXdata.d.ts.map
+\ No newline at end of file
+diff --git a/lib/parseAcadMviewXdata.js b/lib/parseAcadMviewXdata.js
+index 3070663ef01225ff9fe31790ddbd8de4660c0318..f0615d6dda4f36a96638b2801fec882ca67da52d 100644
+--- a/lib/parseAcadMviewXdata.js
++++ b/lib/parseAcadMviewXdata.js
+@@ -78,6 +78,62 @@ export function needsAcadMviewViewportFallback(viewHeight) {
+         !Number.isFinite(viewHeight) ||
+         viewHeight <= 0);
+ }
++/**
++ * Extracts frozen layer names (`1003`) from LibreDWG `ACAD`/`MVIEW` xdata.
++ */
++export function parseAcadMviewFrozenLayerNames(xdata) {
++    var e_1, _a;
++    if (!xdata)
++        return [];
++    var blocks = Array.isArray(xdata) ? xdata : [xdata];
++    var names = [];
++    var seen = new Set();
++    try {
++        for (var blocks_1 = __values(blocks), blocks_1_1 = blocks_1.next(); !blocks_1_1.done; blocks_1_1 = blocks_1.next()) {
++            var block = blocks_1_1.value;
++            var entries = block === null || block === void 0 ? void 0 : block.value;
++            if (!(entries === null || entries === void 0 ? void 0 : entries.length))
++                continue;
++            var i = 0;
++            while (i < entries.length && !isMviewMarker(entries[i]))
++                i++;
++            if (i >= entries.length)
++                continue;
++            i++;
++            if (!isControl(entries[i], '{'))
++                continue;
++            var depth = 0;
++            for (; i < entries.length; i++) {
++                var entry = entries[i];
++                if (isControl(entry, '{')) {
++                    depth++;
++                    continue;
++                }
++                if (isControl(entry, '}')) {
++                    depth--;
++                    if (depth <= 0)
++                        break;
++                    continue;
++                }
++                if (entry != null && Number(entry.code) === 1003 && typeof entry.value === 'string') {
++                    var layerName = entry.value.trim();
++                    if (layerName && !seen.has(layerName)) {
++                        seen.add(layerName);
++                        names.push(layerName);
++                    }
++                }
++            }
++        }
++    }
++    catch (e_1_1) { e_1 = { error: e_1_1 }; }
++    finally {
++        try {
++            if (blocks_1_1 && !blocks_1_1.done && (_a = blocks_1.return)) _a.call(blocks_1);
++        }
++        finally { if (e_1) throw e_1.error; }
++    }
++    return names;
++}
+ function isMviewMarker(entry) {
+     return entry != null && Number(entry.code) === 1000 && entry.value === 'MVIEW';
+ }

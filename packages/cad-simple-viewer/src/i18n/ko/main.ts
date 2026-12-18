@@ -54,7 +54,9 @@ export default {
     canceled: '*취소*',
     noHistory: '(기록 없음)',
     invalidInput: '잘못된 입력입니다.',
-    close: '명령행 닫기'
+    close: '명령행 닫기',
+    gridPrompt:
+      '그리드({state}, 간격 {spacing}) — 간격 지정 또는 [켜기(ON)/끄기(OFF)/설정(S)]:'
   },
   mobileCommand: {
     length: '길이',
@@ -78,6 +80,7 @@ export default {
     onLockedLayer: '개 객체가 잠긴 도면층에 있습니다.',
     fetchingDrawingFile: '파일을 가져오는 중 ...',
     exportingDxf: 'DXF 내보내는 중 ...',
+    savedDxf: '도면 파일 "{fileName}"을(를) 저장했습니다.',
     exportingPdf: 'PDF 내보내는 중 ...',
     exportingSvg: 'SVG 내보내는 중 ...',
     calculatingSmartExtents: '스마트 범위 계산 중 ...',
@@ -207,7 +210,25 @@ export default {
     grips: '그립',
     gripObjLimit: '그립 표시를 위한 객체 선택 제한',
     on: '켜기',
-    off: '끄기'
+    off: '끄기',
+    tabGrid: '그리드',
+    drawingColors: '도면 색상',
+    modelSpaceBgColor: '모형 공간 배경색',
+    paperSpaceBgColor: '배치 공간 배경색',
+    gridDisplay: '그리드 표시',
+    gridEnabled: '도면 그리드 표시 (F7)',
+    gridEnabledHint: '도면 영역에 참조 그리드 선 또는 점을 표시합니다.',
+    gridShowInPaperSpace: '배치에서 그리드 표시',
+    gridStyle: '그리드 스타일',
+    gridStyleLines: '선',
+    gridStyleDots: '점',
+    gridColor: '그리드 색상',
+    gridColorAuto: '자동',
+    gridSpacing: '그리드 간격',
+    gridSpacingX: 'X 간격',
+    gridSpacingY: 'Y 간격',
+    gridMajorInterval: '주 선 간격',
+    gridMajorIntervalHint: '주 선 하나당 보조 그리드 간격 수입니다.'
   },
   ucsIconDlg: {
     title: 'UCS 아이콘',

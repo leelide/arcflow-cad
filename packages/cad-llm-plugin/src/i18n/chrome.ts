@@ -17,9 +17,9 @@ export const llmChrome: Record<AcApLocale, LlmChromeStrings> = {
   },
   zh: {
     group: 'AI 模型',
-    command: '模型设置',
+    command: '模型設定',
     tooltip:
-      '配置 CAD 智能体和 PDF 文字识别（OCR）使用的 AI 模型服务商和 API 密钥。'
+      '配置 CAD 智能體和 PDF 文字識別（OCR）使用的 AI 模型服務商和 API 密鑰。'
   },
   ja: {
     group: 'AI モデル',

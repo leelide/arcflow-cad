@@ -71,56 +71,56 @@ export const scriptExampleCopyByLocale = {
   },
   zh: {
     countByType: {
-      title: '按类型统计实体',
+      title: '按類型統計圖元',
       description:
-        '遍历图纸中的全部实体，返回每种类型的数量，以及图纸标题和当前图层。'
+        '遍歷圖面中的全部圖元，返回每種類型的數量，以及圖面標題和目前圖層。'
     },
     circlesByLayer: {
-      title: '高亮圆最多的图层',
-      description: '统计每个图层上的圆，然后选中圆数量最多的图层上的全部实体。'
+      title: '高亮圓最多的圖層',
+      description: '統計每個圖層上的圓，然後選中圓數量最多的圖層上的全部圖元。'
     },
     drawingOverview: {
-      title: '图纸概要',
+      title: '圖面概要',
       description:
-        '返回标题、单位、当前图层、范围，以及每个图层的开、冻结和锁定状态。'
+        '返回標題、單位、目前圖層、範圍，以及每個圖層的開、凍結和鎖定狀態。'
     },
     textContents: {
       title: '列出文字',
       description:
-        '收集单行文字、多行文字和属性的字符串，以及所在图层和对象 id。'
+        '收集單行文字、多行文字和屬性的字串，以及所在圖層和物件 id。'
     },
     selectCurrentLayer: {
-      title: '选择当前图层',
-      description: '选中位于图纸当前图层上的全部实体。'
+      title: '選擇目前圖層',
+      description: '選中位於圖面目前圖層上的全部圖元。'
     },
     longestLines: {
-      title: '最长的直线',
-      description: '测量每条直线的长度，并选中最长的十条。'
+      title: '最長的直線',
+      description: '測量每條直線的長度，並選中最長的十條。'
     },
     extentsBox: {
-      title: '范围内的实体',
-      description: '选中包围盒与图纸范围左下半区相交的实体。'
+      title: '範圍內的圖元',
+      description: '選中包圍盒與圖面範圍左下半區相交的圖元。'
     },
     blockSummary: {
-      title: '块定义',
-      description: '列出每个块的名称，以及块里包含的实体数量。'
+      title: '圖塊定義',
+      description: '列出每個圖塊的名稱，以及圖塊裡包含的圖元數量。'
     },
     layerTable: {
-      title: '图层表',
-      description: '读取 cad.tables.layerTable，返回每个图层的名称和 id。'
+      title: '圖層表',
+      description: '讀取 cad.tables.layerTable，返回每個圖層的名稱和 id。'
     },
     circleGrid: {
-      title: '绘制圆阵列',
+      title: '繪製圓陣列',
       description:
-        '在一次撤销组中创建 GRID 图层，绘制 4×3 的圆，然后缩放到全图。'
+        '在一次復原組中建立 GRID 圖層，繪製 4×3 的圓，然後縮放到全圖。'
     },
     stampTitle: {
-      title: '标注图纸标题',
-      description: '创建 NOTES 图层，并在原点写入图纸标题文字。'
+      title: '標註圖面標題',
+      description: '建立 NOTES 圖層，並在原點寫入圖面標題文字。'
     },
     moveSelection: {
-      title: '移动选中实体',
-      description: '把当前选中的实体向右移动 10 个单位。请先选择实体。'
+      title: '移動選中圖元',
+      description: '把目前選中的圖元向右移動 10 個單位。請先選擇圖元。'
     }
   },
   tr: {

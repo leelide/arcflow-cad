@@ -10,6 +10,7 @@ import {
   ICON_ANNOTATION_SHOW,
   ICON_CLEAR_MARKUPS,
   ICON_CLEAR_MEASUREMENTS,
+  ICON_EXPORT_PDF,
   ICON_LAYER,
   ICON_MARKUP_ARROW,
   ICON_MARKUP_CALLOUT,
@@ -33,6 +34,7 @@ import {
   ICON_PAN,
   ICON_READING_MODE,
   ICON_REDO,
+  ICON_SAVE,
   ICON_SELECT,
   ICON_SWITCH_BG,
   ICON_UNDO,
@@ -70,6 +72,8 @@ export const clearMeasurements = acapSvgIcon(
 )
 export const importIcon = acapSvgIcon(ICON_MARKUP_IMPORT, 'IconImport')
 export const exportIcon = acapSvgIcon(ICON_MARKUP_EXPORT, 'IconExport')
+export const exportPdf = acapSvgIcon(ICON_EXPORT_PDF, 'IconExportPdf')
+export const saveDxf = acapSvgIcon(ICON_SAVE, 'IconSaveDxf')
 export const markupTools = acapSvgIcon(ICON_ANNOTATION, 'IconMarkupTools')
 export const revCloud = acapSvgIcon(ICON_MARKUP_CLOUD, 'IconRevCloud')
 export const markupCallout = acapSvgIcon(ICON_MARKUP_CALLOUT, 'IconMarkupCallout')

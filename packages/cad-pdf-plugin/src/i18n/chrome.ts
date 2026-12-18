@@ -54,23 +54,23 @@ export const pdfChrome: Record<AcApLocale, PdfChromeStrings> = {
   },
   zh: {
     group: 'PDF',
-    auto: '自动',
-    importLabel: '导入\nPDF',
-    scaleLabel: '校准\n比例',
-    dimLabel: '识别\n标注',
-    hatchLabel: '识别\n填充',
-    textLabel: '识别\n文字',
-    txt2mtxtLabel: '合并\n文字',
-    importTip: '从 PDF 文件导入矢量图形，并还原圆、圆弧和曲线（PDFIMPORT）。',
-    scaleTip: '根据两点之间的已知距离缩放导入的 PDF 图形（PDFSCALE）。',
+    auto: '自動',
+    importLabel: '匯入\nPDF',
+    scaleLabel: '校準\n比例',
+    dimLabel: '識別\n標註',
+    hatchLabel: '識別\n填充線',
+    textLabel: '識別\n文字',
+    txt2mtxtLabel: '合併\n文字',
+    importTip: '從 PDF 檔案匯入矢量圖形，並還原圓、圓弧和曲線（PDFIMPORT）。',
+    scaleTip: '根據兩點之間的已知距離縮放匯入的 PDF 圖形（PDFSCALE）。',
     dimTip:
-      '将 PDF 中被打散的标注（箭头或斜线、尺寸线、尺寸界线和文字）恢复为标注对象（PDFDIM）。',
+      '將 PDF 中被打散的標註（箭頭或斜線、尺寸線、尺寸界線和文字）恢復為標註物件（PDFDIM）。',
     hatchTip:
-      '将 PDF 中被打散成线段的图案填充恢复为带图案、比例和角度的图案填充（PDFHATCH）。',
-    textTip: '将 PDF 中被打散的文字笔画转换回文字对象（PDFTEXT）。',
-    txt2mtxtTip: '将选定的单行文字和多行文字合并为一个多行文字（TXT2MTXT）。',
-    autoTip: '在字形词典之后按顺序尝试所有可用的 OCR 服务（PDFTEXT）。',
-    exportPdf: '导出为PDF'
+      '將 PDF 中被打散成線段的圖案填充恢復為帶圖案、比例和角度的圖案填充（PDFHATCH）。',
+    textTip: '將 PDF 中被打散的文字筆畫轉換回文字物件（PDFTEXT）。',
+    txt2mtxtTip: '將選定的單行文字和多行文字合併為一個多行文字（TXT2MTXT）。',
+    autoTip: '在字形詞典之後按順序嘗試所有可用的 OCR 服務（PDFTEXT）。',
+    exportPdf: '匯出為PDF'
   },
   ja: {
     group: 'PDF',

@@ -1,6 +1,7 @@
 import type { MeshGlyphPlacement } from '@mlightcad/mtext-renderer'
 import * as THREE from 'three'
 
+import { getMaterialMetadata } from '../style/AcTrMaterialMetadata.js'
 import {
   AcTrMaterialUtil,
   HIGHLIGHT_HOVER_COLOR,
@@ -172,6 +173,8 @@ export class AcTrMeshGlyphWorldBatch {
   private _compareEnabled = false
   /** Unchanged / reading-mode base color while compare display is on. */
   private _compareBaseColor = 0x9ca3af
+  /** Latest canvas-driven foreground color (ACI 7) for cloned glyph materials. */
+  private _foregroundColor: number | null = null
   /** Live InstancedMeshes created by {@link flush}. */
   private readonly _liveMeshes = new Set<THREE.InstancedMesh>()
   /** Style-cache materials before compare tint, keyed by InstancedMesh. */
@@ -272,6 +275,15 @@ export class AcTrMeshGlyphWorldBatch {
       // patches on shared MeshBasicMaterials cannot alter the InstancedMesh
       // program (slotId injection is for BatchedMesh, not glyph instances).
       const material = bucket.material.clone()
+      if (
+        this._foregroundColor !== null &&
+        getMaterialMetadata(material)?.isForeground
+      ) {
+        AcTrMaterialUtil.setMaterialColor(
+          material,
+          new THREE.Color(this._foregroundColor)
+        )
+      }
       // Path labels must participate in the depth buffer so a later WIPEOUT
       // fill can mask them. Some glyph materials arrive with depthTest off.
       material.depthTest = true
@@ -789,6 +801,37 @@ export class AcTrMeshGlyphWorldBatch {
     this._originalMaterials.clear()
     this._placementCount = 0
     this._compareEnabled = false
+    this._foregroundColor = null
+  }
+
+  /**
+   * Repaints cloned ACI-7 / foreground glyph materials when the active
+   * canvas or paper background changes (preventing white-on-white text).
+   */
+  repaintForegroundMaterials(color: number): number {
+    this._foregroundColor = color
+    const threeColor = new THREE.Color(color)
+    let updated = 0
+    for (const [mesh, owned] of this._originalMaterials) {
+      if (getMaterialMetadata(owned)?.isForeground) {
+        AcTrMaterialUtil.setMaterialColor(owned, threeColor)
+        updated++
+      }
+      if (!this._compareEnabled) {
+        const current = (
+          Array.isArray(mesh.material) ? mesh.material[0] : mesh.material
+        ) as THREE.Material | undefined
+        if (
+          current &&
+          current !== owned &&
+          getMaterialMetadata(current)?.isForeground
+        ) {
+          AcTrMaterialUtil.setMaterialColor(current, threeColor)
+          updated++
+        }
+      }
+    }
+    return updated
   }
 
   /**

@@ -2,9 +2,12 @@
  * @jest-environment jsdom
  */
 import {
+  AcDbBlockReference,
+  AcDbBlockTableRecord,
   AcDbDatabase,
   acdbHostApplicationServices,
   AcDbLine,
+  AcDbResultBuffer,
   AcGePoint3d
 } from '@mlightcad/data-model'
 
@@ -12,7 +15,8 @@ import { acapActiveSpace } from '../src/command/block/acapActiveSpace'
 import {
   acapBlockEditSession,
   acapCanBlockEdit,
-  acapListEditableBlockNames
+  acapListEditableBlockNames,
+  acapResolveEditableBlockName
 } from '../src/command/block/AcApBlockEditSession'
 import {
   acapSetBlockEditSessionActive,
@@ -116,9 +120,7 @@ describe('AcApBlockEditSession', () => {
     const started = acapBlockEditSession.enter(context, { blockName: 'Door' })
     expect(started).toEqual({ ok: true })
     expect(acapBlockEditSession.isActive).toBe(true)
-    expect(db.currentSpaceId).toBe(
-      db.tables.blockTable.getAt('Door')!.objectId
-    )
+    expect(db.currentSpaceId).toBe(db.tables.blockTable.getAt('Door')!.objectId)
     expect(acapActiveSpace(db).name).toBe('Door')
 
     const record = db.tables.blockTable.getAt('Door')!
@@ -182,11 +184,11 @@ describe('AcApBlockEditSession', () => {
       view
     } as never
 
-    expect(acapBlockEditSession.enter(context, { blockName: 'BrandNew' })).toEqual(
-      {
-        ok: true
-      }
-    )
+    expect(
+      acapBlockEditSession.enter(context, { blockName: 'BrandNew' })
+    ).toEqual({
+      ok: true
+    })
     expect(db.tables.blockTable.getAt('BrandNew')).toBeTruthy()
 
     expect(acapBlockEditSession.discard(context)).toBe(true)
@@ -210,11 +212,11 @@ describe('AcApBlockEditSession', () => {
       view
     } as never
 
-    expect(acapBlockEditSession.enter(context, { blockName: 'Original' })).toEqual(
-      {
-        ok: true
-      }
-    )
+    expect(
+      acapBlockEditSession.enter(context, { blockName: 'Original' })
+    ).toEqual({
+      ok: true
+    })
     expect(acapBlockEditSession.saveAs(context, 'Copy')).toEqual({ ok: true })
     expect(acapBlockEditSession.session?.blockName).toBe('Copy')
     expect(db.tables.blockTable.getAt('Copy')).toBeTruthy()
@@ -239,11 +241,11 @@ describe('AcApBlockEditSession', () => {
       view
     } as never
 
-    expect(acapBlockEditSession.enter(context, { blockName: 'Original' })).toEqual(
-      {
-        ok: true
-      }
-    )
+    expect(
+      acapBlockEditSession.enter(context, { blockName: 'Original' })
+    ).toEqual({
+      ok: true
+    })
 
     const original = db.tables.blockTable.getAt('Original')!
     acapRunDatabaseEdit(db, 'edit', () => {
@@ -254,7 +256,9 @@ describe('AcApBlockEditSession', () => {
     expect([...original.newIterator()]).toHaveLength(2)
 
     expect(acapBlockEditSession.saveAs(context, 'Copy')).toEqual({ ok: true })
-    expect([...db.tables.blockTable.getAt('Copy')!.newIterator()]).toHaveLength(2)
+    expect([...db.tables.blockTable.getAt('Copy')!.newIterator()]).toHaveLength(
+      2
+    )
     expect([
       ...db.tables.blockTable.getAt('Original')!.newIterator()
     ]).toHaveLength(1)
@@ -282,7 +286,9 @@ describe('AcApBlockEditSession', () => {
 
     expect(acapBlockEditSession.saveAs(context, 'Kept')).toEqual({ ok: true })
     expect(db.tables.blockTable.getAt('TempNew')).toBeUndefined()
-    expect([...db.tables.blockTable.getAt('Kept')!.newIterator()]).toHaveLength(1)
+    expect([...db.tables.blockTable.getAt('Kept')!.newIterator()]).toHaveLength(
+      1
+    )
 
     acapBlockEditSession.closeClean(context)
   })
@@ -304,11 +310,11 @@ describe('AcApBlockEditSession', () => {
       view
     } as never
 
-    expect(acapBlockEditSession.enter(context, { blockName: 'Stable' })).toEqual(
-      {
-        ok: true
-      }
-    )
+    expect(
+      acapBlockEditSession.enter(context, { blockName: 'Stable' })
+    ).toEqual({
+      ok: true
+    })
     const before = [...db.tables.blockTable.getAt('Stable')!.newIterator()].map(
       e => e.objectId
     )
@@ -317,5 +323,54 @@ describe('AcApBlockEditSession', () => {
       e => e.objectId
     )
     expect(after).toEqual(before)
+  })
+
+  test('acapResolveEditableBlockName resolves named, dynamic *U, and plain *U blocks', () => {
+    const namedBtr = new AcDbBlockTableRecord()
+    namedBtr.name = 'NamedTitle'
+    namedBtr.appendEntity(
+      new AcDbLine(new AcGePoint3d(0, 0, 0), new AcGePoint3d(10, 0, 0))
+    )
+    db.tables.blockTable.add(namedBtr)
+
+    const namedInsert = new AcDbBlockReference('NamedTitle')
+    db.tables.blockTable.modelSpace.appendEntity(namedInsert)
+    expect(acapResolveEditableBlockName(db, namedInsert)).toBe('NamedTitle')
+
+    const anonBtr = new AcDbBlockTableRecord()
+    anonBtr.name = '*U15'
+    anonBtr.appendEntity(
+      new AcDbLine(new AcGePoint3d(0, 0, 0), new AcGePoint3d(10, 0, 0))
+    )
+    db.tables.blockTable.add(anonBtr)
+
+    const plainAnonInsert = new AcDbBlockReference('*U15')
+    db.tables.blockTable.modelSpace.appendEntity(plainAnonInsert)
+    expect(acapResolveEditableBlockName(db, plainAnonInsert)).toBeUndefined()
+
+    const dynBaseBtr = new AcDbBlockTableRecord()
+    dynBaseBtr.name = 'A3Frame'
+    dynBaseBtr.appendEntity(
+      new AcDbLine(new AcGePoint3d(0, 0, 0), new AcGePoint3d(20, 0, 0))
+    )
+    db.tables.blockTable.add(dynBaseBtr)
+
+    const dynAnonBtr = new AcDbBlockTableRecord()
+    dynAnonBtr.name = '*U16'
+    dynAnonBtr.appendEntity(
+      new AcDbLine(new AcGePoint3d(0, 0, 0), new AcGePoint3d(20, 0, 0))
+    )
+    db.tables.blockTable.add(dynAnonBtr)
+    dynAnonBtr.setXData(
+      new AcDbResultBuffer([
+        { code: 1001, value: 'AcDbBlockRepBTag' },
+        { code: 1005, value: dynBaseBtr.objectId }
+      ])
+    )
+
+    const dynInsert = new AcDbBlockReference('*U16')
+    db.tables.blockTable.modelSpace.appendEntity(dynInsert)
+
+    expect(acapResolveEditableBlockName(db, dynInsert)).toBe('A3Frame')
   })
 })

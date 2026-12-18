@@ -1,30 +1,30 @@
 export default {
   '3dorbit': {
-    exitPrompt: '按 ESC 或 ENTER 退出',
-    notAvailable: '3DORBIT 仅可在模型空间中使用'
+    exitPrompt: '按 ESC 或 ENTER 結束',
+    notAvailable: '3DORBIT 僅可在模型空間中使用'
   },
   arc: {
-    startPointOrCenter: '指定圆弧的起点或',
-    secondPointOrOptions: '指定圆弧上的第二点或',
-    secondPoint: '指定圆弧上的第二点',
-    startPoint: '指定圆弧的起点',
-    centerPoint: '指定圆弧的圆心',
-    endPoint: '指定圆弧的端点',
-    endPointOrOptions: '指定圆弧的端点或',
-    centerPointOrOptions: '指定圆弧的圆心或',
-    includedAngle: '指定圆弧的夹角',
-    chordLength: '指定圆弧的弦长',
-    tangentDirection: '指定圆弧起点的切线方向',
-    radius: '指定圆弧的半径',
+    startPointOrCenter: '指定圓弧的起點或',
+    secondPointOrOptions: '指定圓弧上的第二點或',
+    secondPoint: '指定圓弧上的第二點',
+    startPoint: '指定圓弧的起點',
+    centerPoint: '指定圓弧的圓心',
+    endPoint: '指定圓弧的端點',
+    endPointOrOptions: '指定圓弧的端點或',
+    centerPointOrOptions: '指定圓弧的圓心或',
+    includedAngle: '指定圓弧的夾角',
+    chordLength: '指定圓弧的弦長',
+    tangentDirection: '指定圓弧起點的切線方向',
+    radius: '指定圓弧的半徑',
     keywords: {
       center: {
-        display: '圆心(C)',
-        local: '圆心',
+        display: '圓心(C)',
+        local: '圓心',
         global: 'Center'
       },
       end: {
-        display: '端点(E)',
-        local: '端点',
+        display: '端點(E)',
+        local: '端點',
         global: 'End'
       },
       angle: {
@@ -33,8 +33,8 @@ export default {
         global: 'Angle'
       },
       chordLength: {
-        display: '弦长(L)',
-        local: '弦长',
+        display: '弦長(L)',
+        local: '弦長',
         global: 'ChordLength'
       },
       direction: {
@@ -43,120 +43,120 @@ export default {
         global: 'Direction'
       },
       radius: {
-        display: '半径(R)',
-        local: '半径',
+        display: '半徑(R)',
+        local: '半徑',
         global: 'Radius'
       }
     },
     invalid: {
-      threePoint: '三点圆弧无效：三点共线或无法确定圆弧。',
-      center: '圆心输入无效：起点与终点必须在同一圆上。',
-      angle: '角度输入无效：夹角必须大于 0 且小于 360 度。',
-      chordLength: '弦长输入无效：该值超出当前半径可用范围。',
-      direction: '方向输入无效：无法根据该切线方向构造圆弧。',
-      radius: '半径输入无效：指定半径无法连接起点与终点。'
+      threePoint: '三點圓弧無效：三點共線或無法確定圓弧。',
+      center: '圓心輸入無效：起點與終點必須在同一圓上。',
+      angle: '角度輸入無效：夾角必須大於 0 且小於 360 度。',
+      chordLength: '弦長輸入無效：該值超出目前半徑可用範圍。',
+      direction: '方向輸入無效：無法根據該切線方向構造圓弧。',
+      radius: '半徑輸入無效：指定半徑無法連接起點與終點。'
     }
   },
   circle: {
-    center: '指定圆的圆心',
-    centerOrOptions: '指定圆的圆心或',
-    radius: '指定圆的半径',
-    radiusOrDiameter: '指定圆的半径或',
-    diameter: '指定圆的直径',
-    twoPointFirst: '指定圆直径的第一个端点',
-    twoPointSecond: '指定圆直径的第二个端点',
-    threePointFirst: '指定圆上的第一个点',
-    threePointSecond: '指定圆上的第二个点',
-    threePointThird: '指定圆上的第三个点',
+    center: '指定圓的圓心',
+    centerOrOptions: '指定圓的圓心或',
+    radius: '指定圓的半徑',
+    radiusOrDiameter: '指定圓的半徑或',
+    diameter: '指定圓的直徑',
+    twoPointFirst: '指定圓直徑的第一個端點',
+    twoPointSecond: '指定圓直徑的第二個端點',
+    threePointFirst: '指定圓上的第一個點',
+    threePointSecond: '指定圓上的第二個點',
+    threePointThird: '指定圓上的第三個點',
     keywords: {
       threeP: {
-        display: '三点(3P)',
-        local: '三点',
+        display: '三點(3P)',
+        local: '三點',
         global: '3P'
       },
       twoP: {
-        display: '两点(2P)',
-        local: '两点',
+        display: '兩點(2P)',
+        local: '兩點',
         global: '2P'
       },
       diameter: {
-        display: '直径(D)',
-        local: '直径',
+        display: '直徑(D)',
+        local: '直徑',
         global: 'Diameter'
       }
     }
   },
   array: {
-    selectArray: '选择阵列',
-    notAssociative: '选定的对象不是关联阵列',
-    notInEditState: '当前不在阵列源编辑状态',
-    editStateClosed: '已退出阵列源编辑状态',
-    editOptions: '输入用于编辑阵列的选项',
-    selectType: '输入阵列类型',
-    basePoint: '指定基点',
-    centerPoint: '指定阵列的中心点',
-    selectPath: '选择路径曲线',
-    pathNotCurve: '选定的对象不是有效的路径曲线',
-    pathIsSource: '路径曲线不能是阵列对象本身，请另选一条曲线',
+    selectArray: '選擇陣列',
+    notAssociative: '選定的物件不是關聯陣列',
+    notInEditState: '目前不在陣列源編輯狀態',
+    editStateClosed: '已結束陣列源編輯狀態',
+    editOptions: '輸入用於編輯陣列的選項',
+    selectType: '輸入陣列類型',
+    basePoint: '指定基準點',
+    centerPoint: '指定陣列的中心點',
+    selectPath: '選擇路徑曲線',
+    pathNotCurve: '選定的物件不是有效的路徑曲線',
+    pathIsSource: '路徑曲線不能是陣列物件本身，請另選一條曲線',
     rectOptions:
-      '选择夹点以编辑阵列或 [列={columns} 行={rows} 关联={associative}]',
-    polarOptions: '选择夹点以编辑阵列或 [项目={items} 关联={associative}]',
-    pathOptions: '选择夹点以编辑阵列或 [基点 项目={items} 关联={associative}]',
-    associativePrompt: '创建关联阵列 [{value}]',
-    yesNoPrompt: '输入选项 [{value}]',
-    methodPrompt: '输入路径方法',
-    columnCount: '输入列数',
-    rowCount: '输入行数',
-    itemCount: '输入项目数',
-    columnSpacing: '指定列间距',
-    rowSpacing: '指定行间距',
-    fillAngle: '指定填充角度',
+      '選擇掣點以編輯陣列或 [列={columns} 行={rows} 關聯={associative}]',
+    polarOptions: '選擇掣點以編輯陣列或 [項目={items} 關聯={associative}]',
+    pathOptions: '選擇掣點以編輯陣列或 [基準點 項目={items} 關聯={associative}]',
+    associativePrompt: '建立關聯陣列 [{value}]',
+    yesNoPrompt: '輸入選項 [{value}]',
+    methodPrompt: '輸入路徑方法',
+    columnCount: '輸入列數',
+    rowCount: '輸入行數',
+    itemCount: '輸入項目數',
+    columnSpacing: '指定列間距',
+    rowSpacing: '指定行間距',
+    fillAngle: '指定填充線角度',
     keywords: {
       rectangular: { display: '矩形(R)', local: '矩形', global: 'Rectangular' },
-      path: { display: '路径(PA)', local: '路径', global: 'Path' },
-      polar: { display: '环形(PO)', local: '环形', global: 'Polar' },
+      path: { display: '路徑(PA)', local: '路徑', global: 'Path' },
+      polar: { display: '環形(PO)', local: '環形', global: 'Polar' },
       associative: {
-        display: '关联(AS)',
-        local: '关联',
+        display: '關聯(AS)',
+        local: '關聯',
         global: 'Associative'
       },
-      count: { display: '数目(COU)', local: '数目', global: 'Count' },
-      spacing: { display: '间距(S)', local: '间距', global: 'Spacing' },
+      count: { display: '數目(COU)', local: '數目', global: 'Count' },
+      spacing: { display: '間距(S)', local: '間距', global: 'Spacing' },
       columns: { display: '列(COL)', local: '列', global: 'Columns' },
       rows: { display: '行(R)', local: '行', global: 'Rows' },
-      items: { display: '项目(I)', local: '项目', global: 'Items' },
+      items: { display: '項目(I)', local: '項目', global: 'Items' },
       fillAngle: {
-        display: '填充角度(F)',
-        local: '填充角度',
+        display: '填充線角度(F)',
+        local: '填充線角度',
         global: 'FillAngle'
       },
       rotateItems: {
-        display: '旋转项目(ROT)',
-        local: '旋转项目',
+        display: '旋轉項目(ROT)',
+        local: '旋轉項目',
         global: 'RotateItems'
       },
       method: { display: '方法(M)', local: '方法', global: 'Method' },
       alignItems: {
-        display: '对齐项目(A)',
-        local: '对齐项目',
+        display: '對齊項目(A)',
+        local: '對齊項目',
         global: 'AlignItems'
       },
-      base: { display: '基点(B)', local: '基点', global: 'Base' },
-      divide: { display: '定数等分(D)', local: '定数等分', global: 'Divide' },
+      base: { display: '基準點(B)', local: '基準點', global: 'Base' },
+      divide: { display: '定數等分(D)', local: '定數等分', global: 'Divide' },
       measure: { display: '定距等分(M)', local: '定距等分', global: 'Measure' },
-      exit: { display: '退出(X)', local: '退出', global: 'eXit' },
+      exit: { display: '結束(X)', local: '結束', global: 'eXit' },
       yes: { display: '是(Y)', local: '是', global: 'Yes' },
       no: { display: '否(N)', local: '否', global: 'No' }
     }
   },
   copy: {
-    basePointOrOptions: '指定基点或',
+    basePointOrOptions: '指定基準點或',
     displacementOrArray: '指定位移或',
-    secondPointOrArray: '指定第二个点或',
-    modePrompt: '输入复制模式选项',
-    arrayItemCount: '输入阵列中的项目数（包括原对象）',
-    arraySecondPointOrFit: '指定第二个点或',
-    arrayFitSecondPoint: '指定第二个点',
+    secondPointOrArray: '指定第二個點或',
+    modePrompt: '輸入複製模式選項',
+    arrayItemCount: '輸入陣列中的項目數（包括原物件）',
+    arraySecondPointOrFit: '指定第二個點或',
+    arrayFitSecondPoint: '指定第二個點',
     keywords: {
       displacement: {
         display: '位移(D)',
@@ -169,66 +169,66 @@ export default {
         global: 'Mode'
       },
       multiple: {
-        display: '多个(M)',
-        local: '多个',
+        display: '多個(M)',
+        local: '多個',
         global: 'Multiple'
       },
       single: {
-        display: '单个(S)',
-        local: '单个',
+        display: '單個(S)',
+        local: '單個',
         global: 'Single'
       },
       array: {
-        display: '阵列(A)',
-        local: '阵列',
+        display: '陣列(A)',
+        local: '陣列',
         global: 'Array'
       },
       fit: {
-        display: '布满(F)',
-        local: '布满',
+        display: '布滿(F)',
+        local: '布滿',
         global: 'Fit'
       }
     }
   },
   copybase: {
-    basePoint: '指定基点'
+    basePoint: '指定基準點'
   },
   pasteclip: {
-    insertionPoint: '指定插入点',
-    empty: '剪贴板中没有图形对象'
+    insertionPoint: '指定插入點',
+    empty: '剪貼簿中沒有圖形物件'
   },
   pasteorig: {
-    sameDrawing: 'PASTEORIG 不能粘贴到复制对象的源图形中'
+    sameDrawing: 'PASTEORIG 不能貼上到複製物件的源圖形中'
   },
   pasteblock: {
-    insertionPoint: '指定插入点'
+    insertionPoint: '指定插入點'
   },
   dimlinear: {
-    xLine1Point: '指定第一条尺寸界线原点或 <选择对象>',
-    xLine2Point: '指定第二条尺寸界线原点',
-    dimLinePoint: '指定尺寸线位置',
-    selectObject: '选择要标注的对象',
-    rejectObject: '无法使用 DIMLINEAR 标注该对象。',
-    dimensionText: '输入标注文字',
-    textAngle: '指定标注文字的角度',
-    rotationAngle: '指定尺寸线角度',
+    xLine1Point: '指定第一條尺寸界線原點或 <選擇物件>',
+    xLine2Point: '指定第二條尺寸界線原點',
+    dimLinePoint: '指定尺寸線位置',
+    selectObject: '選擇要標註的物件',
+    rejectObject: '無法使用 DIMLINEAR 標註該物件。',
+    dimensionText: '輸入標註文字',
+    textAngle: '指定標註文字的角度',
+    rotationAngle: '指定尺寸線角度',
     keywords: {
       mtext: { display: '多行文字(M)', local: '多行文字', global: 'Mtext' },
       text: { display: '文字(T)', local: '文字', global: 'Text' },
       angle: { display: '角度(A)', local: '角度', global: 'Angle' },
       horizontal: { display: '水平(H)', local: '水平', global: 'Horizontal' },
       vertical: { display: '垂直(V)', local: '垂直', global: 'Vertical' },
-      rotated: { display: '旋转(R)', local: '旋转', global: 'Rotated' }
+      rotated: { display: '旋轉(R)', local: '旋轉', global: 'Rotated' }
     }
   },
   dimaligned: {
-    xLine1Point: '指定第一条尺寸界线原点或 <选择对象>',
-    xLine2Point: '指定第二条尺寸界线原点',
-    dimLinePoint: '指定尺寸线位置',
-    selectObject: '选择要标注的对象',
-    rejectObject: '无法使用 DIMALIGNED 标注该对象。',
-    dimensionText: '输入标注文字',
-    textAngle: '指定标注文字的角度',
+    xLine1Point: '指定第一條尺寸界線原點或 <選擇物件>',
+    xLine2Point: '指定第二條尺寸界線原點',
+    dimLinePoint: '指定尺寸線位置',
+    selectObject: '選擇要標註的物件',
+    rejectObject: '無法使用 DIMALIGNED 標註該物件。',
+    dimensionText: '輸入標註文字',
+    textAngle: '指定標註文字的角度',
     keywords: {
       mtext: { display: '多行文字(M)', local: '多行文字', global: 'Mtext' },
       text: { display: '文字(T)', local: '文字', global: 'Text' },
@@ -236,11 +236,11 @@ export default {
     }
   },
   dimradius: {
-    selectObject: '选择圆弧或圆',
-    rejectObject: '必须选择圆弧或圆。',
-    dimLinePoint: '指定尺寸线位置',
-    dimensionText: '输入标注文字',
-    textAngle: '指定标注文字的角度',
+    selectObject: '選擇圓弧或圓',
+    rejectObject: '必須選擇圓弧或圓。',
+    dimLinePoint: '指定尺寸線位置',
+    dimensionText: '輸入標註文字',
+    textAngle: '指定標註文字的角度',
     keywords: {
       mtext: { display: '多行文字(M)', local: '多行文字', global: 'Mtext' },
       text: { display: '文字(T)', local: '文字', global: 'Text' },
@@ -248,11 +248,11 @@ export default {
     }
   },
   dimdiameter: {
-    selectObject: '选择圆弧或圆',
-    rejectObject: '必须选择圆弧或圆。',
-    dimLinePoint: '指定尺寸线位置',
-    dimensionText: '输入标注文字',
-    textAngle: '指定标注文字的角度',
+    selectObject: '選擇圓弧或圓',
+    rejectObject: '必須選擇圓弧或圓。',
+    dimLinePoint: '指定尺寸線位置',
+    dimensionText: '輸入標註文字',
+    textAngle: '指定標註文字的角度',
     keywords: {
       mtext: { display: '多行文字(M)', local: '多行文字', global: 'Mtext' },
       text: { display: '文字(T)', local: '文字', global: 'Text' },
@@ -260,16 +260,16 @@ export default {
     }
   },
   dimangular: {
-    vertexOrSelect: '指定角的顶点或 <选择直线>',
-    xLine1Point: '指定第一个角度端点',
-    xLine2Point: '指定第二个角度端点',
-    arcPoint: '指定标注弧线位置',
-    selectFirstLine: '选择第一条直线',
-    selectSecondLine: '选择第二条直线',
-    rejectObject: '必须选择直线。',
-    linesParallel: '两条直线平行，无法求交点。',
-    dimensionText: '输入标注文字',
-    textAngle: '指定标注文字的角度',
+    vertexOrSelect: '指定角的頂點或 <選擇直線>',
+    xLine1Point: '指定第一個角度端點',
+    xLine2Point: '指定第二個角度端點',
+    arcPoint: '指定標註弧線位置',
+    selectFirstLine: '選擇第一條直線',
+    selectSecondLine: '選擇第二條直線',
+    rejectObject: '必須選擇直線。',
+    linesParallel: '兩條直線平行，無法求交點。',
+    dimensionText: '輸入標註文字',
+    textAngle: '指定標註文字的角度',
     keywords: {
       mtext: { display: '多行文字(M)', local: '多行文字', global: 'Mtext' },
       text: { display: '文字(T)', local: '文字', global: 'Text' },
@@ -277,11 +277,11 @@ export default {
     }
   },
   dimarc: {
-    selectArc: '选择圆弧',
-    rejectObject: '必须选择圆弧。',
-    arcPoint: '指定弧长标注位置',
-    dimensionText: '输入标注文字',
-    textAngle: '指定标注文字的角度',
+    selectArc: '選擇圓弧',
+    rejectObject: '必須選擇圓弧。',
+    arcPoint: '指定弧長標註位置',
+    dimensionText: '輸入標註文字',
+    textAngle: '指定標註文字的角度',
     keywords: {
       mtext: { display: '多行文字(M)', local: '多行文字', global: 'Mtext' },
       text: { display: '文字(T)', local: '文字', global: 'Text' },
@@ -289,120 +289,120 @@ export default {
     }
   },
   dimordinate: {
-    featurePoint: '指定特征位置',
-    leaderEndpoint: '指定引线端点',
-    dimensionText: '输入标注文字',
-    textAngle: '指定标注文字的角度',
+    featurePoint: '指定特徵位置',
+    leaderEndpoint: '指定引線端點',
+    dimensionText: '輸入標註文字',
+    textAngle: '指定標註文字的角度',
     keywords: {
       mtext: { display: '多行文字(M)', local: '多行文字', global: 'Mtext' },
       text: { display: '文字(T)', local: '文字', global: 'Text' },
       angle: { display: '角度(A)', local: '角度', global: 'Angle' },
-      xdatum: { display: 'X基准(X)', local: 'X基准', global: 'Xdatum' },
-      ydatum: { display: 'Y基准(Y)', local: 'Y基准', global: 'Ydatum' }
+      xdatum: { display: 'X基準(X)', local: 'X基準', global: 'Xdatum' },
+      ydatum: { display: 'Y基準(Y)', local: 'Y基準', global: 'Ydatum' }
     }
   },
   dimcontinue: {
-    nextPoint: '指定第二条尺寸界线原点或',
-    selectDimension: '选择连续标注',
-    rejectObject: '必须选择线性或角度标注。',
+    nextPoint: '指定第二條尺寸界線原點或',
+    selectDimension: '選擇連續標註',
+    rejectObject: '必須選擇線性或角度標註。',
     keywords: {
-      select: { display: '选择(S)', local: '选择', global: 'Select' }
+      select: { display: '選擇(S)', local: '選擇', global: 'Select' }
     }
   },
   dimbaseline: {
-    nextPoint: '指定第二条尺寸界线原点或',
-    selectDimension: '选择基准标注',
-    rejectObject: '必须选择线性或角度标注。',
+    nextPoint: '指定第二條尺寸界線原點或',
+    selectDimension: '選擇基準標註',
+    rejectObject: '必須選擇線性或角度標註。',
     keywords: {
-      select: { display: '选择(S)', local: '选择', global: 'Select' }
+      select: { display: '選擇(S)', local: '選擇', global: 'Select' }
     }
   },
   ellipse: {
-    axisEndpointOrOptions: '指定椭圆的轴端点或',
-    arcAxisEndpointOrCenter: '指定椭圆弧的轴端点或',
-    center: '指定椭圆中心点',
-    firstAxisEndpoint: '指定轴的端点',
-    secondAxisEndpoint: '指定轴的另一个端点',
-    otherAxisOrRotation: '指定到另一轴的距离或',
-    rotationAngle: '指定绕长轴的旋转角度',
-    arcStartAngle: '指定椭圆弧起始角',
-    arcEndAngle: '指定椭圆弧终止角',
+    axisEndpointOrOptions: '指定橢圓的軸端點或',
+    arcAxisEndpointOrCenter: '指定橢圓弧的軸端點或',
+    center: '指定橢圓中心點',
+    firstAxisEndpoint: '指定軸的端點',
+    secondAxisEndpoint: '指定軸的另一個端點',
+    otherAxisOrRotation: '指定到另一軸的距離或',
+    rotationAngle: '指定繞長軸的旋轉角度',
+    arcStartAngle: '指定橢圓弧起始角',
+    arcEndAngle: '指定橢圓弧終止角',
     keywords: {
       arc: {
-        display: '圆弧(A)',
-        local: '圆弧',
+        display: '圓弧(A)',
+        local: '圓弧',
         global: 'Arc'
       },
       center: {
-        display: '中心点(C)',
-        local: '中心点',
+        display: '中心點(C)',
+        local: '中心點',
         global: 'Center'
       },
       rotation: {
-        display: '旋转(R)',
-        local: '旋转',
+        display: '旋轉(R)',
+        local: '旋轉',
         global: 'Rotation'
       }
     },
     invalid: {
-      axis: '轴输入无效：轴长必须大于 0。',
-      otherAxis: '另一轴输入无效：距离必须大于 0。',
-      rotation: '旋转输入无效：计算得到的短轴必须大于 0。'
+      axis: '軸輸入無效：軸長必須大於 0。',
+      otherAxis: '另一軸輸入無效：距離必須大於 0。',
+      rotation: '旋轉輸入無效：計算得到的短軸必須大於 0。'
     }
   },
   explode: {
-    notExplodable: '{count} 个对象无法分解',
-    minsert: '{count} 个用 MINSERT 插入的块无法分解'
+    notExplodable: '{count} 個物件無法分解',
+    minsert: '{count} 個用 MINSERT 插入的圖塊無法分解'
   },
   trim: {
-    selectObject: '选择要修剪的对象，或按住 Shift 键选择要延伸的对象，或',
-    selectEdges: '选择剪切边或 <全部选择>',
-    modePrompt: '输入修剪模式选项'
+    selectObject: '選擇要修剪的物件，或按住 Shift 鍵選擇要延伸的物件，或',
+    selectEdges: '選擇修剪邊或 <全部選擇>',
+    modePrompt: '輸入修剪模式選項'
   },
   extend: {
-    selectObject: '选择要延伸的对象，或按住 Shift 键选择要修剪的对象，或',
-    selectEdges: '选择边界边或 <全部选择>',
-    modePrompt: '输入延伸模式选项'
+    selectObject: '選擇要延伸的物件，或按住 Shift 鍵選擇要修剪的物件，或',
+    selectEdges: '選擇邊界邊或 <全部選擇>',
+    modePrompt: '輸入延伸模式選項'
   },
   trimExtend: {
-    currentSettings: '当前设置：投影={projection}，边={edge}，模式={mode}',
+    currentSettings: '目前設定：投影={projection}，邊={edge}，模式={mode}',
     settingValue: {
-      none: '无',
+      none: '無',
       ucs: 'UCS',
-      view: '视图',
+      view: '視圖',
       extend: '延伸',
-      noExtend: '无',
+      noExtend: '無',
       quick: '快速',
-      standard: '标准'
+      standard: '標準'
     },
-    projectPrompt: '输入投影选项',
-    edgePrompt: '输入隐含边延伸模式',
-    fenceFirst: '指定第一个栏选点',
-    fenceNext: '指定下一个栏选点',
-    crossingFirst: '指定第一个角点',
-    crossingSecond: '指定对角点',
-    erasePrompt: '选择要删除的对象或 <退出>',
-    noObject: '未找到对象。',
-    noIntersection: '对象未与边相交。',
-    noEdgeInDirection: '该方向上没有边。',
-    cannotTrim: '无法修剪此对象。',
-    cannotExtend: '无法延伸此对象。',
-    lockedLayer: '对象位于锁定的图层上。',
-    nothingToUndo: '已放弃所有操作。',
+    projectPrompt: '輸入投影選項',
+    edgePrompt: '輸入隱含邊延伸模式',
+    fenceFirst: '指定第一個欄選點',
+    fenceNext: '指定下一個欄選點',
+    crossingFirst: '指定第一個角點',
+    crossingSecond: '指定對角點',
+    erasePrompt: '選擇要刪除的物件或 <結束>',
+    noObject: '未找到物件。',
+    noIntersection: '物件未與邊相交。',
+    noEdgeInDirection: '該方向上沒有邊。',
+    cannotTrim: '無法修剪此物件。',
+    cannotExtend: '無法延伸此物件。',
+    lockedLayer: '物件位於鎖定的圖層上。',
+    nothingToUndo: '已放棄所有操作。',
     keywords: {
       cuttingEdges: {
-        display: '剪切边(T)',
-        local: '剪切边',
+        display: '修剪邊(T)',
+        local: '修剪邊',
         global: 'cuTting'
       },
       boundaryEdges: {
-        display: '边界边(B)',
-        local: '边界边',
+        display: '邊界邊(B)',
+        local: '邊界邊',
         global: 'Boundary'
       },
       fence: {
-        display: '栏选(F)',
-        local: '栏选',
+        display: '欄選(F)',
+        local: '欄選',
         global: 'Fence'
       },
       crossing: {
@@ -421,18 +421,18 @@ export default {
         global: 'Project'
       },
       edge: {
-        display: '边(E)',
-        local: '边',
+        display: '邊(E)',
+        local: '邊',
         global: 'Edge'
       },
       erase: {
-        display: '删除(R)',
-        local: '删除',
+        display: '刪除(R)',
+        local: '刪除',
         global: 'eRase'
       },
       undo: {
-        display: '放弃(U)',
-        local: '放弃',
+        display: '放棄(U)',
+        local: '放棄',
         global: 'Undo'
       },
       quick: {
@@ -441,13 +441,13 @@ export default {
         global: 'Quick'
       },
       standard: {
-        display: '标准(S)',
-        local: '标准',
+        display: '標準(S)',
+        local: '標準',
         global: 'Standard'
       },
       projectNone: {
-        display: '无(N)',
-        local: '无',
+        display: '無(N)',
+        local: '無',
         global: 'None'
       },
       projectUcs: {
@@ -456,8 +456,8 @@ export default {
         global: 'Ucs'
       },
       projectView: {
-        display: '视图(V)',
-        local: '视图',
+        display: '視圖(V)',
+        local: '視圖',
         global: 'View'
       },
       edgeExtend: {
@@ -473,57 +473,57 @@ export default {
     }
   },
   join: {
-    needTwo: '请至少选择两条直线、圆弧或多段线进行合并。',
-    noneJoined: '没有可合并的对象。',
-    eraseFailed: '无法删除全部源对象，合并已取消。',
-    joined: '已合并 {count} 个对象。'
+    needTwo: '請至少選擇兩條直線、圓弧或聚合線進行合併。',
+    noneJoined: '沒有可合併的物件。',
+    eraseFailed: '無法刪除全部源物件，合併已取消。',
+    joined: '已合併 {count} 個物件。'
   },
   hatch: {
-    prompt: '选择边界对象或',
-    pickPoint: '拾取内部点或',
-    originPoint: '指定填充图案的原点',
-    select: '选择要填充的对象',
-    patternName: '输入填充图案名称',
-    scale: '指定填充图案比例',
-    angle: '指定填充图案角度',
-    style: '输入填充样式',
-    associative: '指定关联性',
-    separate: '是否创建独立的填充？',
-    nothingToUndo: '没有可撤销的填充。',
-    remove: '选择要从边界中删除的对象',
-    nothingToRemove: '没有可删除的边界对象。',
-    recreateType: '输入边界对象类型',
-    recreateAssociate: '是否将填充与新边界关联？',
-    nothingToRecreate: '没有可重建边界的填充。',
-    regionUnsupported: '暂不支持面域边界，将改为创建多段线。',
-    invalidBoundary: '所选对象无法构成闭合边界。',
-    selectObjects: '选择对象或',
-    found: '找到 {count} 个',
-    foundTotal: '找到 {count} 个，总计 {total} 个',
+    prompt: '選擇邊界物件或',
+    pickPoint: '拾取內部點或',
+    originPoint: '指定填充線圖案的原點',
+    select: '選擇要填充線的物件',
+    patternName: '輸入填充線圖案名稱',
+    scale: '指定填充線圖案比例',
+    angle: '指定填充線圖案角度',
+    style: '輸入填充線樣式',
+    associative: '指定關聯性',
+    separate: '是否建立獨立的填充線？',
+    nothingToUndo: '沒有可復原的填充線。',
+    remove: '選擇要從邊界中刪除的物件',
+    nothingToRemove: '沒有可刪除的邊界物件。',
+    recreateType: '輸入邊界物件類型',
+    recreateAssociate: '是否將填充線與新邊界關聯？',
+    nothingToRecreate: '沒有可重建邊界的填充線。',
+    regionUnsupported: '暫不支援面域邊界，將改為建立聚合線。',
+    invalidBoundary: '所選物件無法構成閉合邊界。',
+    selectObjects: '選擇物件或',
+    found: '找到 {count} 個',
+    foundTotal: '找到 {count} 個，總計 {total} 個',
     keywords: {
       pickInternal: {
-        display: '拾取内部点(K)',
-        local: '拾取内部点',
+        display: '拾取內部點(K)',
+        local: '拾取內部點',
         global: 'picK'
       },
       pick: {
-        display: '拾取点(PP)',
-        local: '拾取点',
+        display: '拾取點(PP)',
+        local: '拾取點',
         global: 'PickPoints'
       },
       select: {
-        display: '选择对象(SO)',
-        local: '选择对象',
+        display: '選擇物件(SO)',
+        local: '選擇物件',
         global: 'SelectObjects'
       },
       remove: {
-        display: '删除边界(R)',
-        local: '删除边界',
+        display: '刪除邊界(R)',
+        local: '刪除邊界',
         global: 'RemoveBoundaries'
       },
       polyline: {
-        display: '多段线(P)',
-        local: '多段线',
+        display: '聚合線(P)',
+        local: '聚合線',
         global: 'Polyline'
       },
       region: {
@@ -532,18 +532,18 @@ export default {
         global: 'Region'
       },
       undo: {
-        display: '放弃(U)',
-        local: '放弃',
+        display: '放棄(U)',
+        local: '放棄',
         global: 'Undo'
       },
       cancel: {
-        display: '放弃(C)',
-        local: '放弃',
+        display: '放棄(C)',
+        local: '放棄',
         global: 'Cancel'
       },
       pattern: {
-        display: '图案(P)',
-        local: '图案',
+        display: '圖案(P)',
+        local: '圖案',
         global: 'Pattern'
       },
       scale: {
@@ -557,18 +557,18 @@ export default {
         global: 'Angle'
       },
       style: {
-        display: '样式(HS)',
-        local: '样式',
+        display: '樣式(HS)',
+        local: '樣式',
         global: 'HatchStyle'
       },
       associative: {
-        display: '关联(AS)',
-        local: '关联',
+        display: '關聯(AS)',
+        local: '關聯',
         global: 'AssociativeMode'
       },
       separate: {
-        display: '独立(SE)',
-        local: '独立',
+        display: '獨立(SE)',
+        local: '獨立',
         global: 'SEparate'
       },
       normal: {
@@ -599,43 +599,43 @@ export default {
     }
   },
   hideobjects: {
-    hidden: '个对象已隐藏',
-    restored: '个对象已恢复显示',
-    nothingToRestore: '没有可恢复显示的对象'
+    hidden: '個物件已隱藏',
+    restored: '個物件已恢復顯示',
+    nothingToRestore: '沒有可恢復顯示的物件'
   },
   entout: {
-    longSidePrompt: '输入预览图长边像素尺寸',
-    exported: '个对象预览已导出',
-    skipped: '个对象已跳过',
+    longSidePrompt: '輸入預覽圖長邊像素尺寸',
+    exported: '個物件預覽已匯出',
+    skipped: '個物件已跳過',
     failed: {
-      'no-preview-root': '无法为所选对象构建预览几何',
-      'no-bounds': '无法计算所选对象的预览范围',
-      'capture-failed': '无法渲染实体预览图',
-      'download-failed': '预览已渲染，但 PNG 下载失败'
+      'no-preview-root': '無法為所選物件構建預覽幾何',
+      'no-bounds': '無法計算所選物件的預覽範圍',
+      'capture-failed': '無法渲染圖元預覽圖',
+      'download-failed': '預覽已渲染，但 PNG 下載失敗'
     }
   },
   layer: {
-    main: '输入选项',
-    listSummary: '图层列表已输出到浏览器控制台',
-    emptyInput: '未输入图层名。',
-    newPrompt: '输入新建图层名称（可用逗号分隔多个）',
-    makePrompt: '输入要创建并设为当前的图层名',
-    setPrompt: '输入要设为当前的图层名',
-    onPrompt: '输入要打开的图层名',
-    offPrompt: '输入要关闭的图层名',
-    freezePrompt: '输入要冻结的图层名',
-    thawPrompt: '输入要解冻的图层名',
-    lockPrompt: '输入要锁定的图层名',
-    unlockPrompt: '输入要解锁的图层名',
-    colorLayerPrompt: '输入要修改颜色的图层名',
-    colorValuePrompt: '输入颜色（ACI 1-255、RGB 如 255,0,0 或颜色名）',
-    invalidColor: '颜色输入无效。',
-    descriptionLayerPrompt: '输入要修改说明的图层名',
-    descriptionValuePrompt: '输入新的图层说明',
-    created: '已创建图层数量',
-    alreadyExists: '图层已存在',
-    notFound: '未找到图层',
-    cannotChangeCurrent: '不能关闭或冻结当前图层。',
+    main: '輸入選項',
+    listSummary: '圖層列表已輸出到瀏覽器主控台',
+    emptyInput: '未輸入圖層名。',
+    newPrompt: '輸入新增圖層名稱（可用逗號分隔多個）',
+    makePrompt: '輸入要建立並設為目前的圖層名',
+    setPrompt: '輸入要設為目前的圖層名',
+    onPrompt: '輸入要開啟的圖層名',
+    offPrompt: '輸入要關閉的圖層名',
+    freezePrompt: '輸入要凍結的圖層名',
+    thawPrompt: '輸入要解凍的圖層名',
+    lockPrompt: '輸入要鎖定的圖層名',
+    unlockPrompt: '輸入要解鎖的圖層名',
+    colorLayerPrompt: '輸入要修改顏色的圖層名',
+    colorValuePrompt: '輸入顏色（ACI 1-255、RGB 如 255,0,0 或顏色名）',
+    invalidColor: '顏色輸入無效。',
+    descriptionLayerPrompt: '輸入要修改說明的圖層名',
+    descriptionValuePrompt: '輸入新的圖層說明',
+    created: '已建立圖層數量',
+    alreadyExists: '圖層已存在',
+    notFound: '未找到圖層',
+    cannotChangeCurrent: '不能關閉或凍結目前圖層。',
     keywords: {
       list: {
         display: '?(?)',
@@ -643,292 +643,292 @@ export default {
         global: '?'
       },
       make: {
-        display: '创建并置为当前(M)',
-        local: '创建并置为当前',
+        display: '建立並置為目前(M)',
+        local: '建立並置為目前',
         global: 'Make'
       },
       set: {
-        display: '置为当前(S)',
-        local: '置为当前',
+        display: '置為目前(S)',
+        local: '置為目前',
         global: 'Set'
       },
       new: {
-        display: '新建(N)',
-        local: '新建',
+        display: '新增(N)',
+        local: '新增',
         global: 'New'
       },
       on: {
-        display: '打开(ON)',
-        local: '打开',
+        display: '開啟(ON)',
+        local: '開啟',
         global: 'On'
       },
       off: {
-        display: '关闭(OF)',
-        local: '关闭',
+        display: '關閉(OF)',
+        local: '關閉',
         global: 'Off'
       },
       color: {
-        display: '颜色(C)',
-        local: '颜色',
+        display: '顏色(C)',
+        local: '顏色',
         global: 'Color'
       },
       freeze: {
-        display: '冻结(F)',
-        local: '冻结',
+        display: '凍結(F)',
+        local: '凍結',
         global: 'Freeze'
       },
       thaw: {
-        display: '解冻(T)',
-        local: '解冻',
+        display: '解凍(T)',
+        local: '解凍',
         global: 'Thaw'
       },
       lock: {
-        display: '锁定(L)',
-        local: '锁定',
+        display: '鎖定(L)',
+        local: '鎖定',
         global: 'Lock'
       },
       unlock: {
-        display: '解锁(U)',
-        local: '解锁',
+        display: '解鎖(U)',
+        local: '解鎖',
         global: 'Unlock'
       },
       description: {
-        display: '说明(D)',
-        local: '说明',
+        display: '說明(D)',
+        local: '說明',
         global: 'Description'
       }
     }
   },
   layon: {
-    alreadyOn: '所有图层都已经打开。',
-    turnedOn: '已打开图层数量'
+    alreadyOn: '所有圖層都已經開啟。',
+    turnedOn: '已開啟圖層數量'
   },
   laycur: {
-    prompt: '选择要更改到当前图层的对象',
-    currentLayerNotFound: '未找到当前图层。',
-    noObjects: '没有选择有效对象。',
-    alreadyCurrent: '所选对象已位于当前图层。',
-    changed: '已将对象更改到当前图层'
+    prompt: '選擇要更改到目前圖層的物件',
+    currentLayerNotFound: '未找到目前圖層。',
+    noObjects: '沒有選擇有效物件。',
+    alreadyCurrent: '所選物件已位於目前圖層。',
+    changed: '已將物件更改到目前圖層'
   },
   layfrz: {
-    prompt: '选择要冻结其图层的对象或',
-    invalidSelection: '所选对象无效。',
-    settingsPrompt: '输入要修改的 LAYFRZ 设置',
-    viewportPrompt: '指定视口冻结行为',
-    blockSelectionPrompt: '指定嵌套块选择行为',
+    prompt: '選擇要凍結其圖層的物件或',
+    invalidSelection: '所選物件無效。',
+    settingsPrompt: '輸入要修改的 LAYFRZ 設定',
+    viewportPrompt: '指定視埠凍結行為',
+    blockSelectionPrompt: '指定嵌套圖塊選擇行為',
     vpfreezeFallback:
-      '当前 viewer 不支持按视口冻结图层，已退化为普通 Freeze 行为。',
+      '目前 viewer 不支援按視埠凍結圖層，已退化為普通 Freeze 行為。',
     nestedSelectionLimited:
-      '嵌套块选择设置会被保存，但当前拾取仍只能解析顶层对象所在图层。',
-    layerNotFound: '未找到图层',
-    cannotFreezeCurrent: '不能冻结当前图层。',
-    alreadyFrozen: '图层已处于冻结状态',
-    frozen: '已冻结图层',
-    restored: '已恢复图层',
-    nothingToUndo: '当前没有可撤销的 LAYFRZ 操作。',
+      '嵌套圖塊選擇設定會被儲存，但目前拾取仍只能解析頂層物件所在圖層。',
+    layerNotFound: '未找到圖層',
+    cannotFreezeCurrent: '不能凍結目前圖層。',
+    alreadyFrozen: '圖層已處於凍結狀態',
+    frozen: '已凍結圖層',
+    restored: '已恢復圖層',
+    nothingToUndo: '目前沒有可復原的 LAYFRZ 操作。',
     keywords: {
       settings: {
-        display: '设置(S)',
-        local: '设置',
+        display: '設定(S)',
+        local: '設定',
         global: 'Settings'
       },
       undo: {
-        display: '放弃(U)',
-        local: '放弃',
+        display: '放棄(U)',
+        local: '放棄',
         global: 'Undo'
       },
       viewports: {
-        display: '视口(V)',
-        local: '视口',
+        display: '視埠(V)',
+        local: '視埠',
         global: 'Viewports'
       },
       blockSelection: {
-        display: '块选择(B)',
-        local: '块选择',
+        display: '圖塊選擇(B)',
+        local: '圖塊選擇',
         global: 'BlockSelection'
       },
       freeze: {
-        display: '冻结(F)',
-        local: '冻结',
+        display: '凍結(F)',
+        local: '凍結',
         global: 'Freeze'
       },
       vpfreeze: {
-        display: '视口冻结(V)',
-        local: '视口冻结',
+        display: '視埠凍結(V)',
+        local: '視埠凍結',
         global: 'Vpfreeze'
       },
       block: {
-        display: '块(B)',
-        local: '块',
+        display: '圖塊(B)',
+        local: '圖塊',
         global: 'Block'
       },
       entity: {
-        display: '对象(E)',
-        local: '对象',
+        display: '物件(E)',
+        local: '物件',
         global: 'Entity'
       },
       none: {
-        display: '无(N)',
-        local: '无',
+        display: '無(N)',
+        local: '無',
         global: 'None'
       }
     }
   },
   layiso: {
-    prompt: '选择要隔离其图层的对象或',
-    settingsPrompt: '输入未隔离图层的处理设置',
-    offModePrompt: '输入未隔离图层的关闭行为',
-    noLayers: '未选择有效图层。',
-    layerNotFound: '未找到图层',
-    isolated: '已隔离图层',
-    affectedLayers: '受影响图层数',
+    prompt: '選擇要隔離其圖層的物件或',
+    settingsPrompt: '輸入未隔離圖層的處理設定',
+    offModePrompt: '輸入未隔離圖層的關閉行為',
+    noLayers: '未選擇有效圖層。',
+    layerNotFound: '未找到圖層',
+    isolated: '已隔離圖層',
+    affectedLayers: '受影響圖層數',
     vpfreezeFallback:
-      '当前 viewer 不支持按视口冻结图层，已退化为普通 Off 行为。',
-    lockFadeFallback: '当前 viewer 不支持图层淡显显示，未隔离图层将仅被锁定。',
+      '目前 viewer 不支援按視埠凍結圖層，已退化為普通 Off 行為。',
+    lockFadeFallback: '目前 viewer 不支援圖層淡顯顯示，未隔離圖層將僅被鎖定。',
     keywords: {
       settings: {
-        display: '设置(S)',
-        local: '设置',
+        display: '設定(S)',
+        local: '設定',
         global: 'Settings'
       },
       off: {
-        display: '关闭(O)',
-        local: '关闭',
+        display: '關閉(O)',
+        local: '關閉',
         global: 'Off'
       },
       lockAndFade: {
-        display: '锁定并淡显(L)',
-        local: '锁定并淡显',
+        display: '鎖定並淡顯(L)',
+        local: '鎖定並淡顯',
         global: 'LockAndFade'
       },
       vpfreeze: {
-        display: '视口冻结(V)',
-        local: '视口冻结',
+        display: '視埠凍結(V)',
+        local: '視埠凍結',
         global: 'Vpfreeze'
       }
     }
   },
   laythw: {
-    alreadyThawed: '所有图层都已经解冻。',
-    thawed: '已解冻图层数量'
+    alreadyThawed: '所有圖層都已經解凍。',
+    thawed: '已解凍圖層數量'
   },
   layuniso: {
-    noPrevious: '没有可恢复的上一次 LAYISO 图层状态。',
-    layerNotFound: '未找到图层',
-    nothingRestored: '没有恢复任何 LAYISO 图层改动。',
-    restored: '已恢复图层数量'
+    noPrevious: '沒有可恢復的上一次 LAYISO 圖層狀態。',
+    layerNotFound: '未找到圖層',
+    nothingRestored: '沒有恢復任何 LAYISO 圖層改動。',
+    restored: '已恢復圖層數量'
   },
   laylck: {
-    prompt: '选择要锁定其图层的对象',
-    invalidSelection: '所选对象无效。',
-    layerNotFound: '未找到图层',
-    alreadyLocked: '图层已处于锁定状态',
-    locked: '已锁定图层'
+    prompt: '選擇要鎖定其圖層的物件',
+    invalidSelection: '所選物件無效。',
+    layerNotFound: '未找到圖層',
+    alreadyLocked: '圖層已處於鎖定狀態',
+    locked: '已鎖定圖層'
   },
   layulk: {
-    prompt: '选择要解锁其图层的对象',
-    invalidSelection: '所选对象无效。',
-    layerNotFound: '未找到图层',
-    alreadyUnlocked: '图层已处于解锁状态',
-    unlocked: '已解锁图层'
+    prompt: '選擇要解鎖其圖層的物件',
+    invalidSelection: '所選物件無效。',
+    layerNotFound: '未找到圖層',
+    alreadyUnlocked: '圖層已處於解鎖狀態',
+    unlocked: '已解鎖圖層'
   },
   layoff: {
-    prompt: '选择要关闭其图层的对象或',
-    invalidSelection: '所选对象无效。',
-    settingsPrompt: '输入要修改的 LAYOFF 设置',
-    viewportPrompt: '指定视口行为',
-    blockSelectionPrompt: '指定嵌套块选择行为',
+    prompt: '選擇要關閉其圖層的物件或',
+    invalidSelection: '所選物件無效。',
+    settingsPrompt: '輸入要修改的 LAYOFF 設定',
+    viewportPrompt: '指定視埠行為',
+    blockSelectionPrompt: '指定嵌套圖塊選擇行為',
     vpfreezeFallback:
-      '当前 viewer 不支持按视口关闭图层，已退化为普通 Off 行为。',
+      '目前 viewer 不支援按視埠關閉圖層，已退化為普通 Off 行為。',
     nestedSelectionLimited:
-      '嵌套块选择设置会被保存，但当前拾取仍只能解析顶层对象所在图层。',
-    layerNotFound: '未找到图层',
-    cannotTurnOffCurrent: '不能关闭当前图层。',
-    alreadyOff: '图层已处于关闭状态',
-    turnedOff: '已关闭图层',
-    restored: '已恢复图层',
-    nothingToUndo: '当前没有可撤销的 LAYOFF 操作。',
+      '嵌套圖塊選擇設定會被儲存，但目前拾取仍只能解析頂層物件所在圖層。',
+    layerNotFound: '未找到圖層',
+    cannotTurnOffCurrent: '不能關閉目前圖層。',
+    alreadyOff: '圖層已處於關閉狀態',
+    turnedOff: '已關閉圖層',
+    restored: '已恢復圖層',
+    nothingToUndo: '目前沒有可復原的 LAYOFF 操作。',
     keywords: {
       settings: {
-        display: '设置(S)',
-        local: '设置',
+        display: '設定(S)',
+        local: '設定',
         global: 'Settings'
       },
       undo: {
-        display: '放弃(U)',
-        local: '放弃',
+        display: '放棄(U)',
+        local: '放棄',
         global: 'Undo'
       },
       viewports: {
-        display: '视口(V)',
-        local: '视口',
+        display: '視埠(V)',
+        local: '視埠',
         global: 'Viewports'
       },
       blockSelection: {
-        display: '块选择(B)',
-        local: '块选择',
+        display: '圖塊選擇(B)',
+        local: '圖塊選擇',
         global: 'BlockSelection'
       },
       off: {
-        display: '关闭(O)',
-        local: '关闭',
+        display: '關閉(O)',
+        local: '關閉',
         global: 'Off'
       },
       vpfreeze: {
-        display: '视口冻结(V)',
-        local: '视口冻结',
+        display: '視埠凍結(V)',
+        local: '視埠凍結',
         global: 'Vpfreeze'
       },
       block: {
-        display: '块(B)',
-        local: '块',
+        display: '圖塊(B)',
+        local: '圖塊',
         global: 'Block'
       },
       entity: {
-        display: '对象(E)',
-        local: '对象',
+        display: '物件(E)',
+        local: '物件',
         global: 'Entity'
       },
       none: {
-        display: '无(N)',
-        local: '无',
+        display: '無(N)',
+        local: '無',
         global: 'None'
       }
     }
   },
   layerp: {
-    restored: '恢复了之前的图层状态。',
-    noPreviousState: '没有可恢复的先前图层状态。'
+    restored: '恢復了之前的圖層狀態。',
+    noPreviousState: '沒有可恢復的先前圖層狀態。'
   },
   line: {
-    firstPoint: '指定第一个点',
-    firstPointOrContinue: '请指定第一个点或',
-    nextPoint: '指定下一个点',
-    nextPointWithOptions: '请指定下一个点或',
+    firstPoint: '指定第一個點',
+    firstPointOrContinue: '請指定第一個點或',
+    nextPoint: '指定下一個點',
+    nextPointWithOptions: '請指定下一個點或',
     keywords: {
       continue: {
-        display: '继续(C)',
-        local: '继续',
+        display: '繼續(C)',
+        local: '繼續',
         global: 'Continue'
       },
       undo: {
-        display: '放弃(U)',
-        local: '放弃',
+        display: '放棄(U)',
+        local: '放棄',
         global: 'Undo'
       },
       close: {
-        display: '闭合(C)',
-        local: '闭合',
+        display: '閉合(C)',
+        local: '閉合',
         global: 'Close'
       }
     }
   },
   xline: {
-    firstPointOrOptions: '指定点或',
-    secondPoint: '指定第二个点',
-    throughPoint: '指定穿过点',
-    angle: '输入构造线角度',
-    invalidDirection: 'XLINE 的方向无效。',
+    firstPointOrOptions: '指定點或',
+    secondPoint: '指定第二個點',
+    throughPoint: '指定穿過點',
+    angle: '輸入建構線角度',
+    invalidDirection: 'XLINE 的方向無效。',
     keywords: {
       hor: {
         display: '水平(H)',
@@ -948,22 +948,22 @@ export default {
     }
   },
   ray: {
-    startPoint: '指定起点',
-    throughPoint: '指定通过点'
+    startPoint: '指定起點',
+    throughPoint: '指定透過點'
   },
   mline: {
-    startPointWithOptions: '指定起点或',
-    nextPointWithOptions: '指定下一点或',
-    justificationPrompt: '输入对正方式',
-    scalePrompt: '指定多线比例',
-    stylePrompt: '输入多线样式名或 [?] 列出样式',
-    styleNotFound: '未找到多线样式',
-    styleListHeader: '已加载的多线样式',
-    styleListEmpty: '当前图纸没有已加载的多线样式。',
+    startPointWithOptions: '指定起點或',
+    nextPointWithOptions: '指定下一點或',
+    justificationPrompt: '輸入對正方式',
+    scalePrompt: '指定複線比例',
+    stylePrompt: '輸入複線樣式名或 [?] 列出樣式',
+    styleNotFound: '未找到複線樣式',
+    styleListHeader: '已載入的複線樣式',
+    styleListEmpty: '目前圖面沒有已載入的複線樣式。',
     keywords: {
       justification: {
-        display: '对正(J)',
-        local: '对正',
+        display: '對正(J)',
+        local: '對正',
         global: 'Justification'
       },
       scale: {
@@ -972,18 +972,18 @@ export default {
         global: 'Scale'
       },
       style: {
-        display: '样式(ST)',
-        local: '样式',
+        display: '樣式(ST)',
+        local: '樣式',
         global: 'Style'
       },
       undo: {
-        display: '放弃(U)',
-        local: '放弃',
+        display: '放棄(U)',
+        local: '放棄',
         global: 'Undo'
       },
       close: {
-        display: '闭合(C)',
-        local: '闭合',
+        display: '閉合(C)',
+        local: '閉合',
         global: 'Close'
       },
       top: {
@@ -1004,115 +1004,115 @@ export default {
     }
   },
   measureArc: {
-    startPoint: '指定弧的起点',
-    throughPoint: '指定弧上的一个点',
-    endPoint: '指定弧的终点',
-    lockedEndPoint: '指定弧的终点（按 Ctrl 在大弧与小弧之间切换）',
-    invalidPoints: '三点共线，无法测量弧长。',
-    pickArc: '选择圆、圆弧或多段线圆弧',
-    noArc: '此处没有圆或圆弧。请单击曲线，或选择三点。',
+    startPoint: '指定弧的起點',
+    throughPoint: '指定弧上的一個點',
+    endPoint: '指定弧的終點',
+    lockedEndPoint: '指定弧的終點（按 Ctrl 在大弧與小弧之間切換）',
+    invalidPoints: '三點共線，無法測量弧長。',
+    pickArc: '選擇圓、圓弧或聚合線圓弧',
+    noArc: '此處沒有圓或圓弧。請按一下曲線，或選擇三點。',
     keywords: {
       threePoint: {
-        display: '三点(T)',
-        local: '三点',
+        display: '三點(T)',
+        local: '三點',
         global: 'ThreePoint'
       }
     }
   },
   measureAngle: {
-    vertex: '指定顶点',
-    arm1: '指定第一条边上的点',
-    arm2: '指定第二条边上的点'
+    vertex: '指定頂點',
+    arm1: '指定第一條邊上的點',
+    arm2: '指定第二條邊上的點'
   },
   measureArea: {
-    firstPoint: '指定第一个点',
-    nextPoint: '指定下一个点（或按 Enter 完成）'
+    firstPoint: '指定第一個點',
+    nextPoint: '指定下一個點（或按 Enter 完成）'
   },
   measureDistance: {
-    firstPoint: '指定第一个点',
-    secondPoint: '指定第二个点'
+    firstPoint: '指定第一個點',
+    secondPoint: '指定第二個點'
   },
   measureContinuous: {
-    firstPoint: '指定第一个点',
-    nextPoint: '指定下一个点（或按 Enter 完成）'
+    firstPoint: '指定第一個點',
+    nextPoint: '指定下一個點（或按 Enter 完成）'
   },
   measurePoint: {
-    point: '指定点'
+    point: '指定點'
   },
   measurement: {
     import: {
-      chooseFile: '选择测量 sidecar JSON 文件'
+      chooseFile: '選擇測量 sidecar JSON 檔案'
     }
   },
   markup: {
-    author: '指定批注作者（将保存供以后使用）',
+    author: '指定批注作者（將儲存供以後使用）',
     text: {
-      point: '指定文字批注点',
-      content: '输入批注文字'
+      point: '指定文字批注點',
+      content: '輸入批注文字'
     },
     line: {
-      firstPoint: '指定直线批注的第一点',
-      secondPoint: '指定直线批注的第二点'
+      firstPoint: '指定直線批注的第一點',
+      secondPoint: '指定直線批注的第二點'
     },
     arrow: {
-      firstPoint: '指定箭头起点',
-      secondPoint: '指定箭头尖端'
+      firstPoint: '指定箭頭起點',
+      secondPoint: '指定箭頭尖端'
     },
     cloud: {
-      firstCorner: '指定云线的第一个角点',
-      secondCorner: '指定云线的对角点'
+      firstCorner: '指定雲線的第一個角點',
+      secondCorner: '指定雲線的對角點'
     },
     rect: {
-      firstCorner: '指定矩形的第一个角点',
-      secondCorner: '指定矩形的对角点'
+      firstCorner: '指定矩形的第一個角點',
+      secondCorner: '指定矩形的對角點'
     },
     circle: {
-      center: '指定圆心',
-      radius: '指定圆的半径'
+      center: '指定圓心',
+      radius: '指定圓的半徑'
     },
     shape: {
-      calloutOn: '[标注开启]',
-      calloutOff: '[标注关闭]',
-      calloutAnchor: '指定标注文字框位置',
+      calloutOn: '[標註開啟]',
+      calloutOff: '[標註關閉]',
+      calloutAnchor: '指定標註文字框位置',
       keywords: {
         callout: {
-          display: '标注(C)',
-          local: '标注',
+          display: '標註(C)',
+          local: '標註',
           global: 'Callout'
         },
         noCallout: {
-          display: '无标注(N)',
-          local: '无标注',
+          display: '無標註(N)',
+          local: '無標註',
           global: 'NoCallout'
         }
       }
     },
     highlight: {
-      firstCorner: '指定高亮的第一个角点',
-      secondCorner: '指定高亮的对角点'
+      firstCorner: '指定高亮的第一個角點',
+      secondCorner: '指定高亮的對角點'
     },
     callout: {
-      tip: '指定引线起点，或选择尚无标注的云线/矩形/圆外框',
-      anchor: '指定标注文字框位置',
-      content: '输入标注文字'
+      tip: '指定引線起點，或選擇尚無標註的雲線/矩形/圓外框',
+      anchor: '指定標註文字框位置',
+      content: '輸入標註文字'
     },
     stamp: {
-      kind: '输入图章类型 [approved/rejected/revised/for-review/custom]',
-      imageUrl: '输入自定义图章图片 URL（可选）',
-      caption: '输入图章说明文字（可选）',
-      point: '指定图章插入点'
+      kind: '輸入圖章類型 [approved/rejected/revised/for-review/custom]',
+      imageUrl: '輸入自訂圖章圖片 URL（可選）',
+      caption: '輸入圖章說明文字（可選）',
+      point: '指定圖章插入點'
     },
     import: {
-      chooseFile: '选择批注 sidecar JSON 文件'
+      chooseFile: '選擇批注 sidecar JSON 檔案'
     }
   },
   stretch: {
-    crossingFirst: '指定窗交的第一个角点',
-    crossingSecond: '指定对角点',
-    basePointOrDisplacement: '指定基点或',
-    secondPointOrDisplacement: '指定第二个点或',
+    crossingFirst: '指定窗交的第一個角點',
+    crossingSecond: '指定對角點',
+    basePointOrDisplacement: '指定基準點或',
+    secondPointOrDisplacement: '指定第二個點或',
     displacement: '指定位移',
-    nothingStretched: '没有对象被拉伸。',
+    nothingStretched: '沒有物件被拉伸。',
     keywords: {
       displacement: {
         display: '位移(D)',
@@ -1122,8 +1122,8 @@ export default {
     }
   },
   move: {
-    basePointOrDisplacement: '指定基点或',
-    secondPointOrDisplacement: '指定第二个点或',
+    basePointOrDisplacement: '指定基準點或',
+    secondPointOrDisplacement: '指定第二個點或',
     displacement: '指定位移',
     keywords: {
       displacement: {
@@ -1134,42 +1134,42 @@ export default {
     }
   },
   offset: {
-    distance: '指定偏移距离',
-    selectObject: '选择要偏移的对象，或按 Enter 结束',
-    sidePoint: '指定要偏移到的那一侧的点',
-    invalidDistance: '偏移距离必须大于 0。',
-    invalidSelection: '所选对象不能偏移。',
-    offsetFailed: '无法在指定侧创建偏移曲线。'
+    distance: '指定偏移距離',
+    selectObject: '選擇要偏移的物件，或按 Enter 結束',
+    sidePoint: '指定要偏移到的那一側的點',
+    invalidDistance: '偏移距離必須大於 0。',
+    invalidSelection: '所選物件不能偏移。',
+    offsetFailed: '無法在指定側建立偏移曲線。'
   },
   fillet: {
-    currentSettings: '当前设置：模式 = {mode}，半径 = {radius}',
+    currentSettings: '目前設定：模式 = {mode}，半徑 = {radius}',
     modeTrim: '修剪',
     modeNoTrim: '不修剪',
-    selectFirst: '选择第一个对象或 [放弃(U)/多段线(P)/半径(R)/修剪(T)/多个(M)]',
-    selectSecond: '选择第二个对象，或按住 Shift 选择对象以应用角点或 [半径(R)]',
-    selectPolyline: '选择二维多段线',
-    specifyRadius: '指定圆角半径',
-    trimPrompt: '输入修剪模式选项 [修剪(T)/不修剪(N)]',
-    rejectObject: '无法对该对象进行圆角。',
-    rejectPolyline: '选定的对象不是二维多段线。',
-    invalidRadius: '圆角半径必须大于或等于零。',
-    eraseFailed: '无法删除全部转换后的对象，圆角已取消。',
-    nothingToUndo: '命令已完全放弃。',
-    polylineResult: '已对 {filleted} 个顶点圆角；跳过 {skipped} 个。',
+    selectFirst: '選擇第一個物件或 [放棄(U)/聚合線(P)/半徑(R)/修剪(T)/多個(M)]',
+    selectSecond: '選擇第二個物件，或按住 Shift 選擇物件以應用角點或 [半徑(R)]',
+    selectPolyline: '選擇2D 聚合線',
+    specifyRadius: '指定圓角半徑',
+    trimPrompt: '輸入修剪模式選項 [修剪(T)/不修剪(N)]',
+    rejectObject: '無法對該物件進行圓角。',
+    rejectPolyline: '選定的物件不是2D 聚合線。',
+    invalidRadius: '圓角半徑必須大於或等於零。',
+    eraseFailed: '無法刪除全部轉換後的物件，圓角已取消。',
+    nothingToUndo: '命令已完全放棄。',
+    polylineResult: '已對 {filleted} 個頂點圓角；跳過 {skipped} 個。',
     keywords: {
       undo: {
-        display: '放弃(U)',
-        local: '放弃',
+        display: '放棄(U)',
+        local: '放棄',
         global: 'Undo'
       },
       polyline: {
-        display: '多段线(P)',
-        local: '多段线',
+        display: '聚合線(P)',
+        local: '聚合線',
         global: 'Polyline'
       },
       radius: {
-        display: '半径(R)',
-        local: '半径',
+        display: '半徑(R)',
+        local: '半徑',
         global: 'Radius'
       },
       trim: {
@@ -1178,8 +1178,8 @@ export default {
         global: 'Trim'
       },
       multiple: {
-        display: '多个(M)',
-        local: '多个',
+        display: '多個(M)',
+        local: '多個',
         global: 'Multiple'
       },
       trimMode: {
@@ -1194,51 +1194,51 @@ export default {
       }
     },
     error: {
-      invalidRadius: '圆角半径无效。',
-      parallel: '直线平行，无法创建角点圆角。',
-      noIntersection: '对象不相交。',
-      radiusTooLarge: '圆角半径对于选定对象过大。',
-      noSolution: '无法为选定对象创建圆角。',
-      unsupported: '选定对象类型不支持圆角。'
+      invalidRadius: '圓角半徑無效。',
+      parallel: '直線平行，無法建立角點圓角。',
+      noIntersection: '物件不相交。',
+      radiusTooLarge: '圓角半徑對於選定物件過大。',
+      noSolution: '無法為選定物件建立圓角。',
+      unsupported: '選定物件類型不支援圓角。'
     }
   },
   chamfer: {
     currentSettings:
-      '（{mode} 模式）当前倒角距离 Dist1 = {dist1}，Dist2 = {dist2}',
+      '（{mode} 模式）目前倒角距離 Dist1 = {dist1}，Dist2 = {dist2}',
     currentSettingsAngle:
-      '（{mode} 模式）当前倒角长度 = {length}，角度 = {angle}',
+      '（{mode} 模式）目前倒角長度 = {length}，角度 = {angle}',
     modeTrim: '修剪',
     modeNoTrim: '不修剪',
     selectFirst:
-      '选择第一条直线或 [放弃(U)/多段线(P)/距离(D)/角度(A)/修剪(T)/方式(E)/多个(M)]',
+      '選擇第一條直線或 [放棄(U)/聚合線(P)/距離(D)/角度(A)/修剪(T)/方式(E)/多個(M)]',
     selectSecond:
-      '选择第二条直线，或按住 Shift 选择对象以应用角点或 [距离(D)/角度(A)/方式(E)]',
-    selectPolyline: '选择二维多段线',
-    specifyDist1: '指定第一个倒角距离',
-    specifyDist2: '指定第二个倒角距离',
-    specifyLength: '指定第一条直线上的倒角长度',
-    specifyAngle: '指定第一条直线的倒角角度',
-    trimPrompt: '输入修剪模式选项 [修剪(T)/不修剪(N)]',
-    methodPrompt: '输入倒角方式 [距离(D)/角度(A)]',
-    rejectObject: '无法对该对象进行倒角。',
-    rejectPolyline: '选定的对象不是二维多段线。',
-    eraseFailed: '无法删除全部转换后的对象，倒角已取消。',
-    nothingToUndo: '命令已完全放弃。',
-    polylineResult: '已对 {chamfered} 个顶点倒角；跳过 {skipped} 个。',
+      '選擇第二條直線，或按住 Shift 選擇物件以應用角點或 [距離(D)/角度(A)/方式(E)]',
+    selectPolyline: '選擇2D 聚合線',
+    specifyDist1: '指定第一個倒角距離',
+    specifyDist2: '指定第二個倒角距離',
+    specifyLength: '指定第一條直線上的倒角長度',
+    specifyAngle: '指定第一條直線的倒角角度',
+    trimPrompt: '輸入修剪模式選項 [修剪(T)/不修剪(N)]',
+    methodPrompt: '輸入倒角方式 [距離(D)/角度(A)]',
+    rejectObject: '無法對該物件進行倒角。',
+    rejectPolyline: '選定的物件不是2D 聚合線。',
+    eraseFailed: '無法刪除全部轉換後的物件，倒角已取消。',
+    nothingToUndo: '命令已完全放棄。',
+    polylineResult: '已對 {chamfered} 個頂點倒角；跳過 {skipped} 個。',
     keywords: {
       undo: {
-        display: '放弃(U)',
-        local: '放弃',
+        display: '放棄(U)',
+        local: '放棄',
         global: 'Undo'
       },
       polyline: {
-        display: '多段线(P)',
-        local: '多段线',
+        display: '聚合線(P)',
+        local: '聚合線',
         global: 'Polyline'
       },
       distance: {
-        display: '距离(D)',
-        local: '距离',
+        display: '距離(D)',
+        local: '距離',
         global: 'Distance'
       },
       angle: {
@@ -1257,8 +1257,8 @@ export default {
         global: 'Method'
       },
       multiple: {
-        display: '多个(M)',
-        local: '多个',
+        display: '多個(M)',
+        local: '多個',
         global: 'Multiple'
       },
       trimMode: {
@@ -1272,8 +1272,8 @@ export default {
         global: 'NoTrim'
       },
       distanceMethod: {
-        display: '距离(D)',
-        local: '距离',
+        display: '距離(D)',
+        local: '距離',
         global: 'Distance'
       },
       angleMethod: {
@@ -1283,53 +1283,53 @@ export default {
       }
     },
     error: {
-      invalidDistance: '倒角距离或角度无效。',
-      parallel: '直线平行，无法倒角。',
-      noIntersection: '对象不相交。',
-      distanceTooLarge: '倒角距离对于选定对象过大。',
-      noSolution: '无法为选定对象创建倒角。',
-      unsupported: '选定对象类型不支持倒角。'
+      invalidDistance: '倒角距離或角度無效。',
+      parallel: '直線平行，無法倒角。',
+      noIntersection: '物件不相交。',
+      distanceTooLarge: '倒角距離對於選定物件過大。',
+      noSolution: '無法為選定物件建立倒角。',
+      unsupported: '選定物件類型不支援倒角。'
     }
   },
   leader: {
-    startPoint: '指定引线起点',
-    nextPoint: '指定下一点',
-    nextPointOrOptions: '指定下一点或 [注释(A)/格式(F)/放弃(U)]',
-    formatPrompt: '输入引线格式选项 [样条曲线(S)/直线(T)/箭头(A)/无(N)]',
-    annotationText: '输入注释文字的第一行或 <选项>',
-    nextAnnotationLine: '输入注释文字的下一行',
+    startPoint: '指定引線起點',
+    nextPoint: '指定下一點',
+    nextPointOrOptions: '指定下一點或 [注釋(A)/格式(F)/放棄(U)]',
+    formatPrompt: '輸入引線格式選項 [雲形線(S)/直線(T)/箭頭(A)/無(N)]',
+    annotationText: '輸入注釋文字的第一行或 <選項>',
+    nextAnnotationLine: '輸入注釋文字的下一行',
     annotationOptions:
-      '输入注释选项 [公差(Tolerance)/复制(C)/块(B)/无(N)/多行文字(M)]',
-    selectAnnotation: '选择要复制的注释对象',
-    rejectAnnotation: '该对象不能用作引线注释。',
-    toleranceUnavailable: '当前版本尚不支持形位公差对话框。',
+      '輸入注釋選項 [公差(Tolerance)/複製(C)/圖塊(B)/無(N)/多行文字(M)]',
+    selectAnnotation: '選擇要複製的注釋物件',
+    rejectAnnotation: '該物件不能用作引線注釋。',
+    toleranceUnavailable: '目前版本尚不支援形位公差對話方塊。',
     keywords: {
       annotation: {
-        display: '注释(A)',
-        local: '注释',
+        display: '注釋(A)',
+        local: '注釋',
         global: 'Annotation'
       },
       format: { display: '格式(F)', local: '格式', global: 'Format' },
-      undo: { display: '放弃(U)', local: '放弃', global: 'Undo' },
+      undo: { display: '放棄(U)', local: '放棄', global: 'Undo' },
       spline: {
-        display: '样条曲线(S)',
-        local: '样条曲线',
+        display: '雲形線(S)',
+        local: '雲形線',
         global: 'Spline'
       },
       straight: {
-        display: '直线(T)',
-        local: '直线',
+        display: '直線(T)',
+        local: '直線',
         global: 'STraight'
       },
-      arrow: { display: '箭头(A)', local: '箭头', global: 'Arrow' },
-      none: { display: '无(N)', local: '无', global: 'None' },
+      arrow: { display: '箭頭(A)', local: '箭頭', global: 'Arrow' },
+      none: { display: '無(N)', local: '無', global: 'None' },
       tolerance: {
         display: '公差(Tolerance)',
         local: '公差',
         global: 'Tolerance'
       },
-      copy: { display: '复制(C)', local: '复制', global: 'Copy' },
-      block: { display: '块(B)', local: '块', global: 'Block' },
+      copy: { display: '複製(C)', local: '複製', global: 'Copy' },
+      block: { display: '圖塊(B)', local: '圖塊', global: 'Block' },
       mtext: {
         display: '多行文字(M)',
         local: '多行文字',
@@ -1339,47 +1339,47 @@ export default {
   },
   mleader: {
     arrowheadOrOptions:
-      '指定引线箭头位置或 [引线基线优先(L)/内容优先(C)/选项(O)]',
-    landingLocation: '指定引线基线位置',
-    landingFirstPoint: '指定引线基线位置',
-    arrowheadLocation: '指定引线箭头位置',
-    contentLocation: '指定内容位置',
-    nextPoint: '指定下一点',
+      '指定引線箭頭位置或 [引線基線優先(L)/內容優先(C)/選項(O)]',
+    landingLocation: '指定引線基線位置',
+    landingFirstPoint: '指定引線基線位置',
+    arrowheadLocation: '指定引線箭頭位置',
+    contentLocation: '指定內容位置',
+    nextPoint: '指定下一點',
     optionsPrompt:
-      '输入选项 [引线类型(T)/基线(A)/内容类型(C)/最大点数(M)/第一角度(F)/第二角度(S)/退出选项(X)]',
-    leaderTypePrompt: '选择引线类型 [直线(S)/样条曲线(P)/无(N)]',
-    landingPrompt: '是否使用基线 [是(Y)/否(N)]',
-    landingLength: '指定基线距离',
-    contentTypePrompt: '选择内容类型 [块(B)/多行文字(M)/无(N)]',
-    maxPoints: '输入引线的最大点数',
-    firstAngle: '输入第一角度约束',
-    secondAngle: '输入第二角度约束',
+      '輸入選項 [引線類型(T)/基線(A)/內容類型(C)/最大點數(M)/第一角度(F)/第二角度(S)/結束選項(X)]',
+    leaderTypePrompt: '選擇引線類型 [直線(S)/雲形線(P)/無(N)]',
+    landingPrompt: '是否使用基線 [是(Y)/否(N)]',
+    landingLength: '指定基線距離',
+    contentTypePrompt: '選擇內容類型 [圖塊(B)/多行文字(M)/無(N)]',
+    maxPoints: '輸入引線的最大點數',
+    firstAngle: '輸入第一角度約束',
+    secondAngle: '輸入第二角度約束',
     keywords: {
       landingFirst: {
-        display: '引线基线优先(L)',
-        local: '引线基线优先',
+        display: '引線基線優先(L)',
+        local: '引線基線優先',
         global: 'Landing first'
       },
       contentFirst: {
-        display: '内容优先(C)',
-        local: '内容优先',
+        display: '內容優先(C)',
+        local: '內容優先',
         global: 'Content first'
       },
-      options: { display: '选项(O)', local: '选项', global: 'Options' },
+      options: { display: '選項(O)', local: '選項', global: 'Options' },
       leaderType: {
-        display: '引线类型(T)',
-        local: '引线类型',
+        display: '引線類型(T)',
+        local: '引線類型',
         global: 'Leader type'
       },
-      landing: { display: '基线(A)', local: '基线', global: 'lAnding' },
+      landing: { display: '基線(A)', local: '基線', global: 'lAnding' },
       contentType: {
-        display: '内容类型(C)',
-        local: '内容类型',
+        display: '內容類型(C)',
+        local: '內容類型',
         global: 'Content type'
       },
       maxpoints: {
-        display: '最大点数(M)',
-        local: '最大点数',
+        display: '最大點數(M)',
+        local: '最大點數',
         global: 'Maxpoints'
       },
       firstAngle: {
@@ -1393,235 +1393,235 @@ export default {
         global: 'Second angle'
       },
       exitOptions: {
-        display: '退出选项(X)',
-        local: '退出选项',
+        display: '結束選項(X)',
+        local: '結束選項',
         global: 'eXit options'
       },
       straight: {
-        display: '直线(S)',
-        local: '直线',
+        display: '直線(S)',
+        local: '直線',
         global: 'Straight'
       },
       spline: {
-        display: '样条曲线(P)',
-        local: '样条曲线',
+        display: '雲形線(P)',
+        local: '雲形線',
         global: 'sPline'
       },
-      noneLeader: { display: '无(N)', local: '无', global: 'None' },
+      noneLeader: { display: '無(N)', local: '無', global: 'None' },
       yes: { display: '是(Y)', local: '是', global: 'Yes' },
       no: { display: '否(N)', local: '否', global: 'No' },
-      block: { display: '块(B)', local: '块', global: 'Block' },
+      block: { display: '圖塊(B)', local: '圖塊', global: 'Block' },
       mtext: {
         display: '多行文字(M)',
         local: '多行文字',
         global: 'Mtext'
       },
-      none: { display: '无(N)', local: '无', global: 'None' }
+      none: { display: '無(N)', local: '無', global: 'None' }
     }
   },
   mleaderedit: {
-    selectMLeader: '选择多重引线',
-    rejectMLeader: '必须选择多重引线。',
-    arrowheadOrRemove: '指定引线箭头位置或 [删除引线(R)]',
-    selectLeaderToRemove: '指定要删除的引线或按 Enter 结束',
-    cannotRemoveLast: '无法删除该多重引线的最后一条引线。',
-    noLeaderAtPoint: '在该点未找到引线。',
+    selectMLeader: '選擇多重引線',
+    rejectMLeader: '必須選擇多重引線。',
+    arrowheadOrRemove: '指定引線箭頭位置或 [刪除引線(R)]',
+    selectLeaderToRemove: '指定要刪除的引線或按 Enter 結束',
+    cannotRemoveLast: '無法刪除該多重引線的最後一條引線。',
+    noLeaderAtPoint: '在該點未找到引線。',
     keywords: {
       remove: {
-        display: '删除引线(R)',
-        local: '删除',
+        display: '刪除引線(R)',
+        local: '刪除',
         global: 'Remove'
       }
     }
   },
   mtext: {
-    point: '指定多行文本插入点'
+    point: '指定多行文本插入點'
   },
   bmpout: {
-    boundsFirstCorner: '指定边界的第一个角点',
-    boundsSecondCorner: '指定对角点',
-    longSidePrompt: '输入长边像素大小'
+    boundsFirstCorner: '指定邊界的第一個角點',
+    boundsSecondCorner: '指定對角點',
+    longSidePrompt: '輸入長邊像素大小'
   },
   jpgout: {
-    boundsFirstCorner: '指定边界的第一个角点',
-    boundsSecondCorner: '指定对角点',
-    longSidePrompt: '输入长边像素大小'
+    boundsFirstCorner: '指定邊界的第一個角點',
+    boundsSecondCorner: '指定對角點',
+    longSidePrompt: '輸入長邊像素大小'
   },
   pngout: {
-    boundsFirstCorner: '指定边界的第一个角点',
-    boundsSecondCorner: '指定对角点',
-    longSidePrompt: '输入长边像素大小'
+    boundsFirstCorner: '指定邊界的第一個角點',
+    boundsSecondCorner: '指定對角點',
+    longSidePrompt: '輸入長邊像素大小'
   },
   imageattach: {
-    insertionPoint: '指定插入点：',
+    insertionPoint: '指定插入點：',
     scale: '指定比例因子：',
-    rotation: '指定旋转角度：',
-    invalidScale: '比例因子必须大于 0。',
-    decodeFailed: '无法读取所选图像文件。'
+    rotation: '指定旋轉角度：',
+    invalidScale: '比例因子必須大於 0。',
+    decodeFailed: '無法讀取所選圖像檔案。'
   },
   insert: {
-    blockName: '输入块名：',
-    insertionPoint: '指定插入点：',
+    blockName: '輸入圖塊名：',
+    insertionPoint: '指定插入點：',
     scale: '指定比例因子：',
-    rotation: '指定旋转角度：',
-    invalidScale: '比例因子必须大于 0。',
-    invalidBlockName: '无效的块名。',
-    blockNotFound: '未找到块',
-    xrefNotAllowed: '不能使用 -INSERT 插入外部参照。',
-    circularRef: '块不能包含对自身的参照（“{name}”）。'
+    rotation: '指定旋轉角度：',
+    invalidScale: '比例因子必須大於 0。',
+    invalidBlockName: '無效的圖塊名。',
+    blockNotFound: '未找到圖塊',
+    xrefNotAllowed: '不能使用 -INSERT 插入外部參考。',
+    circularRef: '圖塊不能包含對自身的參照（“{name}”）。'
   },
   xattach: {
-    insertionPoint: '指定插入点：',
+    insertionPoint: '指定插入點：',
     scale: '指定比例因子：',
-    rotation: '指定旋转角度：',
-    invalidScale: '比例因子必须大于 0。',
-    unsupportedFile: '请选择 DWG 或 DXF 文件。',
-    loading: '正在加载外部参照...',
-    loadFailed: '无法读取所选图形文件。'
+    rotation: '指定旋轉角度：',
+    invalidScale: '比例因子必須大於 0。',
+    unsupportedFile: '請選擇 DWG 或 DXF 檔案。',
+    loading: '正在載入外部參考...',
+    loadFailed: '無法讀取所選圖形檔案。'
   },
   clip: {
-    clippingOption: '输入剪裁选项',
-    noImage: '未选择图像。',
-    noClipableObject: '未选择可剪裁对象。请选择图像、块或外部参照。',
-    mixedSelection: '请在同一次 CLIP 中只选择图像，或只选择块/外部参照，不要混选。',
-    noClippingBoundary: '所选对象上未找到剪裁边界。',
-    deleteOldBoundary: '是否删除旧边界？',
-    outsideMode: '外部模式 — 将隐藏边界外的对象。指定剪裁边界',
-    insideMode: '内部模式 — 将隐藏边界内的对象。指定剪裁边界',
-    firstCorner: '指定第一个角点：',
-    oppositeCorner: '指定对角点：',
-    firstPoint: '指定第一个点：',
-    nextPoint: '指定下一点：',
-    nextPointOrEnter: '指定下一点或按 Enter 完成：',
-    needThreePoints: '多边形边界至少需要三个点。',
-    selectPolyline: '选择多段线：',
-    rejectPolyline: '需要多段线。',
-    invalidPolyline: '多段线必须仅含直线段，且至少有三个顶点。',
-    invalidRectangle: '两个角点必须构成有面积的矩形。',
-    invalidBoundary: '无法在所选图像上创建有效的剪裁边界。',
+    clippingOption: '輸入剪裁選項',
+    noImage: '未選擇圖像。',
+    noClipableObject: '未選擇可剪裁物件。請選擇圖像、圖塊或外部參考。',
+    mixedSelection: '請在同一次 CLIP 中僅選擇圖像，或僅選擇圖塊/外部參考，不要混選。',
+    noClippingBoundary: '所選物件上未找到剪裁邊界。',
+    deleteOldBoundary: '是否刪除舊邊界？',
+    outsideMode: '外部模式 — 將隱藏邊界外的物件。指定剪裁邊界',
+    insideMode: '內部模式 — 將隱藏邊界內的物件。指定剪裁邊界',
+    firstCorner: '指定第一個角點：',
+    oppositeCorner: '指定對角點：',
+    firstPoint: '指定第一個點：',
+    nextPoint: '指定下一點：',
+    nextPointOrEnter: '指定下一點或按 Enter 完成：',
+    needThreePoints: '多邊形邊界至少需要三個點。',
+    selectPolyline: '選擇聚合線：',
+    rejectPolyline: '需要聚合線。',
+    invalidPolyline: '聚合線必須僅含直線段，且至少有三個頂點。',
+    invalidRectangle: '兩個角點必須構成有面積的矩形。',
+    invalidBoundary: '無法在所選圖像上建立有效的剪裁邊界。',
     keywords: {
-      on: { display: '开(ON)', local: '开', global: 'ON' },
-      off: { display: '关(OFF)', local: '关', global: 'OFF' },
-      delete: { display: '删除(D)', local: '删除', global: 'Delete' },
-      new: { display: '新建边界(N)', local: '新建', global: 'New' },
-      select: { display: '选择多段线(S)', local: '选择', global: 'Select' },
-      polygonal: { display: '多边形(P)', local: '多边形', global: 'Polygonal' },
+      on: { display: '開(ON)', local: '開', global: 'ON' },
+      off: { display: '關(OFF)', local: '關', global: 'OFF' },
+      delete: { display: '刪除(D)', local: '刪除', global: 'Delete' },
+      new: { display: '新增邊界(N)', local: '新增', global: 'New' },
+      select: { display: '選擇聚合線(S)', local: '選擇', global: 'Select' },
+      polygonal: { display: '多邊形(P)', local: '多邊形', global: 'Polygonal' },
       rectangular: {
         display: '矩形(R)',
         local: '矩形',
         global: 'Rectangular'
       },
-      invert: { display: '反转剪裁(I)', local: '反转', global: 'Invert' },
+      invert: { display: '反轉剪裁(I)', local: '反轉', global: 'Invert' },
       yes: { display: '是(Y)', local: '是', global: 'Yes' },
       no: { display: '否(N)', local: '否', global: 'No' }
     }
   },
   xclip: {
-    clippingOption: '输入剪裁选项',
-    noBlockReference: '未选择块或外部参照。',
-    noClippingBoundary: '所选对象上未找到剪裁边界。',
-    deleteOldBoundary: '是否删除旧边界？',
-    outsideMode: '外部模式 — 将隐藏边界外的对象。指定剪裁边界',
-    insideMode: '内部模式 — 将隐藏边界内的对象。指定剪裁边界',
-    firstCorner: '指定第一个角点：',
-    oppositeCorner: '指定对角点：',
-    firstPoint: '指定第一个点：',
-    nextPoint: '指定下一点：',
-    nextPointOrEnter: '指定下一点或按 Enter 完成：',
-    needThreePoints: '多边形边界至少需要三个点。',
-    selectPolyline: '选择多段线：',
-    rejectPolyline: '需要多段线。',
-    invalidPolyline: '多段线必须闭合、仅含直线段，且至少有三个顶点。',
-    invalidRectangle: '两个角点必须构成有面积的矩形。',
-    frontClipPoint: '指定前向剪裁点或',
-    backClipPoint: '指定后向剪裁点或',
-    clipDistance: '指定距边界的距离：',
+    clippingOption: '輸入剪裁選項',
+    noBlockReference: '未選擇圖塊或外部參考。',
+    noClippingBoundary: '所選物件上未找到剪裁邊界。',
+    deleteOldBoundary: '是否刪除舊邊界？',
+    outsideMode: '外部模式 — 將隱藏邊界外的物件。指定剪裁邊界',
+    insideMode: '內部模式 — 將隱藏邊界內的物件。指定剪裁邊界',
+    firstCorner: '指定第一個角點：',
+    oppositeCorner: '指定對角點：',
+    firstPoint: '指定第一個點：',
+    nextPoint: '指定下一點：',
+    nextPointOrEnter: '指定下一點或按 Enter 完成：',
+    needThreePoints: '多邊形邊界至少需要三個點。',
+    selectPolyline: '選擇聚合線：',
+    rejectPolyline: '需要聚合線。',
+    invalidPolyline: '聚合線必須閉合、僅含直線段，且至少有三個頂點。',
+    invalidRectangle: '兩個角點必須構成有面積的矩形。',
+    frontClipPoint: '指定前向剪裁點或',
+    backClipPoint: '指定後向剪裁點或',
+    clipDistance: '指定距邊界的距離：',
     keywords: {
-      on: { display: '开(ON)', local: '开', global: 'ON' },
-      off: { display: '关(OFF)', local: '关', global: 'OFF' },
+      on: { display: '開(ON)', local: '開', global: 'ON' },
+      off: { display: '關(OFF)', local: '關', global: 'OFF' },
       clipdepth: {
         display: '剪裁深度(C)',
         local: '剪裁深度',
         global: 'Clipdepth'
       },
-      delete: { display: '删除(D)', local: '删除', global: 'Delete' },
-      polyline: { display: '多段线(P)', local: '多段线', global: 'Polyline' },
-      new: { display: '新建边界(N)', local: '新建', global: 'New' },
-      select: { display: '选择多段线(S)', local: '选择', global: 'Select' },
-      polygonal: { display: '多边形(P)', local: '多边形', global: 'Polygonal' },
+      delete: { display: '刪除(D)', local: '刪除', global: 'Delete' },
+      polyline: { display: '聚合線(P)', local: '聚合線', global: 'Polyline' },
+      new: { display: '新增邊界(N)', local: '新增', global: 'New' },
+      select: { display: '選擇聚合線(S)', local: '選擇', global: 'Select' },
+      polygonal: { display: '多邊形(P)', local: '多邊形', global: 'Polygonal' },
       rectangular: {
         display: '矩形(R)',
         local: '矩形',
         global: 'Rectangular'
       },
-      invert: { display: '反转剪裁(I)', local: '反转', global: 'Invert' },
-      distance: { display: '距离(D)', local: '距离', global: 'Distance' },
-      remove: { display: '删除(R)', local: '删除', global: 'Remove' },
+      invert: { display: '反轉剪裁(I)', local: '反轉', global: 'Invert' },
+      distance: { display: '距離(D)', local: '距離', global: 'Distance' },
+      remove: { display: '刪除(R)', local: '刪除', global: 'Remove' },
       yes: { display: '是(Y)', local: '是', global: 'Yes' },
       no: { display: '否(N)', local: '否', global: 'No' }
     }
   },
   point: {
-    point: '指定点'
+    point: '指定點'
   },
   polygon: {
-    numberOfSides: '输入边数',
-    centerOrEdge: '指定多边形中心点或',
-    radiusOrType: '输入选项',
-    edgeStart: '指定边的第一个端点',
-    edgeEnd: '指定边的第二个端点',
+    numberOfSides: '輸入邊數',
+    centerOrEdge: '指定多邊形中心點或',
+    radiusOrType: '輸入選項',
+    edgeStart: '指定邊的第一個端點',
+    edgeEnd: '指定邊的第二個端點',
     keywords: {
       edge: {
-        display: '边(E)',
-        local: '边',
+        display: '邊(E)',
+        local: '邊',
         global: 'Edge'
       },
       inscribed: {
-        display: '内接于圆(I)',
-        local: '内接于圆',
+        display: '內接于圓(I)',
+        local: '內接于圓',
         global: 'Inscribed'
       },
       circumscribed: {
-        display: '外切于圆(C)',
-        local: '外切于圆',
+        display: '外切于圓(C)',
+        local: '外切于圓',
         global: 'Circumscribed'
       }
     },
     invalid: {
-      sides: '边数无效：请输入 3 到 1024 之间的整数。',
-      radius: '半径无效：半径必须大于 0。',
-      edge: '边无效：边长必须大于 0。'
+      sides: '邊數無效：請輸入 3 到 1024 之間的整數。',
+      radius: '半徑無效：半徑必須大於 0。',
+      edge: '邊無效：邊長必須大於 0。'
     }
   },
   polyline: {
-    firstPoint: '指定第一个点',
-    nextPoint: '指定下一个点（或按 Enter 完成）',
-    nextPointWithOptions: '请指定下一个点或',
-    nextPointWithArcOptions: '请指定下一个点或',
+    firstPoint: '指定第一個點',
+    nextPoint: '指定下一個點（或按 Enter 完成）',
+    nextPointWithOptions: '請指定下一個點或',
+    nextPointWithArcOptions: '請指定下一個點或',
     keywords: {
       arc: {
-        display: '圆弧(A)',
-        local: '圆弧',
+        display: '圓弧(A)',
+        local: '圓弧',
         global: 'Arc'
       },
       length: {
-        display: '长度(L)',
-        local: '长度',
+        display: '長度(L)',
+        local: '長度',
         global: 'Length'
       },
       undo: {
-        display: '放弃(U)',
-        local: '放弃',
+        display: '放棄(U)',
+        local: '放棄',
         global: 'Undo'
       },
       close: {
-        display: '闭合(C)',
-        local: '闭合',
+        display: '閉合(C)',
+        local: '閉合',
         global: 'Close'
       },
       line: {
-        display: '直线(L)',
-        local: '直线',
+        display: '直線(L)',
+        local: '直線',
         global: 'Line'
       },
       angle: {
@@ -1630,8 +1630,8 @@ export default {
         global: 'Angle'
       },
       center: {
-        display: '圆心(C)',
-        local: '圆心',
+        display: '圓心(C)',
+        local: '圓心',
         global: 'Center'
       },
       direction: {
@@ -1640,28 +1640,28 @@ export default {
         global: 'Direction'
       },
       secondPoint: {
-        display: '第二点(P)',
-        local: '第二点',
+        display: '第二點(P)',
+        local: '第二點',
         global: 'SecondPoint'
       },
       radius: {
-        display: '半径(R)',
-        local: '半径',
+        display: '半徑(R)',
+        local: '半徑',
         global: 'Radius'
       }
     },
     arcAngle: '指定弧角度',
-    arcCenter: '指定圆心',
-    arcDirection: '指定圆弧起点的切线方向',
-    arcSecondPoint: '指定弧上的第二点',
-    arcEndPoint: '指定弧的终点',
-    arcRadius: '指定弧半径',
-    segmentLength: '指定直线长度'
+    arcCenter: '指定圓心',
+    arcDirection: '指定圓弧起點的切線方向',
+    arcSecondPoint: '指定弧上的第二點',
+    arcEndPoint: '指定弧的終點',
+    arcRadius: '指定弧半徑',
+    segmentLength: '指定直線長度'
   },
   mirror: {
-    firstPoint: '指定镜像线的第一点',
-    secondPoint: '指定镜像线的第二点',
-    eraseSource: '是否删除源对象？',
+    firstPoint: '指定鏡射線的第一點',
+    secondPoint: '指定鏡射線的第二點',
+    eraseSource: '是否刪除源物件？',
     keywords: {
       yes: {
         display: '是(Y)',
@@ -1675,58 +1675,58 @@ export default {
       }
     },
     invalid: {
-      mirrorLine: '镜像线无效：两点必须不同。'
+      mirrorLine: '鏡射線無效：兩點必須不同。'
     }
   },
   rotate: {
-    basePoint: '指定基点',
-    rotationAngleOrOptions: '指定旋转角度或',
-    referenceAngleOrPoints: '指定参考角或',
-    firstReferencePoint: '指定参考角的第一点',
-    secondReferencePoint: '指定第二点',
+    basePoint: '指定基準點',
+    rotationAngleOrOptions: '指定旋轉角度或',
+    referenceAngleOrPoints: '指定參考角或',
+    firstReferencePoint: '指定參考角的第一點',
+    secondReferencePoint: '指定第二點',
     newAngle: '指定新角度',
     keywords: {
       copy: {
-        display: '复制(C)',
-        local: '复制',
+        display: '複製(C)',
+        local: '複製',
         global: 'Copy'
       },
       reference: {
-        display: '参照(R)',
-        local: '参照',
+        display: '參照(R)',
+        local: '參照',
         global: 'Reference'
       },
       points: {
-        display: '点(P)',
-        local: '点',
+        display: '點(P)',
+        local: '點',
         global: 'Points'
       }
     },
     invalid: {
-      referencePoints: '参考点输入无效：两点必须不同。'
+      referencePoints: '參考點輸入無效：兩點必須不同。'
     }
   },
   scale: {
-    basePoint: '指定基点',
+    basePoint: '指定基準點',
     scaleFactorOrOptions: '指定比例因子或',
-    referenceLength: '指定参照长度',
-    newLengthOrPoints: '指定新的长度或',
-    newLengthFirstPoint: '指定第一点',
-    copyMessage: '缩放一组选定对象。',
+    referenceLength: '指定參照長度',
+    newLengthOrPoints: '指定新的長度或',
+    newLengthFirstPoint: '指定第一點',
+    copyMessage: '縮放一組選定物件。',
     keywords: {
       copy: {
-        display: '复制(C)',
-        local: '复制',
+        display: '複製(C)',
+        local: '複製',
         global: 'Copy'
       },
       reference: {
-        display: '参照(R)',
-        local: '参照',
+        display: '參照(R)',
+        local: '參照',
         global: 'Reference'
       },
       points: {
-        display: '点(P)',
-        local: '点',
+        display: '點(P)',
+        local: '點',
         global: 'Points'
       }
     },
@@ -1736,26 +1736,26 @@ export default {
     }
   },
   rect: {
-    firstPoint: '指定第一个角点',
-    nextPoint: '指定另一个角点',
-    firstPointWithOptions: '指定第一个角点或者',
-    otherCornerWithOptions: '指定另一个角点或者',
-    chamferFirst: '指定第一个倒角距离',
-    chamferSecond: '指定第二个倒角距离',
-    filletRadius: '指定圆角半径',
-    segmentWidth: '指定矩形线宽',
-    elevationValue: '指定标高',
+    firstPoint: '指定第一個角點',
+    nextPoint: '指定另一個角點',
+    firstPointWithOptions: '指定第一個角點或者',
+    otherCornerWithOptions: '指定另一個角點或者',
+    chamferFirst: '指定第一個倒角距離',
+    chamferSecond: '指定第二個倒角距離',
+    filletRadius: '指定圓角半徑',
+    segmentWidth: '指定矩形線寬',
+    elevationValue: '指定標高',
     thicknessValue: '指定厚度',
-    rotationAngle: '指定矩形旋转角度',
-    dimensionLength: '指定矩形长度',
-    dimensionWidth: '指定矩形宽度',
-    areaValue: '指定矩形面积',
-    areaLengthOrWidth: '指定矩形长度',
-    areaSpecifyWidth: '指定矩形宽度',
-    invalidPositive: '输入无效：请输入大于 0 的数值。',
-    invalidRect: '无法创建矩形：请输入有效的角点或尺寸。',
+    rotationAngle: '指定矩形旋轉角度',
+    dimensionLength: '指定矩形長度',
+    dimensionWidth: '指定矩形寬度',
+    areaValue: '指定矩形面積',
+    areaLengthOrWidth: '指定矩形長度',
+    areaSpecifyWidth: '指定矩形寬度',
+    invalidPositive: '輸入無效：請輸入大於 0 的數值。',
+    invalidRect: '無法建立矩形：請輸入有效的角點或尺寸。',
     thicknessNotSupported:
-      '当前版本暂不支持将矩形厚度写入图元，已忽略厚度设置。',
+      '目前版本暫不支援將矩形厚度寫入圖元，已忽略厚度設定。',
     keywords: {
       chamfer: {
         display: '倒角(C)',
@@ -1763,13 +1763,13 @@ export default {
         global: 'Chamfer'
       },
       elevation: {
-        display: '标高(E)',
-        local: '标高',
+        display: '標高(E)',
+        local: '標高',
         global: 'Elevation'
       },
       fillet: {
-        display: '圆角(F)',
-        local: '圆角',
+        display: '圓角(F)',
+        local: '圓角',
         global: 'Fillet'
       },
       thickness: {
@@ -1778,13 +1778,13 @@ export default {
         global: 'Thickness'
       },
       width: {
-        display: '宽度(W)',
-        local: '宽度',
+        display: '寬度(W)',
+        local: '寬度',
         global: 'Width'
       },
       area: {
-        display: '面积(A)',
-        local: '面积',
+        display: '面積(A)',
+        local: '面積',
         global: 'Area'
       },
       dimensions: {
@@ -1793,46 +1793,46 @@ export default {
         global: 'Dimensions'
       },
       rotation: {
-        display: '旋转(R)',
-        local: '旋转',
+        display: '旋轉(R)',
+        local: '旋轉',
         global: 'Rotation'
       },
       length: {
-        display: '长度(L)',
-        local: '长度',
+        display: '長度(L)',
+        local: '長度',
         global: 'Length'
       },
       rectWidth: {
-        display: '宽度(W)',
-        local: '宽度',
+        display: '寬度(W)',
+        local: '寬度',
         global: 'Width'
       }
     }
   },
   revcloud: {
-    firstCornerOrOptions: '指定第一个角点或',
-    firstCorner: '指定第一个角点',
-    oppositeCorner: '指定对角点',
-    startPoint: '指定起点',
-    nextPoint: '指定下一点',
-    nextPointOrUndo: '指定下一点或',
-    firstPoint: '指定第一个点',
-    guideCursor: '沿云线路径移动光标（按 Enter 结束）',
-    arcLength: '指定圆弧长度',
-    selectObject: '选择对象',
-    style: '输入修订云线圆弧样式',
-    reverseDirection: '反转方向',
-    invalidArcLength: '圆弧长度必须大于 0。',
-    invalidObject: '所选对象无法转换为修订云线。',
+    firstCornerOrOptions: '指定第一個角點或',
+    firstCorner: '指定第一個角點',
+    oppositeCorner: '指定對角點',
+    startPoint: '指定起點',
+    nextPoint: '指定下一點',
+    nextPointOrUndo: '指定下一點或',
+    firstPoint: '指定第一個點',
+    guideCursor: '沿雲線路徑移動游標（按 Enter 結束）',
+    arcLength: '指定圓弧長度',
+    selectObject: '選擇物件',
+    style: '輸入修訂雲線圓弧樣式',
+    reverseDirection: '反轉方向',
+    invalidArcLength: '圓弧長度必須大於 0。',
+    invalidObject: '所選物件無法轉換為修訂雲線。',
     keywords: {
       arcLength: {
-        display: '圆弧长度(A)',
-        local: '圆弧长度',
+        display: '圓弧長度(A)',
+        local: '圓弧長度',
         global: 'ArcLength'
       },
       object: {
-        display: '对象(O)',
-        local: '对象',
+        display: '物件(O)',
+        local: '物件',
         global: 'Object'
       },
       rectangular: {
@@ -1841,18 +1841,18 @@ export default {
         global: 'Rectangular'
       },
       polygonal: {
-        display: '多边形(P)',
-        local: '多边形',
+        display: '多邊形(P)',
+        local: '多邊形',
         global: 'Polygonal'
       },
       freehand: {
-        display: '手绘(F)',
-        local: '手绘',
+        display: '手繪(F)',
+        local: '手繪',
         global: 'Freehand'
       },
       style: {
-        display: '样式(S)',
-        local: '样式',
+        display: '樣式(S)',
+        local: '樣式',
         global: 'Style'
       },
       normal: {
@@ -1861,13 +1861,13 @@ export default {
         global: 'Normal'
       },
       calligraphy: {
-        display: '书法(C)',
-        local: '书法',
+        display: '書法(C)',
+        local: '書法',
         global: 'Calligraphy'
       },
       undo: {
-        display: '放弃(U)',
-        local: '放弃',
+        display: '放棄(U)',
+        local: '放棄',
         global: 'Undo'
       },
       yes: {
@@ -1883,17 +1883,17 @@ export default {
     }
   },
   sketch: {
-    specifySketch: '指定草图或',
-    sketching: '移动指针进行草图绘制（单击或按 Enter 停止）',
-    type: '输入草图类型',
-    increment: '指定草图增量',
-    tolerance: '指定样条曲线公差',
-    firstPoint: '指定第一个点',
-    nextPoint: '指定结束点',
+    specifySketch: '指定草圖或',
+    sketching: '移動指針進行草圖繪製（按一下或按 Enter 停止）',
+    type: '輸入草圖類型',
+    increment: '指定草圖增量',
+    tolerance: '指定雲形線公差',
+    firstPoint: '指定第一個點',
+    nextPoint: '指定結束點',
     keywords: {
       type: {
-        display: '类型(T)',
-        local: '类型',
+        display: '類型(T)',
+        local: '類型',
         global: 'Type'
       },
       increment: {
@@ -1907,31 +1907,31 @@ export default {
         global: 'Tolerance'
       },
       line: {
-        display: '直线(L)',
-        local: '直线',
+        display: '直線(L)',
+        local: '直線',
         global: 'Lines'
       },
       polyline: {
-        display: '多段线(P)',
-        local: '多段线',
+        display: '聚合線(P)',
+        local: '聚合線',
         global: 'Polyline'
       },
       spline: {
-        display: '样条曲线(S)',
-        local: '样条曲线',
+        display: '雲形線(S)',
+        local: '雲形線',
         global: 'Spline'
       }
     }
   },
   spline: {
-    firstPoint: '指定第一个点',
-    nextPoint: '指定下一个点（或按 Enter 完成）',
-    firstPointWithOptions: '指定第一个点或',
-    nextPointWithFitOptions: '指定下一个点或',
-    nextPointWithCvOptions: '指定下一个控制顶点或',
-    methodPrompt: '输入样条创建方式',
-    knotsPrompt: '输入节点参数化方式',
-    degreePrompt: '指定样条次数',
+    firstPoint: '指定第一個點',
+    nextPoint: '指定下一個點（或按 Enter 完成）',
+    firstPointWithOptions: '指定第一個點或',
+    nextPointWithFitOptions: '指定下一個點或',
+    nextPointWithCvOptions: '指定下一個控制頂點或',
+    methodPrompt: '輸入樣條建立方式',
+    knotsPrompt: '輸入節點參數化方式',
+    degreePrompt: '指定樣條次數',
     keywords: {
       method: {
         display: '方法(M)',
@@ -1939,66 +1939,66 @@ export default {
         global: 'Method'
       },
       fit: {
-        display: '拟合(F)',
-        local: '拟合',
+        display: '擬合(F)',
+        local: '擬合',
         global: 'Fit'
       },
       cv: {
-        display: '控制顶点(C)',
-        local: '控制顶点',
+        display: '控制頂點(C)',
+        local: '控制頂點',
         global: 'CV'
       },
       knots: {
-        display: '节点(K)',
-        local: '节点',
+        display: '節點(K)',
+        local: '節點',
         global: 'Knots'
       },
       degree: {
-        display: '次数(D)',
-        local: '次数',
+        display: '次數(D)',
+        local: '次數',
         global: 'Degree'
       },
       undo: {
-        display: '放弃(U)',
-        local: '放弃',
+        display: '放棄(U)',
+        local: '放棄',
         global: 'Undo'
       },
       close: {
-        display: '闭合(C)',
-        local: '闭合',
+        display: '閉合(C)',
+        local: '閉合',
         global: 'Close'
       },
       chord: {
-        display: '弦长(C)',
-        local: '弦长',
+        display: '弦長(C)',
+        local: '弦長',
         global: 'Chord'
       },
       sqrtChord: {
-        display: '平方根弦长(S)',
-        local: '平方根弦长',
+        display: '平方根弦長(S)',
+        local: '平方根弦長',
         global: 'SqrtChord'
       },
       uniform: {
-        display: '均匀(U)',
-        local: '均匀',
+        display: '均勻(U)',
+        local: '均勻',
         global: 'Uniform'
       }
     }
   },
   objectscale: {
-    action: '输入选项',
-    scaleName: '输入注释比例名称',
-    done: '已更新对象',
-    none: '（无）',
+    action: '輸入選項',
+    scaleName: '輸入注釋比例名稱',
+    done: '已更新物件',
+    none: '（無）',
     keywords: {
       add: {
-        display: '添加(A)',
-        local: '添加',
+        display: '新增(A)',
+        local: '新增',
         global: 'Add'
       },
       delete: {
-        display: '删除(D)',
-        local: '删除',
+        display: '刪除(D)',
+        local: '刪除',
         global: 'Delete'
       },
       list: {
@@ -2009,19 +2009,19 @@ export default {
     }
   },
   sysvar: {
-    prompt: '请输入新的值'
+    prompt: '請輸入新的值'
   },
   view: {
-    enterName: '输入要恢复的视图名称',
-    notFound: '未找到视图“{name}”。'
+    enterName: '輸入要恢復的視圖名稱',
+    notFound: '未找到視圖“{name}”。'
   },
   zoom: {
-    mainPrompt: '指定窗口角点或',
-    firstCorner: '指定第一个角点',
-    secondCorner: '指定对角点',
-    centerPoint: '指定缩放中心点',
-    heightOrScale: '输入高度或比例因子（nX 或 nXP）',
-    scaleFactor: '输入比例因子（nX 或 nXP）',
+    mainPrompt: '指定視窗角點或',
+    firstCorner: '指定第一個角點',
+    secondCorner: '指定對角點',
+    centerPoint: '指定縮放中心點',
+    heightOrScale: '輸入高度或比例因子（nX 或 nXP）',
+    scaleFactor: '輸入比例因子（nX 或 nXP）',
     keywords: {
       all: {
         display: '全部(A)',
@@ -2034,28 +2034,28 @@ export default {
         global: 'Center'
       },
       extents: {
-        display: '范围(E)',
-        local: '范围',
+        display: '範圍(E)',
+        local: '範圍',
         global: 'Extents'
       },
       previous: {
-        display: '上一个(P)',
-        local: '上一个',
+        display: '上一個(P)',
+        local: '上一個',
         global: 'Previous'
       },
       original: {
-        display: '原始视口(O)',
-        local: '原始视口',
+        display: '原始視埠(O)',
+        local: '原始視埠',
         global: 'Original'
       },
       saved: {
-        display: '保存的视图(V)',
-        local: '保存的视图',
+        display: '儲存的視圖(V)',
+        local: '儲存的視圖',
         global: 'Saved'
       },
       smart: {
-        display: '智能范围(I)',
-        local: '智能范围',
+        display: '智慧範圍(I)',
+        local: '智慧範圍',
         global: 'Smart'
       },
       scale: {
@@ -2064,32 +2064,32 @@ export default {
         global: 'Scale'
       },
       window: {
-        display: '窗口(W)',
-        local: '窗口',
+        display: '視窗(W)',
+        local: '視窗',
         global: 'Window'
       }
     }
   },
   chtml: {
-    exportFormat: '导出格式',
-    exportInvisibleLayers: '是否导出不可见图层',
-    exportLayouts: '是否导出布局',
-    exportEmptyLayouts: '是否导出空布局',
-    background: '背景颜色',
-    initialView: '打开 HTML 时的初始视图',
-    viewerMode: '离线查看器模式',
-    enable3DNavigation: '在导出的 HTML 中启用三维导航',
-    chunkSizeMiB: '每个分片大小（MiB，多文件包）',
-    compressChunks: '是否压缩分片（多文件包）',
+    exportFormat: '匯出格式',
+    exportInvisibleLayers: '是否匯出不可見圖層',
+    exportLayouts: '是否匯出配置',
+    exportEmptyLayouts: '是否匯出空配置',
+    background: '背景顏色',
+    initialView: '開啟 HTML 時的初始視圖',
+    viewerMode: '離線查看器模式',
+    enable3DNavigation: '在匯出的 HTML 中啟用三維導航',
+    chunkSizeMiB: '每個分片大小（MiB，多檔案包）',
+    compressChunks: '是否壓縮分片（多檔案包）',
     keywords: {
       single: {
-        display: '单文件(S)',
-        local: '单文件',
+        display: '單檔案(S)',
+        local: '單檔案',
         global: 'Single'
       },
       multi: {
-        display: '多文件包(M)',
-        local: '多文件包',
+        display: '多檔案包(M)',
+        local: '多檔案包',
         global: 'Multi'
       },
       yes: {
@@ -2103,13 +2103,13 @@ export default {
         global: 'No'
       },
       extents: {
-        display: '范围(E)',
-        local: '范围',
+        display: '範圍(E)',
+        local: '範圍',
         global: 'Extents'
       },
       current: {
-        display: '当前(C)',
-        local: '当前',
+        display: '目前(C)',
+        local: '目前',
         global: 'Current'
       },
       view: {
@@ -2118,8 +2118,8 @@ export default {
         global: 'View'
       },
       measure: {
-        display: '测量与批注(M)',
-        local: '测量与批注',
+        display: '測量與批注(M)',
+        local: '測量與批注',
         global: 'Measure'
       },
       black: {
@@ -2133,32 +2133,32 @@ export default {
         global: 'White'
       },
       space: {
-        display: '随空间(S)',
-        local: '随空间',
+        display: '隨空間(S)',
+        local: '隨空間',
         global: 'Space'
       }
     }
   },
   cpdf: {
-    modelSpaceFit: '模型空间范围',
-    exportLayouts: '是否导出布局',
-    exportEmptyLayouts: '是否导出空布局',
+    modelSpaceFit: '模型空間範圍',
+    exportLayouts: '是否匯出配置',
+    exportEmptyLayouts: '是否匯出空配置',
     textMode: '文字渲染方式',
-    colorMode: '颜色模式',
+    colorMode: '顏色模式',
     keywords: {
       extents: {
-        display: '范围(E)',
-        local: '范围',
+        display: '範圍(E)',
+        local: '範圍',
         global: 'Extents'
       },
       display: {
-        display: '显示(D)',
-        local: '显示',
+        display: '顯示(D)',
+        local: '顯示',
         global: 'Display'
       },
       smart: {
-        display: '智能(S)',
-        local: '智能',
+        display: '智慧(S)',
+        local: '智慧',
         global: 'Smart'
       },
       text: {
@@ -2194,22 +2194,22 @@ export default {
     }
   },
   ucs: {
-    originOrOptions: '指定 UCS 的原点或',
-    pointOnXAxis: '指定 X 轴上的点或',
-    pointOnXyPlane: '指定 XY 平面上的点或',
-    rotationAngle: '指定绕 {axis} 轴的旋转角度',
-    zAxisOrigin: '指定新的原点',
-    pointOnZAxis: '指定 Z 轴正方向上的点',
-    selectObject: '选择要对齐 UCS 的对象',
-    namedOption: '输入选项',
-    enterName: '输入要恢复的 UCS 名称或 [?]',
-    saveName: '输入用于保存当前 UCS 的名称',
-    deleteName: '输入要删除的 UCS 名称',
-    noPrevious: '当前会话中没有上一个 UCS。',
-    noNamed: '没有命名 UCS 定义。',
+    originOrOptions: '指定 UCS 的原點或',
+    pointOnXAxis: '指定 X 軸上的點或',
+    pointOnXyPlane: '指定 XY 平面上的點或',
+    rotationAngle: '指定繞 {axis} 軸的旋轉角度',
+    zAxisOrigin: '指定新的原點',
+    pointOnZAxis: '指定 Z 軸正方向上的點',
+    selectObject: '選擇要對齊 UCS 的物件',
+    namedOption: '輸入選項',
+    enterName: '輸入要恢復的 UCS 名稱或 [?]',
+    saveName: '輸入用於儲存目前 UCS 的名稱',
+    deleteName: '輸入要刪除的 UCS 名稱',
+    noPrevious: '目前會話中沒有上一個 UCS。',
+    noNamed: '沒有命名 UCS 定義。',
     notFound: '未找到 UCS "{name}"。',
-    invalidName: '无效的 UCS 名称。',
-    invalidObject: '无法将 UCS 对齐到所选对象。',
+    invalidName: '無效的 UCS 名稱。',
+    invalidObject: '無法將 UCS 對齊到所選物件。',
     keywords: {
       named: {
         display: '命名(A)',
@@ -2217,18 +2217,18 @@ export default {
         global: 'Named'
       },
       object: {
-        display: '对象(B)',
-        local: '对象',
+        display: '物件(B)',
+        local: '物件',
         global: 'Object'
       },
       previous: {
-        display: '上一个(P)',
-        local: '上一个',
+        display: '上一個(P)',
+        local: '上一個',
         global: 'Previous'
       },
       view: {
-        display: '视图(V)',
-        local: '视图',
+        display: '視圖(V)',
+        local: '視圖',
         global: 'View'
       },
       world: {
@@ -2252,28 +2252,28 @@ export default {
         global: 'Z'
       },
       zAxis: {
-        display: 'Z 轴(N)',
+        display: 'Z 軸(N)',
         local: 'ZAxis',
         global: 'ZAxis'
       },
       apply: {
-        display: '应用(L)',
-        local: '应用',
+        display: '應用(L)',
+        local: '應用',
         global: 'Apply'
       },
       restore: {
-        display: '恢复(R)',
-        local: '恢复',
+        display: '恢復(R)',
+        local: '恢復',
         global: 'Restore'
       },
       save: {
-        display: '保存(S)',
-        local: '保存',
+        display: '儲存(S)',
+        local: '儲存',
         global: 'Save'
       },
       delete: {
-        display: '删除(D)',
-        local: '删除',
+        display: '刪除(D)',
+        local: '刪除',
         global: 'Delete'
       },
       list: {
@@ -2284,17 +2284,17 @@ export default {
     }
   },
   ucsicon: {
-    enterOption: '输入选项',
-    selectableOption: '输入 UCS 图标可选择性选项',
+    enterOption: '輸入選項',
+    selectableOption: '輸入 UCS 圖示可選擇性選項',
     keywords: {
       on: {
-        display: '开(ON)',
-        local: '开',
+        display: '開(ON)',
+        local: '開',
         global: 'ON'
       },
       off: {
-        display: '关(OFF)',
-        local: '关',
+        display: '關(OFF)',
+        local: '關',
         global: 'OFF'
       },
       all: {
@@ -2303,102 +2303,102 @@ export default {
         global: 'All'
       },
       noorigin: {
-        display: '非原点(N)',
-        local: '非原点',
+        display: '非原點(N)',
+        local: '非原點',
         global: 'Noorigin'
       },
       origin: {
-        display: '原点(OR)',
-        local: '原点',
+        display: '原點(OR)',
+        local: '原點',
         global: 'ORigin'
       },
       selectable: {
-        display: '可选中(S)',
-        local: '可选中',
+        display: '可選中(S)',
+        local: '可選中',
         global: 'Selectable'
       },
       properties: {
-        display: '特性(P)',
-        local: '特性',
+        display: '性質(P)',
+        local: '性質',
         global: 'Properties'
       }
     }
   },
   shademode: {
-    enterOption: '输入选项',
+    enterOption: '輸入選項',
     keywords: {
       wireframe2d: {
-        display: '二维线框(2)',
-        local: '二维线框',
+        display: '二維線框(2)',
+        local: '二維線框',
         global: '2Dwireframe'
       },
       wireframe3d: {
-        display: '三维线框(3)',
-        local: '三维线框',
+        display: '三維線框(3)',
+        local: '三維線框',
         global: '3Dwireframe'
       },
       gouraud: {
-        display: '体着色(G)',
-        local: '体着色',
+        display: '體著色(G)',
+        local: '體著色',
         global: 'Gouraud'
       }
     }
   },
   vscurrent: {
-    enterOption: '输入选项',
+    enterOption: '輸入選項',
     keywords: {
       wireframe2d: {
-        display: '二维线框(2)',
-        local: '二维线框',
+        display: '二維線框(2)',
+        local: '二維線框',
         global: '2dwireframe'
       },
       wireframe: {
-        display: '线框(W)',
-        local: '线框',
+        display: '線框(W)',
+        local: '線框',
         global: 'Wireframe'
       },
       realistic: {
-        display: '真实(R)',
-        local: '真实',
+        display: '真實(R)',
+        local: '真實',
         global: 'Realistic'
       }
     }
   },
   group: {
-    selectOrOption: '选择对象或',
-    createOrOption: '创建编组或',
-    selectObjects: '选择编组对象',
-    enterName: '输入编组名称',
-    enterDescription: '输入编组说明',
-    invalidName: '无效的编组名称',
-    nameExists: '编组名称已存在',
-    created: '已创建编组 {name}',
+    selectOrOption: '選擇物件或',
+    createOrOption: '建立編組或',
+    selectObjects: '選擇編組物件',
+    enterName: '輸入編組名稱',
+    enterDescription: '輸入編組說明',
+    invalidName: '無效的編組名稱',
+    nameExists: '編組名稱已存在',
+    created: '已建立編組 {name}',
     keywords: {
       name: {
-        display: '名称(N)',
-        local: '名称',
+        display: '名稱(N)',
+        local: '名稱',
         global: 'Name'
       },
       description: {
-        display: '说明(D)',
-        local: '说明',
+        display: '說明(D)',
+        local: '說明',
         global: 'Description'
       }
     }
   },
   ungroup: {
-    selectOrOption: '选择编组或',
-    selectGroup: '选择编组',
-    enterName: '输入编组名称',
-    notFound: '未找到编组',
-    notInGroup: '对象不是编组成员',
-    multiGroup: '对象属于多个编组 [{name}]',
-    exploded: '已分解编组 {name}',
-    explodedCount: '已分解 {count} 个编组',
+    selectOrOption: '選擇編組或',
+    selectGroup: '選擇編組',
+    enterName: '輸入編組名稱',
+    notFound: '未找到編組',
+    notInGroup: '物件不是編組成員',
+    multiGroup: '物件屬於多個編組 [{name}]',
+    exploded: '已分解編組 {name}',
+    explodedCount: '已分解 {count} 個編組',
     keywords: {
       name: {
-        display: '名称(N)',
-        local: '名称',
+        display: '名稱(N)',
+        local: '名稱',
         global: 'Name'
       },
       all: {
@@ -2412,30 +2412,30 @@ export default {
         global: 'Accept'
       },
       next: {
-        display: '下一个(N)',
-        local: '下一个',
+        display: '下一個(N)',
+        local: '下一個',
         global: 'Next'
       }
     }
   },
   groupedit: {
-    selectGroup: '选择一个编组',
-    enterName: '输入编组名称',
-    notFound: '未找到编组',
-    multiGroup: '对象属于多个编组 [{name}]',
-    action: '为编组 {name} 输入选项',
-    selectToAdd: '选择要添加到编组的对象',
-    selectToRemove: '选择要从编组中删除的对象',
-    newName: '输入新的编组名称',
+    selectGroup: '選擇一個編組',
+    enterName: '輸入編組名稱',
+    notFound: '未找到編組',
+    multiGroup: '物件屬於多個編組 [{name}]',
+    action: '為編組 {name} 輸入選項',
+    selectToAdd: '選擇要新增到編組的物件',
+    selectToRemove: '選擇要從編組中刪除的物件',
+    newName: '輸入新的編組名稱',
     keywords: {
       add: {
-        display: '添加对象(A)',
-        local: '添加',
+        display: '新增物件(A)',
+        local: '新增',
         global: 'Add'
       },
       remove: {
-        display: '删除对象(R)',
-        local: '删除',
+        display: '刪除物件(R)',
+        local: '刪除',
         global: 'Remove'
       },
       rename: {
@@ -2449,24 +2449,24 @@ export default {
         global: 'Accept'
       },
       next: {
-        display: '下一个(N)',
-        local: '下一个',
+        display: '下一個(N)',
+        local: '下一個',
         global: 'Next'
       }
     }
   },
   dashgroup: {
-    option: '输入选项',
-    empty: '未定义编组',
+    option: '輸入選項',
+    empty: '未定義編組',
     listEntry: '{name}  {description}  [{selectable}]  ({count})',
     yes: '是',
     no: '否',
-    enterNameOrBlank: '输入编组名称，或按 Enter 创建未命名编组',
-    enterGroupName: '输入编组名称',
-    selectableSet: '编组 {name} 可选择 = {value}',
-    orderOption: '输入重排选项',
-    fromPosition: '输入要重排对象的位置编号（从 0 开始）',
-    toPosition: '输入对象的新位置编号（从 0 开始）',
+    enterNameOrBlank: '輸入編組名稱，或按 Enter 建立未命名編組',
+    enterGroupName: '輸入編組名稱',
+    selectableSet: '編組 {name} 可選擇 = {value}',
+    orderOption: '輸入重排選項',
+    fromPosition: '輸入要重排物件的位置編號（從 0 開始）',
+    toPosition: '輸入物件的新位置編號（從 0 開始）',
     keywords: {
       list: {
         display: '?(?)',
@@ -2474,18 +2474,18 @@ export default {
         global: '?'
       },
       create: {
-        display: '创建(C)',
-        local: '创建',
+        display: '建立(C)',
+        local: '建立',
         global: 'Create'
       },
       add: {
-        display: '添加(A)',
-        local: '添加',
+        display: '新增(A)',
+        local: '新增',
         global: 'Add'
       },
       remove: {
-        display: '删除(R)',
-        local: '删除',
+        display: '刪除(R)',
+        local: '刪除',
         global: 'Remove'
       },
       explode: {
@@ -2499,8 +2499,8 @@ export default {
         global: 'Rename'
       },
       selectable: {
-        display: '可选择(S)',
-        local: '可选择',
+        display: '可選擇(S)',
+        local: '可選擇',
         global: 'Selectable'
       },
       order: {
@@ -2521,16 +2521,16 @@ export default {
     }
   },
   pdfimport: {
-    pageNumber: '输入页码 (1-{count})',
-    insertionPoint: '指定插入点（比例 {scale}，模式 {mode}，文字 {text}）或',
-    modePrompt: '选择导入方式',
-    modeRecover: '复原图纸',
-    modeVisual: '保留 PDF 视觉效果',
-    scaleFactor: '输入比例因子',
-    textPrompt: '选择打散文字识别方式',
-    textOff: '关闭',
-    textLocal: '本地字形词典',
-    textOcr: 'OCR 服务',
+    pageNumber: '輸入頁碼 (1-{count})',
+    insertionPoint: '指定插入點（比例 {scale}，模式 {mode}，文字 {text}）或',
+    modePrompt: '選擇匯入方式',
+    modeRecover: '復原圖面',
+    modeVisual: '保留 PDF 視覺效果',
+    scaleFactor: '輸入比例因子',
+    textPrompt: '選擇打散文字識別方式',
+    textOff: '關閉',
+    textLocal: '本機字形詞典',
+    textOcr: 'OCR 服務',
     keywords: {
       scale: {
         display: '比例(S)',
@@ -2548,161 +2548,161 @@ export default {
         global: 'Text'
       },
       recover: {
-        display: '复原(R)',
-        local: '复原',
+        display: '復原(R)',
+        local: '復原',
         global: 'Recover'
       },
       visual: {
-        display: '视觉(V)',
-        local: '视觉',
+        display: '視覺(V)',
+        local: '視覺',
         global: 'Visual'
       },
       off: {
-        display: '关闭(O)',
-        local: '关闭',
+        display: '關閉(O)',
+        local: '關閉',
         global: 'Off'
       },
       local: {
-        display: '本地(L)',
-        local: '本地',
+        display: '本機(L)',
+        local: '本機',
         global: 'Local'
       },
       ocr: {
-        display: '识别(C)',
-        local: '识别',
+        display: '識別(C)',
+        local: '識別',
         global: 'Ocr'
       }
     },
-    pickInsertionPoint: '指定插入点',
+    pickInsertionPoint: '指定插入點',
     dialog: {
-      title: '输入 PDF',
-      close: '关闭',
-      fileName: '文件名:',
-      browse: '浏览...',
-      pagesGroup: '要输入的页面',
-      page: '页面:',
-      total: '总计: {count}',
-      singleView: '显示页面预览',
-      gridView: '显示页面缩略图',
-      pageLabel: '第 {page} 页',
+      title: '輸入 PDF',
+      close: '關閉',
+      fileName: '檔案名稱:',
+      browse: '瀏覽...',
+      pagesGroup: '要輸入的頁面',
+      page: '頁面:',
+      total: '總計: {count}',
+      singleView: '顯示頁面預覽',
+      gridView: '顯示頁面縮略圖',
+      pageLabel: '第 {page} 頁',
       pageSize:
-        '页面大小: {width} × {height} 毫米（{widthIn} × {heightIn} 英寸）',
-      previewError: '无法预览',
+        '頁面大小: {width} × {height} 毫米（{widthIn} × {heightIn} 英寸）',
+      previewError: '無法預覽',
       positionGroup: '位置',
-      onScreen: '在屏幕上指定插入点',
+      onScreen: '在螢幕上指定插入點',
       x: 'X:',
       y: 'Y:',
       scale: '比例:',
-      modeGroup: '输入方式',
-      modeRecover: '复原图纸',
-      recoverHint: '重建圆、圆弧、曲线、文字、填充和块',
-      modeVisual: '保留 PDF 视觉效果',
-      visualHint: '按 PDF 中的原样输入路径和文字',
-      recognizeDimensions: '识别标注',
-      recognizeDimensionsHint: '将分解的标注还原为标注对象',
-      recognizeExplodedText: '识别打散文字',
+      modeGroup: '輸入方式',
+      modeRecover: '復原圖面',
+      recoverHint: '重建圓、圓弧、曲線、文字、填充線和圖塊',
+      modeVisual: '保留 PDF 視覺效果',
+      visualHint: '按 PDF 中的原樣輸入路徑和文字',
+      recognizeDimensions: '識別標註',
+      recognizeDimensionsHint: '將分解的標註還原為標註物件',
+      recognizeExplodedText: '識別打散文字',
       recognizeExplodedTextHint:
-        '将 SHX / 轮廓笔画文字还原为文字对象（本地词典或可用的 OCR 提供方）',
-      recognizeExplodedTextOff: '关闭',
-      recognizeExplodedTextLocal: '本地字形词典',
+        '將 SHX / 輪廓筆畫文字還原為文字物件（本機詞典或可用的 OCR 提供方）',
+      recognizeExplodedTextOff: '關閉',
+      recognizeExplodedTextLocal: '本機字形詞典',
       recognizeExplodedTextOcr: 'OCR',
-      ok: '确定',
+      ok: '確定',
       cancel: '取消'
     }
   },
   pdfdim: {
-    cancelled: '已取消识别标注，未做任何更改。',
+    cancelled: '已取消識別標註，未做任何更改。',
     noDimensions:
-      '所选范围内没有找到标注（需要箭头或斜线标记、尺寸线和数值文字）。',
+      '所選範圍內沒有找到標註（需要箭頭或斜線標記、尺寸線和數值文字）。',
     summary:
-      '已转换 {count} 个标注；标注样式 {style} 的测量比例因子为 {scale}。',
+      '已轉換 {count} 個標註；標註樣式 {style} 的測量比例因子為 {scale}。',
     panel: {
-      title: '识别标注',
-      style: '标注样式',
-      dimStyle: '样式',
-      newStyle: '新建标注样式…',
-      newStyleName: '新标注样式的名称',
-      createStyle: '创建',
-      nameEmpty: '请输入名称。',
-      nameInvalid: '名称包含不允许的字符。',
-      nameExists: '已存在同名的标注样式。',
-      scale: '图纸比例',
-      stylePreview: '所选标注样式的预览（已套用识别到的尺寸）',
-      dimensions: '标注',
-      selectHint: '选择一个标注可缩放到该处；应用前可修改文字。',
-      empty: '所选范围内没有找到标注。',
-      include: '转换此标注',
-      kindLinear: '线性',
-      kindRadius: '半径',
-      kindDiameter: '直径',
+      title: '識別標註',
+      style: '標註樣式',
+      dimStyle: '樣式',
+      newStyle: '新增標註樣式…',
+      newStyleName: '新標註樣式的名稱',
+      createStyle: '建立',
+      nameEmpty: '請輸入名稱。',
+      nameInvalid: '名稱包含不允許的字元。',
+      nameExists: '已存在同名的標註樣式。',
+      scale: '圖面比例',
+      stylePreview: '所選標註樣式的預覽（已套用識別到的尺寸）',
+      dimensions: '標註',
+      selectHint: '選擇一個標註可縮放到該處；應用前可修改文字。',
+      empty: '所選範圍內沒有找到標註。',
+      include: '轉換此標註',
+      kindLinear: '線性',
+      kindRadius: '半徑',
+      kindDiameter: '直徑',
       kindAngular: '角度',
-      kindAligned: '对齐',
-      kindArcLength: '弧长',
-      kindOrdinate: '坐标',
-      textTip: '标注文字（替代）',
-      measured: '测量值 {value}',
-      hideStrokes: '隐藏原始线条',
-      ready: '{ready}/{count} 个标注就绪',
+      kindAligned: '對齊',
+      kindArcLength: '弧長',
+      kindOrdinate: '座標',
+      textTip: '標註文字（替代）',
+      measured: '測量值 {value}',
+      hideStrokes: '隱藏原始線條',
+      ready: '{ready}/{count} 個標註就緒',
       cancel: '取消',
-      apply: '应用'
+      apply: '應用'
     }
   },
   pdfhatch: {
-    cancelled: '已取消识别填充，未做任何更改。',
-    pickPoint: '在要填充的区域内拾取一点',
+    cancelled: '已取消識別填充線，未做任何更改。',
+    pickPoint: '在要填充線的區域內拾取一點',
     panel: {
-      title: '识别填充',
-      hatches: '图案填充',
-      addArea: '添加区域',
+      title: '識別填充線',
+      hatches: '圖案填充',
+      addArea: '新增區域',
       addAreaTip:
-        '在识别遗漏的区域内拾取一点，将为其中的线条匹配最合适的图案。',
-      picking: '请在图形中拾取区域内部的一点…',
-      noBoundary: '该点周围没有找到封闭区域。',
-      noStrokes: '该区域内没有找到规则的图案。',
-      empty: '未找到图案填充。可使用“添加区域”拾取。',
-      include: '转换此图案填充',
+        '在識別遺漏的區域內拾取一點，將為其中的線條匹配最合適的圖案。',
+      picking: '請在圖形中拾取區域內部的一點…',
+      noBoundary: '該點周圍沒有找到封閉區域。',
+      noStrokes: '該區域內沒有找到規則的圖案。',
+      empty: '未找到圖案填充。可使用“新增區域”拾取。',
+      include: '轉換此圖案填充',
       addedTag: '新增',
-      entities: '{count} 个对象',
-      selectHint: '选择一个图案填充以修改其图案、比例或角度。',
-      ownGroup: '测量 / 用户定义',
-      libraryGroup: '预定义',
-      pattern: '图案',
+      entities: '{count} 個物件',
+      selectHint: '選擇一個圖案填充以修改其圖案、比例或角度。',
+      ownGroup: '測量 / 使用者定義',
+      libraryGroup: '預定義',
+      pattern: '圖案',
       scale: '比例',
-      spacing: '间距',
+      spacing: '間距',
       angle: '角度',
-      autoFit: '自动拟合',
-      autoFitTip: '根据线条重新测量此图案的比例、角度和原点。',
-      match: '图案落在线条上：{precision} · 线条被重绘：{recall}',
-      noEntities: '此图案不能完整重绘任何对象，不会替换任何内容。',
-      guessed: '线条中没有此图案的特征，比例和角度为估计值。',
-      poorMatch: '匹配度低：填充未能重绘的线条将被保留。',
-      userSingle: '用户定义',
-      userDouble: '用户定义（双向）',
-      measured: '测量的图案',
-      hideStrokes: '隐藏原始线条',
-      ready: '{ready}/{count} 个图案填充就绪',
+      autoFit: '自動擬合',
+      autoFitTip: '根據線條重新測量此圖案的比例、角度和原點。',
+      match: '圖案落在線條上：{precision} · 線條被重繪：{recall}',
+      noEntities: '此圖案不能完整重繪任何物件，不會替換任何內容。',
+      guessed: '線條中沒有此圖案的特徵，比例和角度為估計值。',
+      poorMatch: '匹配度低：填充線未能重繪的線條將被保留。',
+      userSingle: '使用者定義',
+      userDouble: '使用者定義（雙向）',
+      measured: '測量的圖案',
+      hideStrokes: '隱藏原始線條',
+      ready: '{ready}/{count} 個圖案填充就緒',
       cancel: '取消',
-      apply: '应用'
+      apply: '應用'
     },
     noHatches:
-      '所选范围内没有找到图案填充（需要规则排列的平行线段及其边界线）。',
+      '所選範圍內沒有找到圖案填充（需要規則排列的平行線段及其邊界線）。',
     summary:
-      '已转换 {count} 个图案填充（{patterns}），替换了 {strokes} 个对象。'
+      '已轉換 {count} 個圖案填充（{patterns}），替換了 {strokes} 個物件。'
   },
   block: {
-    blockName: '输入块名或 [?]:',
-    redefine: '块“{name}”已存在。是否重定义？',
-    basePoint: '指定插入基点:',
-    annotative: '是否创建注释性块？',
-    mode: '输入对象转换模式',
-    noObjects: '未选择对象。',
-    nameEmpty: '请输入块名。',
-    nameInvalid: '“{name}”不是有效的块名。',
-    nameXref: '无法重定义外部参照“{name}”。',
-    circularRef: '块不能包含对自身的参照（“{name}”）。',
-    listEmpty: '未定义命名块。',
+    blockName: '輸入圖塊名或 [?]:',
+    redefine: '圖塊“{name}”已存在。是否重定義？',
+    basePoint: '指定插入基準點:',
+    annotative: '是否建立注釋性圖塊？',
+    mode: '輸入物件轉換模式',
+    noObjects: '未選擇物件。',
+    nameEmpty: '請輸入圖塊名。',
+    nameInvalid: '“{name}”不是有效的圖塊名。',
+    nameXref: '無法重定義外部參考“{name}”。',
+    circularRef: '圖塊不能包含對自身的參照（“{name}”）。',
+    listEmpty: '未定義命名圖塊。',
     listSummary:
-      '用户块: {user}  外部参照: {xrefs}  依赖块: {dependent}  未命名块: {unnamed}',
+      '使用者圖塊: {user}  外部參考: {xrefs}  依賴圖塊: {dependent}  未命名圖塊: {unnamed}',
     keywords: {
       yes: {
         display: '是(Y)',
@@ -2715,8 +2715,8 @@ export default {
         global: 'No'
       },
       convert: {
-        display: '转换为块(C)',
-        local: '转换',
+        display: '轉換為圖塊(C)',
+        local: '轉換',
         global: 'Convert'
       },
       retain: {
@@ -2725,41 +2725,41 @@ export default {
         global: 'Retain'
       },
       delete: {
-        display: '删除(D)',
-        local: '删除',
+        display: '刪除(D)',
+        local: '刪除',
         global: 'Delete'
       }
     }
   },
   bsearch: {
     unsupported:
-      '所选对象均无法匹配（支持直线、圆弧、圆、多段线、椭圆、样条曲线、文字、多行文字和块参照）。',
-    skipped: '{count} 个所选对象无法匹配，已忽略。',
-    found: '找到 {count} 个匹配实例，将转换 {included} 个。请选择',
-    noMatches: '未找到其他实例。',
-    reviewOne: '实例 {index}/{count}（{state}）',
+      '所選物件均無法匹配（支援直線、圓弧、圓、聚合線、橢圓、雲形線、文字、多行文字和圖塊參考）。',
+    skipped: '{count} 個所選物件無法匹配，已忽略。',
+    found: '找到 {count} 個匹配實例，將轉換 {included} 個。請選擇',
+    noMatches: '未找到其他實例。',
+    reviewOne: '實例 {index}/{count}（{state}）',
     included: '已包含',
     excluded: '已排除',
     options:
-      '旋转 {rotation}，镜像 {mirror}，比例 {scale}，相同图层 {layer}，现有块 {blocks}，文字变化 {text}。切换',
-    on: '开',
-    off: '关',
-    target: '转换为',
-    name: '输入新块名',
-    nameExists: '名为“{name}”的块已存在。',
-    nameInvalid: '“{name}”不是有效的块名。',
-    basePoint: '指定插入点',
-    attributeTag: '输入文字“{text}”的属性标记',
-    existingName: '输入现有块名',
-    blockNotFound: '未找到块“{name}”。',
-    rotation: '指定块的旋转角度',
-    scale: '指定块的比例因子',
-    scope: '同时转换找到的 {count} 个实例，还是只转换源对象？',
-    summary: '已转换为块“{name}”：{count} 个参照。',
+      '旋轉 {rotation}，鏡射 {mirror}，比例 {scale}，相同圖層 {layer}，現有圖塊 {blocks}，文字變化 {text}。切換',
+    on: '開',
+    off: '關',
+    target: '轉換為',
+    name: '輸入新圖塊名',
+    nameExists: '名為“{name}”的圖塊已存在。',
+    nameInvalid: '“{name}”不是有效的圖塊名。',
+    basePoint: '指定插入點',
+    attributeTag: '輸入文字“{text}”的屬性標記',
+    existingName: '輸入現有圖塊名',
+    blockNotFound: '未找到圖塊“{name}”。',
+    rotation: '指定圖塊的旋轉角度',
+    scale: '指定圖塊的比例因子',
+    scope: '同時轉換找到的 {count} 個實例，還是僅轉換源物件？',
+    summary: '已轉換為圖塊“{name}”：{count} 個參照。',
     keywords: {
       convert: {
-        display: '转换(C)',
-        local: '转换',
+        display: '轉換(C)',
+        local: '轉換',
         global: 'Convert'
       },
       review: {
@@ -2768,13 +2768,13 @@ export default {
         global: 'Review'
       },
       options: {
-        display: '选项(O)',
-        local: '选项',
+        display: '選項(O)',
+        local: '選項',
         global: 'Options'
       },
       exit: {
-        display: '退出(X)',
-        local: '退出',
+        display: '結束(X)',
+        local: '結束',
         global: 'eXit'
       },
       include: {
@@ -2788,13 +2788,13 @@ export default {
         global: 'Exclude'
       },
       next: {
-        display: '下一个(N)',
-        local: '下一个',
+        display: '下一個(N)',
+        local: '下一個',
         global: 'Next'
       },
       previous: {
-        display: '上一个(P)',
-        local: '上一个',
+        display: '上一個(P)',
+        local: '上一個',
         global: 'Previous'
       },
       done: {
@@ -2803,13 +2803,13 @@ export default {
         global: 'Done'
       },
       rotation: {
-        display: '旋转(R)',
-        local: '旋转',
+        display: '旋轉(R)',
+        local: '旋轉',
         global: 'Rotation'
       },
       mirror: {
-        display: '镜像(M)',
-        local: '镜像',
+        display: '鏡射(M)',
+        local: '鏡射',
         global: 'Mirror'
       },
       scale: {
@@ -2818,13 +2818,13 @@ export default {
         global: 'Scale'
       },
       layer: {
-        display: '图层(L)',
-        local: '图层',
+        display: '圖層(L)',
+        local: '圖層',
         global: 'Layer'
       },
       blocks: {
-        display: '块(B)',
-        local: '块',
+        display: '圖塊(B)',
+        local: '圖塊',
         global: 'Blocks'
       },
       text: {
@@ -2833,126 +2833,126 @@ export default {
         global: 'Text'
       },
       new: {
-        display: '新建(N)',
-        local: '新建',
+        display: '新增(N)',
+        local: '新增',
         global: 'New'
       },
       existing: {
-        display: '现有(E)',
-        local: '现有',
+        display: '現有(E)',
+        local: '現有',
         global: 'Existing'
       },
       instances: {
-        display: '实例(I)',
-        local: '实例',
+        display: '實例(I)',
+        local: '實例',
         global: 'Instances'
       },
       source: {
-        display: '源对象(S)',
-        local: '源对象',
+        display: '源物件(S)',
+        local: '源物件',
         global: 'Source'
       }
     }
   },
   pdftext: {
     panel: {
-      title: '识别文字',
-      shxGroup: 'SHX 文字（线条字体）',
-      meshGroup: 'TrueType 文字（轮廓字体）',
-      style: '文字样式',
-      newStyle: '新建文字样式…',
-      newTag: '新建',
-      newStyleName: '新文字样式名',
-      create: '创建',
+      title: '識別文字',
+      shxGroup: 'SHX 文字（線條字型）',
+      meshGroup: 'TrueType 文字（輪廓字型）',
+      style: '文字樣式',
+      newStyle: '新增文字樣式…',
+      newTag: '新增',
+      newStyleName: '新文字樣式名',
+      create: '建立',
       cancel: '取消',
-      apply: '应用',
+      apply: '應用',
       nameError: {
-        empty: '请输入名称。',
-        invalid: '名称包含不允许的字符。',
-        exists: '已存在同名的文字样式。'
+        empty: '請輸入名稱。',
+        invalid: '名稱包含不允許的字元。',
+        exists: '已存在同名的文字樣式。'
       },
-      font: '字体',
-      bigFont: '大字体',
-      noBigFont: '（无）',
-      shxFonts: 'SHX 字体',
-      ttfFonts: 'TrueType 字体',
+      font: '字型',
+      bigFont: '大字型',
+      noBigFont: '（無）',
+      shxFonts: 'SHX 字型',
+      ttfFonts: 'TrueType 字型',
       fontsUsed: '使用：{fonts}',
-      fontMissing: '字体“{font}”不可用，将以“{fallback}”显示。',
-      fontNotShx: '这是 TrueType 字体：文字外观不会像 SHX 线条文字。',
-      fontNotTtf: '这是 SHX 字体：文字外观不会像 TrueType 轮廓文字。',
+      fontMissing: '字型“{font}”不可用，將以“{fallback}”顯示。',
+      fontNotShx: '這是 TrueType 字型：文字外觀不會像 SHX 線條文字。',
+      fontNotTtf: '這是 SHX 字型：文字外觀不會像 TrueType 輪廓文字。',
       styleChanges:
-        '将修改文字样式“{style}”的字体：已使用该样式的文字也会改变。',
+        '將修改文字樣式“{style}”的字型：已使用該樣式的文字也會改變。',
       heightScale: '高度比例',
-      widthFactor: '宽度因子',
-      autoWidth: '适配原宽度',
+      widthFactor: '寬度因子',
+      autoWidth: '適配原寬度',
       lines: '文字行',
-      include: '转换此行',
-      textPlaceholder: '输入文字，留空则跳过',
-      switchKind: '在 SHX 和 TrueType 文字之间切换',
+      include: '轉換此行',
+      textPlaceholder: '輸入文字，留空則跳過',
+      switchKind: '在 SHX 和 TrueType 文字之間切換',
       kind: {
         shx: 'SHX',
         mesh: 'TrueType'
       },
       source: {
-        dictionary: '已学习',
+        dictionary: '已學習',
         ocr: 'OCR',
-        typed: '已编辑',
-        unread: '未识别'
+        typed: '已編輯',
+        unread: '未識別'
       },
-      hideStrokes: '隐藏原始线条',
-      ready: '{ready}/{count} 行就绪',
-      merge: '合并为多行文字',
-      mergeTip: '将选中的行合并为一个多行文字（MTEXT）',
+      hideStrokes: '隱藏原始線條',
+      ready: '{ready}/{count} 行就緒',
+      merge: '合併為多行文字',
+      mergeTip: '將選中的行合併為一個多行文字（MTEXT）',
       split: '拆分',
-      splitTip: '将选中的合并文字拆分回原来的行',
-      mergeAdjacent: '合并相邻字符',
-      mergeAdjacentTip: '把同一基线上相邻的字符和词合并为多行文字',
-      mergedCount: '已合并为 {count} 个多行文字。',
-      selectHint: 'Ctrl+单击或 Shift+单击可选择多行。',
+      splitTip: '將選中的合併文字拆分回原來的行',
+      mergeAdjacent: '合併相鄰字元',
+      mergeAdjacentTip: '把同一基線上相鄰的字元和詞合併為多行文字',
+      mergedCount: '已合併為 {count} 個多行文字。',
+      selectHint: 'Ctrl+按一下或 Shift+按一下可選擇多行。',
       mtextTag: '多行文字'
     },
-    cancelled: '已取消识别文字，未做任何更改。',
+    cancelled: '已取消識別文字，未做任何更改。',
     ocrNotConfigured:
-      '文字识别（OCR）未启用：尚未配置支持图片的 AI 模型。运行 LLMSETTINGS 进行配置。',
-    recognizing: '正在识别 {count} 行文字…',
+      '文字識別（OCR）未啟用：尚未配置支援圖片的 AI 模型。執行 LLMSETTINGS 進行配置。',
+    recognizing: '正在識別 {count} 行文字…',
     ocrFailed:
-      '文字识别（OCR）失败：{message}。请手动输入文字，或运行 LLMSETTINGS 检查 AI 模型设置。',
-    noCandidates: '所选对象中没有找到类似文字的笔画。',
+      '文字識別（OCR）失敗：{message}。請手動輸入文字，或執行 LLMSETTINGS 檢查 AI 模型設定。',
+    noCandidates: '所選物件中沒有找到類似文字的筆畫。',
     summary:
-      '已转换 {converted} 行文字，其中 {automatic} 行自动识别；跳过 {skipped} 行。'
+      '已轉換 {converted} 行文字，其中 {automatic} 行自動識別；跳過 {skipped} 行。'
   },
   pdfscale: {
-    firstPoint: '指定已知距离的第一点',
-    secondPoint: '指定第二点',
-    realLength: '输入实际长度（测量值 {measured}）',
+    firstPoint: '指定已知距離的第一點',
+    secondPoint: '指定第二點',
+    realLength: '輸入實際長度（測量值 {measured}）',
     realLengthFromDimensions:
-      '输入实际长度（测量值 {measured}；标注文字显示比例为 1:{scale}）',
-    zeroDistance: '两点重合。',
-    applied: '已按比例 {factor} 缩放 {count} 个对象。'
+      '輸入實際長度（測量值 {measured}；標註文字顯示比例為 1:{scale}）',
+    zeroDistance: '兩點重合。',
+    applied: '已按比例 {factor} 縮放 {count} 個物件。'
   },
   txt2mtxt: {
-    needTwo: '请至少选择两个单行文字或多行文字进行合并。',
-    mergeFailed: '无法合并所选文字。',
-    eraseFailed: '无法删除全部源文字，合并已取消。'
+    needTwo: '請至少選擇兩個單行文字或多行文字進行合併。',
+    mergeFailed: '無法合併所選文字。',
+    eraseFailed: '無法刪除全部源文字，合併已取消。'
   },
   refedit: {
-    noBlockReference: '未选择块或外部参照。',
-    alreadyActive: '参照编辑会话已处于活动状态。',
-    minsert: '无法在位编辑多重插入 (MINSERT) 块。',
-    xrefUnsupported: '不支持在位编辑外部参照“{name}”。',
-    reserved: '无法编辑保留或匿名块“{name}”。',
-    missing: '未找到块“{name}”。',
-    enterFailed: '无法启动参照编辑会话。',
-    started: '正在编辑参照“{name}”。完成后请使用 REFCLOSE。',
-    nestingLevel: '选择嵌套级别',
-    nestingCurrent: '当前参照：{name}',
-    displayAttdef: '是否显示要编辑的属性定义？',
-    selectionMethod: '输入对象选择方式',
-    selectNested: '选择嵌套对象',
-    nestedNone: '未从参照中选择嵌套对象。',
+    noBlockReference: '未選擇圖塊或外部參考。',
+    alreadyActive: '參照編輯會話已處於活動狀態。',
+    minsert: '無法在位編輯多重插入 (MINSERT) 圖塊。',
+    xrefUnsupported: '不支援在位編輯外部參考“{name}”。',
+    reserved: '無法編輯保留或匿名圖塊“{name}”。',
+    missing: '未找到圖塊“{name}”。',
+    enterFailed: '無法啟動參照編輯會話。',
+    started: '正在編輯參考“{name}”。完成後請使用 REFCLOSE。',
+    nestingLevel: '選擇嵌套級別',
+    nestingCurrent: '目前參照：{name}',
+    displayAttdef: '是否顯示要編輯的屬性定義？',
+    selectionMethod: '輸入物件選擇方式',
+    selectNested: '選擇嵌套物件',
+    nestedNone: '未從參照中選擇嵌套物件。',
     keywords: {
-      ok: { display: '确定', local: '确定', global: 'OK' },
-      next: { display: '下一个(N)', local: '下一个', global: 'Next' },
+      ok: { display: '確定', local: '確定', global: 'OK' },
+      next: { display: '下一個(N)', local: '下一個', global: 'Next' },
       all: { display: '全部(A)', local: '全部', global: 'All' },
       nested: { display: '嵌套(N)', local: '嵌套', global: 'Nested' },
       yes: { display: '是(Y)', local: '是', global: 'Yes' },
@@ -2960,88 +2960,88 @@ export default {
     }
   },
   refclose: {
-    notActive: '没有活动的参照编辑会话。',
-    prompt: '输入选项以保存或放弃参照更改',
-    saved: '已保存对参照“{name}”的更改。',
-    discarded: '已放弃对参照“{name}”的更改。',
-    circularRef: '块不能包含对自身的参照（“{name}”）。更改未保存。',
-    missing: '未找到块“{name}”。参照编辑会话已结束。',
-    wrongDatabase: '参照编辑会话属于其他图形，无法在此保存。',
+    notActive: '沒有活動的參照編輯會話。',
+    prompt: '輸入選項以儲存或放棄參照更改',
+    saved: '已儲存對參照“{name}”的更改。',
+    discarded: '已放棄對參照“{name}”的更改。',
+    circularRef: '圖塊不能包含對自身的參照（“{name}”）。更改未儲存。',
+    missing: '未找到圖塊“{name}”。參照編輯會話已結束。',
+    wrongDatabase: '參照編輯會話屬於其他圖形，無法在此儲存。',
     keywords: {
-      save: { display: '保存(S)', local: '保存', global: 'Save' },
-      discard: { display: '放弃(D)', local: '放弃', global: 'Discard' }
+      save: { display: '儲存(S)', local: '儲存', global: 'Save' },
+      discard: { display: '放棄(D)', local: '放棄', global: 'Discard' }
     }
   },
   refset: {
-    notActive: '没有活动的参照编辑会话。',
-    prompt: '输入选项以将对象移入或移出工作集',
-    selectAdd: '选择要添加到工作集的对象',
-    selectRemove: '选择要从工作集移除的对象',
-    added: '已将 {count} 个对象添加到工作集。',
-    removed: '已从工作集移除 {count} 个对象。',
+    notActive: '沒有活動的參照編輯會話。',
+    prompt: '輸入選項以將物件移入或移出工作集',
+    selectAdd: '選擇要新增到工作集的物件',
+    selectRemove: '選擇要從工作集移除的物件',
+    added: '已將 {count} 個物件新增到工作集。',
+    removed: '已從工作集移除 {count} 個物件。',
     keywords: {
-      add: { display: '添加(A)', local: '添加', global: 'Add' },
+      add: { display: '新增(A)', local: '新增', global: 'Add' },
       remove: { display: '移除(R)', local: '移除', global: 'Remove' }
     }
   },
   bedit: {
-    blockName: '输入块名或 [?]：',
-    alreadyActive: '块编辑器已打开。',
-    opened: '正在块编辑器中编辑块“{name}”。',
-    listEmpty: '未找到用户块定义。',
+    blockName: '輸入圖塊名或 [?]：',
+    alreadyActive: '圖塊編輯器已開啟。',
+    opened: '正在圖塊編輯器中編輯圖塊“{name}”。',
+    listEmpty: '未找到使用者圖塊定義。',
     listSummary:
-      '已定义的块：{user} 个用户块，{xrefs} 个外部参照，{dependent} 个依赖块，{unnamed} 个未命名块',
+      '已定義的圖塊：{user} 個使用者圖塊，{xrefs} 個外部參考，{dependent} 個依賴圖塊，{unnamed} 個未命名圖塊',
     error: {
-      active: '块编辑器已打开。',
-      missing: '未找到块“{name}”。',
-      xref: '无法在块编辑器中编辑外部参照“{name}”。',
-      reserved: '无法编辑保留或匿名块“{name}”。',
-      invalid: '无效的块名“{name}”。',
-      empty: '块名不能为空。',
-      locked: '块编辑器已锁定 (BLOCKEDITLOCK)。',
-      refedit: '使用 BEDIT 之前请先关闭在位参照编辑会话。'
+      active: '圖塊編輯器已開啟。',
+      missing: '未找到圖塊“{name}”。',
+      xref: '無法在圖塊編輯器中編輯外部參考“{name}”。',
+      reserved: '無法編輯保留或匿名圖塊“{name}”。',
+      invalid: '無效的圖塊名“{name}”。',
+      empty: '圖塊名不能為空。',
+      locked: '圖塊編輯器已鎖定 (BLOCKEDITLOCK)。',
+      refedit: '使用 BEDIT 之前請先關閉在位參照編輯會話。'
     }
   },
   bsave: {
-    notActive: '块编辑器未激活。',
-    saved: '已保存块定义“{name}”。',
+    notActive: '圖塊編輯器未啟用。',
+    saved: '已儲存圖塊定義“{name}”。',
     error: {
-      inactive: '块编辑器未激活。',
-      missing: '未找到块定义。',
-      wrongDatabase: '块编辑器会话属于其他图形。',
-      locked: '块编辑器已锁定 (BLOCKEDITLOCK)。',
-      refedit: '参照编辑会话处于活动状态。'
+      inactive: '圖塊編輯器未啟用。',
+      missing: '未找到圖塊定義。',
+      wrongDatabase: '圖塊編輯器會話屬於其他圖形。',
+      locked: '圖塊編輯器已鎖定 (BLOCKEDITLOCK)。',
+      refedit: '參照編輯會話處於活動狀態。'
     }
   },
   bsaveas: {
-    notActive: '块编辑器未激活。',
-    blockName: '输入新块名：',
-    saved: '已将块定义另存为“{name}”。',
+    notActive: '圖塊編輯器未啟用。',
+    blockName: '輸入新圖塊名：',
+    saved: '已將圖塊定義另存為“{name}”。',
     error: {
-      inactive: '块编辑器未激活。',
-      missing: '未找到块定义。',
-      wrongDatabase: '块编辑器会话属于其他图形。',
-      xref: '不能使用外部参照名称“{name}”。',
-      reserved: '不能使用保留或匿名名称“{name}”。',
-      invalid: '无效的块名“{name}”。',
-      empty: '块名不能为空。',
-      exists: '已存在名为“{name}”的块。'
+      inactive: '圖塊編輯器未啟用。',
+      missing: '未找到圖塊定義。',
+      wrongDatabase: '圖塊編輯器會話屬於其他圖形。',
+      xref: '不能使用外部參考名稱“{name}”。',
+      reserved: '不能使用保留或匿名名稱“{name}”。',
+      invalid: '無效的圖塊名“{name}”。',
+      empty: '圖塊名不能為空。',
+      exists: '已存在名為“{name}”的圖塊。'
     }
   },
   bclose: {
-    notActive: '块编辑器未激活。',
-    prompt: '是否保存对块定义的更改？',
-    closed: '已关闭块“{name}”的块编辑器。',
-    saved: '已保存对块“{name}”的更改并关闭块编辑器。',
-    discarded: '已放弃对块“{name}”的更改并关闭块编辑器。',
+    notActive: '圖塊編輯器未啟用。',
+    prompt: '是否儲存對圖塊定義的更改？',
+    closed: '已關閉圖塊“{name}”的圖塊編輯器。',
+    saved: '已儲存對圖塊“{name}”的更改並關閉圖塊編輯器。',
+    discarded: '已放棄對圖塊“{name}”的更改並關閉圖塊編輯器。',
     error: {
-      inactive: '块编辑器未激活。',
-      missing: '未找到块定义。',
-      wrongDatabase: '块编辑器会话属于其他图形。'
+      inactive: '圖塊編輯器未啟用。',
+      missing: '未找到圖塊定義。',
+      wrongDatabase: '圖塊編輯器會話屬於其他圖形。'
     },
     keywords: {
-      save: { display: '保存(S)', local: '保存', global: 'Save' },
-      discard: { display: '放弃(D)', local: '放弃', global: 'Discard' }
+      save: { display: '儲存(S)', local: '儲存', global: 'Save' },
+      discard: { display: '放棄(D)', local: '放棄', global: 'Discard' }
     }
   }
 }

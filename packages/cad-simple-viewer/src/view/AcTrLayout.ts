@@ -1143,15 +1143,16 @@ export class AcTrLayout {
     insertLayerName: string,
     frozen: boolean
   ): AcDbObjectId[] {
+    const targetLayer = insertLayerName.toUpperCase()
     const touched: AcDbObjectId[] = []
     for (const [objectId, layerName] of this._insertLayerByObjectId) {
-      if (layerName !== insertLayerName) {
+      if (layerName.toUpperCase() !== targetLayer) {
         continue
       }
       let changed = false
       for (const layer of this.getLayersByObjectId(objectId)) {
         // INSERT-layer bucket visibility comes from the layer group itself.
-        if (layer.name === insertLayerName) {
+        if (layer.name.toUpperCase() === targetLayer) {
           continue
         }
         if (layer.setEntityVisible(objectId, !frozen)) {
@@ -1166,6 +1167,69 @@ export class AcTrLayout {
       this.invalidateBox()
     }
     return touched
+  }
+
+  /**
+   * Executes `draw` with cross-layer INSERT fragments hidden for any layer name
+   * listed in `frozenLayerNames`, then restores their prior visibility.
+   *
+   * Top-level layer groups are hidden by {@link AcTrViewportView.withFrozenLayersHidden};
+   * this covers sub-entities bucketed on other layers (such as layer `0`) whose
+   * owning INSERT sits on a viewport-frozen layer.
+   */
+  withViewportFrozenInsertsHidden(
+    frozenLayerNames: readonly string[] | undefined,
+    draw: () => void
+  ): void {
+    if (
+      !frozenLayerNames ||
+      frozenLayerNames.length === 0 ||
+      this._insertLayerByObjectId.size === 0
+    ) {
+      draw()
+      return
+    }
+    const frozenUpper = new Set(
+      frozenLayerNames.map(name => name.toUpperCase())
+    )
+    const restored: Array<{
+      layer: AcTrLayer
+      objectId: AcDbObjectId
+      visible: boolean
+    }> = []
+    const hiddenGlyphIds = new Set<AcDbObjectId>()
+    for (const [objectId, insertLayerName] of this._insertLayerByObjectId) {
+      const insertUpper = insertLayerName.toUpperCase()
+      if (!frozenUpper.has(insertUpper)) {
+        continue
+      }
+      for (const layer of this.getLayersByObjectId(objectId)) {
+        if (layer.name.toUpperCase() === insertUpper) {
+          continue
+        }
+        const prevVisible = layer.getEntityVisible(objectId)
+        if (prevVisible !== true) {
+          continue
+        }
+        if (layer.setEntityVisible(objectId, false)) {
+          restored.push({ layer, objectId, visible: prevVisible })
+          if (AcTrMTextRenderer.getInstance().setMeshGlyphVisible(objectId, false)) {
+            hiddenGlyphIds.add(objectId)
+          }
+        }
+      }
+    }
+    try {
+      draw()
+    } finally {
+      const mtextRenderer = AcTrMTextRenderer.getInstance()
+      for (const entry of restored) {
+        entry.layer.setEntityVisible(entry.objectId, entry.visible)
+      }
+      for (const objectId of hiddenGlyphIds) {
+        mtextRenderer.setMeshGlyphVisible(objectId, true)
+      }
+    }
   }
 
   /**

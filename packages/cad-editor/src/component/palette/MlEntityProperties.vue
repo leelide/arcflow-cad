@@ -28,6 +28,42 @@
       </el-select>
     </div>
 
+    <!-- Quick Block Actions -->
+    <div v-if="blockActions" class="ml-entity-block-actions">
+      <el-button
+        v-if="blockActions.hasAttributes"
+        size="small"
+        :disabled="!props.editable || editsLocked"
+        @click="emit('block-action', 'attedit')"
+      >
+        {{ t('main.toolPalette.entityProperties.blockActions.editAttributes') }}
+      </el-button>
+      <el-button
+        v-if="blockActions.canRefEdit"
+        size="small"
+        :disabled="!props.editable || editsLocked"
+        @click="emit('block-action', 'refedit')"
+      >
+        {{ t('main.toolPalette.entityProperties.blockActions.editReference') }}
+      </el-button>
+      <el-button
+        v-if="blockActions.editableBlockName"
+        size="small"
+        :disabled="!props.editable || editsLocked"
+        @click="emit('block-action', 'bedit')"
+      >
+        {{ t('main.toolPalette.entityProperties.blockActions.editBlock') }}
+      </el-button>
+      <el-button
+        v-if="blockActions.canExplode"
+        size="small"
+        :disabled="!props.editable || editsLocked"
+        @click="emit('block-action', 'explode')"
+      >
+        {{ t('main.toolPalette.entityProperties.blockActions.explode') }}
+      </el-button>
+    </div>
+
     <!-- Properties Table -->
     <el-table
       v-if="tableRows.length"
@@ -222,6 +258,7 @@ import {
   log
 } from '@mlightcad/data-model'
 import {
+  ElButton,
   ElInput,
   ElInputNumber,
   ElMessage,
@@ -242,6 +279,10 @@ import {
   MlLineWeightSelect
 } from '../common'
 import type { LineTypeOption } from '../common/lineTypeOptions'
+import type {
+  MlBlockQuickActionKind,
+  MlBlockQuickActions
+} from './blockQuickActions'
 import type { MlEntityPropertyUpdate } from './entityPropertyEdit'
 
 const { t } = useI18n()
@@ -262,10 +303,13 @@ const props = defineProps<{
   layerNames?: string[]
   /** Line types offered by the linetype editor. */
   lineTypeOptions?: LineTypeOption[]
+  /** Quick block-editing actions shown when a block or attribute is selected. */
+  blockActions?: MlBlockQuickActions | null
 }>()
 
 const emit = defineEmits<{
   (e: 'update-property', payload: MlEntityPropertyUpdate): void
+  (e: 'block-action', action: MlBlockQuickActionKind): void
 }>()
 
 /* ================= state ================= */
@@ -684,6 +728,17 @@ function onPropertyChange(row: MlDisplayPropertyRow, newValue: unknown) {
 .ml-entity-properties-table {
   width: 100%;
   max-width: 100%;
+}
+
+.ml-entity-block-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+.ml-entity-block-actions ::v-deep(.el-button + .el-button) {
+  margin-left: 0;
 }
 
 .ml-entity-properties-table ::v-deep(.el-scrollbar__wrap) {

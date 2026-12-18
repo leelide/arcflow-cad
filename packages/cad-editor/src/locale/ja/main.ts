@@ -6,6 +6,8 @@ export default {
     exportMenu: '書き出し',
     export: 'DXF に書き出し',
     exportImage: 'イメージに書き出し',
+    exportPdf: 'PDF に書き出し',
+    saveDxf: '図面を保存 (DXF)',
     options: 'オプション',
     about: 'バージョン情報',
     quit: '終了'
@@ -901,7 +903,8 @@ export default {
       languageSelector: '言語選択',
       ribbon: 'リボン',
       toolbar: 'ツールバー',
-      stats: '統計'
+      stats: '統計',
+      options: 'オプション（背景・グリッド）...'
     },
     cannoscale: {
       tooltip: '注釈尺度 (CANNOSCALE)'
@@ -944,6 +947,23 @@ export default {
       on: '極トラッキングをオフ',
       off: '極トラッキングをオン'
     },
+    grid: {
+      on: 'グリッド表示をオフ (F7)',
+      off: 'グリッド表示をオン (F7)',
+      spacingItem: '間隔: {value}',
+      styleLines: 'ライン',
+      styleDots: 'ドット',
+      showInPaper: 'ペーパー空間でも表示',
+      settings: 'グリッド設定...'
+    },
+    bgColor: {
+      tooltip: '作図領域の背景色',
+      modelSpace: 'モデル',
+      paperSpace: 'レイアウト',
+      custom: 'カスタム色',
+      reset: '既定値',
+      moreOptions: '表示・グリッドの詳細設定...'
+    },
     theme: {
       dark: 'ライト テーマに切り替え',
       light: 'ダーク テーマに切り替え'
@@ -968,6 +988,12 @@ export default {
         multipleEntitySelected: '{count} 個のオブジェクトを選択',
         propValCopied: 'プロパティ値をコピーしました',
         failedToCopyPropVal: 'プロパティ値をコピーできませんでした!'
+      },
+      blockActions: {
+        editAttributes: '属性編集',
+        editReference: '参照編集',
+        editBlock: 'ブロック編集',
+        explode: '分解'
       }
     },
     layerManager: {
@@ -1411,5 +1437,13 @@ export default {
       systemError: 'システム エラー',
       systemInfo: 'システム情報'
     }
+  },
+  unsavedGuard: {
+    title: '未保存の変更があります',
+    message:
+      'このまま戻ると、まだ保存されていない編集内容が失われる可能性があります。先に DXF で保存するか、編集を続けてください。',
+    saveDxf: 'DXF を保存して残る',
+    stay: '編集を続ける',
+    discardLeave: '保存せずに離れる'
   }
 }

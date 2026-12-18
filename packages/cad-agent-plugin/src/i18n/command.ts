@@ -11,7 +11,7 @@ export const agentCommandDescriptions = {
     agent: 'Opens the CAD Agent chat panel'
   },
   zh: {
-    agent: '打开 CAD 智能助手面板'
+    agent: '開啟 CAD 智能助手面板'
   },
   tr: {
     agent: 'CAD ajanı sohbet panelini açar'

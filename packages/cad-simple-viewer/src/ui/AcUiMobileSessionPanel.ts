@@ -39,6 +39,9 @@ export interface AcUiMobileSessionPanelLabels {
   back: string
   collapse: string
   expand: string
+  numpad?: string
+  numpadPlaceholder?: string
+  send?: string
 }
 
 /**
@@ -50,6 +53,7 @@ export interface AcUiMobileSessionPanelCallbacks {
   onConfirm: () => void
   onCancel: () => void
   onKeyword: (id: string) => void
+  onSubmitInput?: (value: string) => boolean
 }
 
 /** Session content pushed into {@link AcUiMobileSessionPanel.show}. */
@@ -59,6 +63,8 @@ export interface AcUiMobileSessionPanelState {
   allowNone: boolean
   /** When false, the metric row is hidden (actions-only). */
   showMetrics: boolean
+  /** When true, exposes the compact tablet numeric keypad during input. */
+  allowNumericPad?: boolean
   /**
    * When true, the third row shows a text field instead of X/Y (or relative)
    * metrics. Confirm commits the typed string via the same ✓ control.
@@ -125,6 +131,10 @@ export class AcUiMobileSessionPanel {
   private readonly accessoryContentEl: HTMLDivElement
   private readonly helpBtn: HTMLButtonElement
   private readonly collapseBtn: HTMLButtonElement
+  private readonly numpadBtn: HTMLButtonElement
+  private readonly numpadSection: HTMLDivElement
+  private readonly numpadInput: HTMLInputElement
+  private readonly numpadSendBtn: HTMLButtonElement
   private readonly promptEl: HTMLDivElement
   private readonly promptRow: HTMLDivElement
   private readonly compactActions: HTMLDivElement
@@ -156,6 +166,8 @@ export class AcUiMobileSessionPanel {
   private collapsed = false
   private showMetrics = false
   private showStringInput = false
+  private allowNumericPad = false
+  private numpadOpen = false
   private hasBasePoint = false
   private frozenTexts: AcUiMobileSessionMetricTexts | null = null
   private frozenHasBasePoint = false
@@ -242,7 +254,20 @@ export class AcUiMobileSessionPanel {
 
     this.titleActions = document.createElement('div')
     this.titleActions.className = 'ml-mobile-cmd-title-actions'
-    this.titleActions.append(this.helpBtn, this.collapseBtn)
+    this.numpadBtn = document.createElement('button')
+    this.numpadBtn.type = 'button'
+    this.numpadBtn.className = 'ml-mobile-cmd-numpad-toggle'
+    this.numpadBtn.textContent = '123'
+    this.numpadBtn.hidden = true
+    this.numpadBtn.setAttribute('aria-expanded', 'false')
+    this.numpadBtn.addEventListener('click', e => {
+      e.preventDefault()
+      e.stopPropagation()
+      this.setNumpadOpen(!this.numpadOpen)
+    })
+    this.sinkPointer(this.numpadBtn)
+
+    this.titleActions.append(this.numpadBtn, this.helpBtn, this.collapseBtn)
     this.accessoryEl.append(this.accessoryContentEl, this.titleActions)
 
     this.promptEl = document.createElement('div')
@@ -347,6 +372,11 @@ export class AcUiMobileSessionPanel {
     this.stringGroup.hidden = true
     this.stringGroup.append(this.stringInput, this.stringActions)
 
+    const { section, input, sendBtn } = this.createNumpadSection()
+    this.numpadSection = section
+    this.numpadInput = input
+    this.numpadSendBtn = sendBtn
+
     this.panel.append(
       this.accessoryEl,
       this.promptRow,
@@ -354,7 +384,8 @@ export class AcUiMobileSessionPanel {
       this.polarGroup,
       this.deltaGroup,
       this.stringGroup,
-      this.sharedActions
+      this.sharedActions,
+      this.numpadSection
     )
     this.root.appendChild(this.panel)
     this.sinkPointer(this.panel)
@@ -391,6 +422,9 @@ export class AcUiMobileSessionPanel {
     this.callbacks = callbacks
     this.open = true
     this.showStringInput = state.showStringInput === true
+    this.allowNumericPad = !this.showStringInput && state.allowNumericPad === true
+    this.numpadInput.value = ''
+    this.setNumpadOpen(false)
     this.showMetrics = this.showStringInput ? false : state.showMetrics
     this.root.hidden = false
     this.root.setAttribute('aria-hidden', 'false')
@@ -442,12 +476,23 @@ export class AcUiMobileSessionPanel {
     }
     if (partial.showStringInput != null) {
       this.showStringInput = partial.showStringInput
-      if (this.showStringInput) this.showMetrics = false
+      if (this.showStringInput) {
+        this.showMetrics = false
+        this.allowNumericPad = false
+        this.setNumpadOpen(false)
+      }
       this.confirmBtn.disabled = this.showStringInput
         ? false
         : partial.allowNone != null
           ? !partial.allowNone
           : this.confirmBtn.disabled
+      this.applyMetricVisibility()
+    }
+    if (partial.allowNumericPad != null && !this.showStringInput) {
+      this.allowNumericPad = partial.allowNumericPad
+      if (!this.allowNumericPad) {
+        this.setNumpadOpen(false)
+      }
       this.applyMetricVisibility()
     }
     if (partial.allowNone != null && !this.showStringInput) {
@@ -561,6 +606,9 @@ export class AcUiMobileSessionPanel {
     this.open = false
     this.callbacks = null
     this.showStringInput = false
+    this.allowNumericPad = false
+    this.numpadInput.value = ''
+    this.setNumpadOpen(false)
     this.stringInput.value = ''
     this.stringInput.placeholder = ''
     this.stringInput.style.height = ''
@@ -602,6 +650,11 @@ export class AcUiMobileSessionPanel {
     this.confirmBtn.setAttribute('aria-label', t.confirm)
     this.cancelBtn.setAttribute('aria-label', t.cancel)
     this.helpBtn.setAttribute('aria-label', t.help)
+    const numpadLabel = t.numpad ?? '123'
+    this.numpadBtn.setAttribute('aria-label', numpadLabel)
+    this.numpadBtn.title = numpadLabel
+    this.numpadInput.placeholder = t.numpadPlaceholder ?? '100 or @50<45'
+    this.numpadSendBtn.textContent = t.send ?? 'Send'
     this.refreshCollapseLabel()
     this.helpPanel?.setLabels({ title: t.help, back: t.back })
   }
@@ -814,7 +867,172 @@ export class AcUiMobileSessionPanel {
     value.className = 'ml-mobile-cmd-metric-value'
     value.textContent = '0'
     btn.append(label, value)
+    btn.addEventListener('click', e => {
+      e.preventDefault()
+      e.stopPropagation()
+      if (btn.disabled || !this.allowNumericPad) return
+      if (id === 'angle' && !this.numpadInput.value) {
+        this.numpadInput.value = '<'
+      }
+      this.setNumpadOpen(true)
+    })
+    this.sinkPointer(btn)
     return btn
+  }
+
+  private setNumpadOpen(open: boolean): void {
+    const next = open && this.allowNumericPad && !this.showStringInput
+    this.numpadOpen = next
+    this.numpadBtn.setAttribute('aria-expanded', String(next))
+    this.numpadBtn.classList.toggle('is-active', next)
+    if (this.numpadSection) {
+      this.numpadSection.hidden = this.collapsed || !next
+    }
+  }
+
+  private submitNumpadValue(): void {
+    const raw = this.numpadInput.value.trim()
+    if (!raw) {
+      if (!this.confirmBtn.disabled) {
+        this.callbacks?.onConfirm()
+      }
+      return
+    }
+    const accepted = this.callbacks?.onSubmitInput?.(raw) ?? false
+    if (accepted) {
+      this.numpadInput.value = ''
+    }
+  }
+
+  private appendNumpadToken(token: string): void {
+    if (token.startsWith('<')) {
+      const current = this.numpadInput.value
+      const idx = current.lastIndexOf('<')
+      if (idx >= 0) {
+        this.numpadInput.value = current.slice(0, idx) + token
+      } else {
+        this.numpadInput.value = current + token
+      }
+      return
+    }
+    this.numpadInput.value += token
+  }
+
+  private createNumpadSection(): {
+    section: HTMLDivElement
+    input: HTMLInputElement
+    sendBtn: HTMLButtonElement
+  } {
+    const section = document.createElement('div')
+    section.className = 'ml-mobile-cmd-numpad'
+    section.hidden = true
+
+    const bar = document.createElement('div')
+    bar.className = 'ml-mobile-cmd-numpad-bar'
+
+    const input = document.createElement('input')
+    input.type = 'text'
+    input.readOnly = true
+    input.inputMode = 'none'
+    input.className = 'ml-mobile-cmd-numpad-display'
+    input.setAttribute('aria-label', 'Numeric pad value')
+
+    const backspaceBtn = document.createElement('button')
+    backspaceBtn.type = 'button'
+    backspaceBtn.className = 'ml-mobile-cmd-numpad-fn'
+    backspaceBtn.textContent = '⌫'
+    backspaceBtn.addEventListener('click', e => {
+      e.preventDefault()
+      e.stopPropagation()
+      this.numpadInput.value = this.numpadInput.value.slice(0, -1)
+    })
+
+    const clearBtn = document.createElement('button')
+    clearBtn.type = 'button'
+    clearBtn.className = 'ml-mobile-cmd-numpad-fn'
+    clearBtn.textContent = 'C'
+    clearBtn.addEventListener('click', e => {
+      e.preventDefault()
+      e.stopPropagation()
+      this.numpadInput.value = ''
+    })
+
+    const sendBtn = document.createElement('button')
+    sendBtn.type = 'button'
+    sendBtn.className = 'ml-mobile-cmd-numpad-send'
+    sendBtn.textContent = 'Send'
+    sendBtn.addEventListener('click', e => {
+      e.preventDefault()
+      e.stopPropagation()
+      this.submitNumpadValue()
+    })
+
+    bar.append(input, backspaceBtn, clearBtn, sendBtn)
+
+    const angleRow = document.createElement('div')
+    angleRow.className = 'ml-mobile-cmd-numpad-chips'
+    for (const preset of ['<0', '<90', '<180', '<270', '@']) {
+      const chip = document.createElement('button')
+      chip.type = 'button'
+      chip.className = 'ml-mobile-cmd-numpad-chip'
+      chip.textContent = preset
+      chip.addEventListener('click', e => {
+        e.preventDefault()
+        e.stopPropagation()
+        this.appendNumpadToken(preset)
+      })
+      this.sinkPointer(chip)
+      angleRow.appendChild(chip)
+    }
+
+    const grid = document.createElement('div')
+    grid.className = 'ml-mobile-cmd-numpad-grid'
+    const keys = [
+      '7',
+      '8',
+      '9',
+      '@',
+      '4',
+      '5',
+      '6',
+      '<',
+      '1',
+      '2',
+      '3',
+      ',',
+      '0',
+      '.',
+      '-',
+      '⏎'
+    ]
+    for (const key of keys) {
+      const btn = document.createElement('button')
+      btn.type = 'button'
+      btn.className =
+        key === '⏎'
+          ? 'ml-mobile-cmd-numpad-key is-enter'
+          : 'ml-mobile-cmd-numpad-key'
+      btn.textContent = key
+      btn.addEventListener('click', e => {
+        e.preventDefault()
+        e.stopPropagation()
+        if (key === '⏎') {
+          this.submitNumpadValue()
+        } else {
+          this.appendNumpadToken(key)
+        }
+      })
+      this.sinkPointer(btn)
+      grid.appendChild(btn)
+    }
+
+    this.sinkPointer(input)
+    this.sinkPointer(backspaceBtn)
+    this.sinkPointer(clearBtn)
+    this.sinkPointer(sendBtn)
+    this.sinkPointer(section)
+    section.append(bar, angleRow, grid)
+    return { section, input, sendBtn }
   }
 
   private setMetricTexts(
@@ -848,6 +1066,7 @@ export class AcUiMobileSessionPanel {
     const absolute = !stringMode && this.showMetrics && !this.hasBasePoint
     const phone = this.isPhoneLayout()
     const collapsed = this.collapsed
+    const showNumpadButton = !collapsed && !stringMode && this.allowNumericPad
 
     this.metricButtons.length.hidden = !relative
     this.metricButtons.angle.hidden = !relative
@@ -855,6 +1074,14 @@ export class AcUiMobileSessionPanel {
     this.metricButtons.dy.hidden = !relative
     this.metricButtons.x.hidden = !absolute
     this.metricButtons.y.hidden = !absolute
+
+    const metricDisabled = !this.allowNumericPad
+    for (const metricBtn of Object.values(this.metricButtons)) {
+      metricBtn.disabled = metricDisabled
+    }
+
+    this.numpadBtn.hidden = !showNumpadButton
+    this.numpadSection.hidden = !showNumpadButton || !this.numpadOpen
 
     this.panel.classList.toggle('is-relative', relative && !collapsed)
     this.panel.classList.toggle('is-absolute', absolute && !collapsed)
@@ -1248,6 +1475,115 @@ const MOBILE_CMD_CSS = `
     gap: 0;
     margin-left: auto;
   }
+  .ml-mobile-cmd-numpad-toggle {
+    box-sizing: border-box;
+    flex: 0 0 auto;
+    height: 28px;
+    padding: 0 9px;
+    border-radius: 14px;
+    border: 1px solid var(--ml-ui-border, rgba(255, 255, 255, 0.16));
+    background: var(--ml-ui-bg-elevated, rgba(255, 255, 255, 0.06));
+    color: var(--ml-ui-text, #e8eaed);
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .ml-mobile-cmd-numpad-toggle[hidden] {
+    display: none;
+  }
+  .ml-mobile-cmd-numpad-toggle.is-active {
+    border-color: var(--ml-ui-accent, #08e8de);
+    color: var(--ml-ui-accent, #08e8de);
+    background: rgba(8, 232, 222, 0.12);
+  }
+  .ml-mobile-cmd-numpad {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding-top: 6px;
+    border-top: 1px solid var(--ml-ui-border, rgba(255, 255, 255, 0.12));
+  }
+  .ml-mobile-cmd-numpad[hidden] {
+    display: none;
+  }
+  .ml-mobile-cmd-numpad-bar {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .ml-mobile-cmd-numpad-display {
+    flex: 1;
+    min-width: 0;
+    height: 34px;
+    padding: 0 10px;
+    border-radius: 8px;
+    border: 1px solid var(--ml-ui-border, rgba(255, 255, 255, 0.16));
+    background: var(--ml-ui-bg-elevated, rgba(255, 255, 255, 0.06));
+    color: var(--ml-ui-text, #e8eaed);
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 13px;
+  }
+  .ml-mobile-cmd-numpad-fn,
+  .ml-mobile-cmd-numpad-send {
+    height: 34px;
+    padding: 0 10px;
+    border-radius: 8px;
+    border: 1px solid var(--ml-ui-border, rgba(255, 255, 255, 0.16));
+    background: var(--ml-ui-bg-elevated, rgba(255, 255, 255, 0.08));
+    color: var(--ml-ui-text, #e8eaed);
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .ml-mobile-cmd-numpad-send {
+    background: var(--ml-ui-accent, #1a8cff);
+    border-color: transparent;
+    color: #fff;
+    padding: 0 14px;
+  }
+  .ml-mobile-cmd-numpad-chips {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .ml-mobile-cmd-numpad-chip {
+    height: 28px;
+    padding: 0 10px;
+    border-radius: 14px;
+    border: 1px solid var(--ml-ui-border, rgba(255, 255, 255, 0.16));
+    background: transparent;
+    color: var(--ml-ui-accent, #08e8de);
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .ml-mobile-cmd-numpad-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 6px;
+  }
+  .ml-mobile-cmd-numpad-key {
+    height: 36px;
+    border-radius: 8px;
+    border: 1px solid var(--ml-ui-border, rgba(255, 255, 255, 0.12));
+    background: var(--ml-ui-bg-elevated, rgba(255, 255, 255, 0.06));
+    color: var(--ml-ui-text, #e8eaed);
+    font-size: 15px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .ml-mobile-cmd-numpad-key:active {
+    background: rgba(8, 232, 222, 0.18);
+  }
+  .ml-mobile-cmd-numpad-key.is-enter {
+    background: var(--ml-ui-accent, #1a8cff);
+    border-color: transparent;
+    color: #fff;
+  }
   .ml-mobile-cmd-help,
   .ml-mobile-cmd-collapse {
     box-sizing: border-box;
@@ -1398,13 +1734,15 @@ const MOBILE_CMD_CSS = `
         'accessory accessory'
         'prompt prompt'
         'polar shared'
-        'delta shared';
+        'delta shared'
+        'numpad numpad';
     }
     .ml-mobile-cmd-panel.is-absolute {
       grid-template-areas:
         'accessory accessory'
         'prompt prompt'
-        'abs shared';
+        'abs shared'
+        'numpad numpad';
     }
     .ml-mobile-cmd-panel.is-string-input {
       display: grid;
@@ -1424,6 +1762,7 @@ const MOBILE_CMD_CSS = `
     .ml-mobile-cmd-actions-shared { grid-area: shared; }
     .ml-mobile-cmd-accessory { grid-area: accessory; }
     .ml-mobile-cmd-prompt-row { grid-area: prompt; }
+    .ml-mobile-cmd-numpad { grid-area: numpad; }
     .ml-mobile-cmd-panel.is-string-input .ml-mobile-cmd-group-string {
       align-items: stretch;
     }

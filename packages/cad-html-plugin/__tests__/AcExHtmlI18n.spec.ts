@@ -85,7 +85,7 @@ describe('AcExHtmlI18n', () => {
 
   it('translates messages with parameters', () => {
     const i18n = new AcExHtmlI18n('zh')
-    expect(i18n.t('status.distance', { value: '12.5' })).toBe('距离：12.5')
+    expect(i18n.t('status.distance', { value: '12.5' })).toBe('距離：12.5')
     expect(
       i18n.t('status.arcLength', {
         length: '10',
@@ -93,16 +93,16 @@ describe('AcExHtmlI18n', () => {
         angle: '180°',
         chord: '10'
       })
-    ).toBe('弧长：10 | 半径：5 | 总角度：180° | 弦长：10')
-    expect(i18n.t('status.continuousTotal', { value: '30' })).toBe('总长度：30')
-    expect(i18n.t('toolbar.measurementPanel')).toBe('看结果')
-    expect(i18n.t('measurePanel.empty')).toBe('暂无测量')
-    expect(i18n.t('measurePanel.filterArc')).toBe('弧长')
-    expect(i18n.t('toolbar.measureRadius')).toBe('测半径')
-    expect(i18n.t('measurePanel.filterRadius')).toBe('半径')
-    expect(i18n.t('status.radius', { value: '5' })).toBe('半径：5')
-    expect(i18n.t('session.confirm')).toBe('确定')
-    expect(i18n.t('session.undo')).toBe('撤销')
+    ).toBe('弧長：10 | 半徑：5 | 總角度：180° | 弦長：10')
+    expect(i18n.t('status.continuousTotal', { value: '30' })).toBe('總長度：30')
+    expect(i18n.t('toolbar.measurementPanel')).toBe('看結果')
+    expect(i18n.t('measurePanel.empty')).toBe('暫無測量')
+    expect(i18n.t('measurePanel.filterArc')).toBe('弧長')
+    expect(i18n.t('toolbar.measureRadius')).toBe('測半徑')
+    expect(i18n.t('measurePanel.filterRadius')).toBe('半徑')
+    expect(i18n.t('status.radius', { value: '5' })).toBe('半徑：5')
+    expect(i18n.t('session.confirm')).toBe('確定')
+    expect(i18n.t('session.undo')).toBe('復原')
     expect(acexHtmlFormatMessage('Zoom: {name}', { name: '0' })).toBe('Zoom: 0')
   })
 
@@ -112,7 +112,7 @@ describe('AcExHtmlI18n', () => {
     expect(i18n.localeBadge).toBe('EN')
 
     expect(i18n.toggleLocale()).toBe('zh')
-    expect(i18n.t('layers.title')).toBe('图层')
+    expect(i18n.t('layers.title')).toBe('圖層')
     expect(i18n.localeBadge).toBe('中')
 
     expect(i18n.toggleLocale()).toBe('ja')

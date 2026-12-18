@@ -12,7 +12,7 @@ export const scriptCommandDescriptions = {
       'Opens the CAD script console to run a script on the current drawing'
   },
   zh: {
-    cadscript: '打开 CAD 脚本控制台，在当前图纸上运行脚本'
+    cadscript: '開啟 CAD 腳本主控台，在目前圖面上執行腳本'
   },
   tr: {
     cadscript:

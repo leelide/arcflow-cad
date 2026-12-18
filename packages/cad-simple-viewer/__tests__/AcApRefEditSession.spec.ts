@@ -3,6 +3,7 @@
  */
 import {
   AcDbBlockReference,
+  AcDbBlockTableRecord,
   AcDbDatabase,
   acdbHostApplicationServices,
   AcDbLine,
@@ -103,9 +104,9 @@ describe('AcApRefEditSession', () => {
     const candidates = acapBuildRefEditNestingCandidates(insert)
     expect(candidates).toHaveLength(1)
     expect(candidates[0].blockName).toBe('Widget')
-    expect(
-      acapBlockReferenceExplodeTransform(insert).elements
-    ).toEqual(candidates[0].toWcs.elements)
+    expect(acapBlockReferenceExplodeTransform(insert).elements).toEqual(
+      candidates[0].toWcs.elements
+    )
   })
 
   test('enter / save redefines the block from the working set', () => {
@@ -198,9 +199,9 @@ describe('AcApRefEditSession', () => {
     expect(session.preservedSources).toHaveLength(1)
 
     expect(manager.save(context)).toEqual({ ok: true })
-    expect([...db.tables.blockTable.getAt('NestedKeep')!.newIterator()]).toHaveLength(
-      2
-    )
+    expect([
+      ...db.tables.blockTable.getAt('NestedKeep')!.newIterator()
+    ]).toHaveLength(2)
   })
 
   test('discard restores by erasing extracted clones', () => {
@@ -241,6 +242,45 @@ describe('AcApRefEditSession', () => {
     expect([...db.tables.blockTable.modelSpace.newIterator()]).toHaveLength(
       before
     )
+    expect(manager.isActive).toBe(false)
+  })
+
+  test('allows REFEDIT in-place editing of anonymous *U user blocks', () => {
+    const anonBtr = new AcDbBlockTableRecord()
+    anonBtr.name = '*U21'
+    anonBtr.origin = new AcGePoint3d(0, 0, 0)
+    anonBtr.appendEntity(
+      new AcDbLine(new AcGePoint3d(0, 0, 0), new AcGePoint3d(10, 0, 0))
+    )
+    db.tables.blockTable.add(anonBtr)
+
+    const insert = new AcDbBlockReference('*U21')
+    db.tables.blockTable.modelSpace.appendEntity(insert)
+
+    expect(acapCanRefEditBlock(db, '*U21')).toEqual({ ok: true })
+    expect(
+      acapBuildRefEditNestingCandidates(insert).map(c => c.blockName)
+    ).toEqual(['*U21'])
+
+    const view = createViewStub()
+    const context = {
+      doc: { database: db },
+      view
+    } as never
+
+    const manager = new AcApRefEditSessionManager()
+    const entered = manager.enter(context, {
+      rootInsert: insert,
+      blockName: '*U21',
+      toWcs: acapBlockReferenceExplodeTransform(insert),
+      selectionMethod: 'All',
+      displayAttributeDefinitions: false
+    })
+    expect(entered).toBe(true)
+    expect(manager.isActive).toBe(true)
+
+    const saved = manager.save(context)
+    expect(saved).toEqual({ ok: true })
     expect(manager.isActive).toBe(false)
   })
 })

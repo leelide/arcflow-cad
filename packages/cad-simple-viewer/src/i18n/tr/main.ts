@@ -54,7 +54,9 @@ export default {
     canceled: '*İptal edildi*',
     noHistory: '(geçmiş yok)',
     invalidInput: 'Geçersiz giriş.',
-    close: 'Komut satırını kapat'
+    close: 'Komut satırını kapat',
+    gridPrompt:
+      'Izgara ({state}, aralık {spacing}) — Aralık belirtin veya [Açık(ON)/Kapalı(OFF)/Ayarlar(S)]:'
   },
   mobileCommand: {
     length: 'Uzunluk',
@@ -78,6 +80,7 @@ export default {
     onLockedLayer: 'kilitli katmandaydı.',
     fetchingDrawingFile: 'Dosya alınıyor ...',
     exportingDxf: 'DXF dışa aktarılıyor ...',
+    savedDxf: 'Çizim dosyası "{fileName}" kaydedildi.',
     exportingPdf: 'PDF dışa aktarılıyor ...',
     exportingSvg: 'SVG dışa aktarılıyor ...',
     calculatingSmartExtents: 'Akıllı sınırlar hesaplanıyor ...',
@@ -206,7 +209,25 @@ export default {
     grips: 'Tutamaklar',
     gripObjLimit: 'Tutamakların görüntülenmesi için nesne seçim sınırı',
     on: 'Açık',
-    off: 'Kapalı'
+    off: 'Kapalı',
+    tabGrid: 'Izgara',
+    drawingColors: 'Çizim Renkleri',
+    modelSpaceBgColor: 'Model alanı arka planı',
+    paperSpaceBgColor: 'Kağıt alanı arka planı',
+    gridDisplay: 'Izgara Görünümü',
+    gridEnabled: 'Çizim ızgarasını göster (F7)',
+    gridEnabledHint: 'Çizim alanında referans ızgara çizgileri veya noktaları gösterir.',
+    gridShowInPaperSpace: 'Kağıt alanında göster',
+    gridStyle: 'Izgara stili',
+    gridStyleLines: 'Çizgiler',
+    gridStyleDots: 'Noktalar',
+    gridColor: 'Izgara rengi',
+    gridColorAuto: 'Otomatik',
+    gridSpacing: 'Izgara Aralığı',
+    gridSpacingX: 'X aralığı',
+    gridSpacingY: 'Y aralığı',
+    gridMajorInterval: 'Ana çizgi aralığı',
+    gridMajorIntervalHint: 'Her ana çizgi arasındaki alt ızgara aralık sayısı.'
   },
   ucsIconDlg: {
     title: 'UCS Simgesi',

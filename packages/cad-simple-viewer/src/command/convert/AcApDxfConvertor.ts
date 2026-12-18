@@ -1,4 +1,6 @@
 import { AcApDocManager } from '../../app/index.js'
+import { eventBus } from '../../editor/index.js'
+import { AcApI18n } from '../../i18n/index.js'
 
 /**
  * Utility class for exporting the current CAD drawing to DXF format.
@@ -6,12 +8,24 @@ import { AcApDocManager } from '../../app/index.js'
 export class AcApDxfConvertor {
   /**
    * Exports the current drawing database to a DXF file and downloads it.
+   *
+   * @returns The downloaded DXF filename
    */
-  convert() {
+  convert(): string {
     const document = AcApDocManager.instance.curDocument
     const dxfContent = document.database.dxfOut(undefined, 6)
     const baseName = this.getBaseName(document.fileName || document.docTitle)
-    this.createFileAndDownloadIt(dxfContent, `${baseName}.dxf`)
+    const fileName = `${baseName}.dxf`
+    this.createFileAndDownloadIt(dxfContent, fileName)
+    eventBus.emit('document-saved', { fileName })
+    const template = AcApI18n.t('main.message.savedDxf', {
+      fallback: 'Saved drawing file "{fileName}".'
+    })
+    eventBus.emit('message', {
+      message: template.replace('{fileName}', fileName),
+      type: 'success'
+    })
+    return fileName
   }
 
   private createFileAndDownloadIt(

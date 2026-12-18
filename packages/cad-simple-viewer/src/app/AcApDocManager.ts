@@ -16,6 +16,7 @@ import {
   acapGetDrawStyleSessionAccessory,
   acapInstallDrawStyleSessionAccessory
 } from '../command/AcApDrawStyleSession.js'
+import { AcApGridCmd } from '../command/AcApGridCmd.js'
 import { AcApOptionsCmd } from '../command/AcApOptionsCmd.js'
 import { AcApShadeModeCmd } from '../command/AcApShadeModeCmd.js'
 import { AcApUcsiconCmd } from '../command/AcApUcsiconCmd.js'
@@ -170,6 +171,7 @@ import {
 } from '../util/AcApScriptParser.js'
 import { acapWithSecondaryDatabase } from '../util/AcApSecondaryDatabase.js'
 import type { AcApCompareDisplayOptions } from '../view/AcApCompareDisplay.js'
+import { acapRegisterGridSysVars } from '../view/AcApGridSysVars.js'
 import type { AcTrLayout } from '../view/AcTrLayout.js'
 import { AcTrView2d } from '../view/index.js'
 import { AcApBusyIndicator } from './AcApBusyIndicator.js'
@@ -234,6 +236,7 @@ const DEFAULT_NEW_DRAWING_TEMPLATE = 'templates/acadiso.dxf'
 const DEFAULT_COMMAND_ALIASES: Record<string, string[]> = {
   ARC: ['A'],
   '-BLOCK': ['-B'],
+  CDXF: ['QSAVE', 'SAVE', 'SAVEDXF', 'SAVEAS'],
   CIRCLE: ['C'],
   ELLIPSE: ['EL'],
   ERASE: ['E'],
@@ -2622,6 +2625,7 @@ export class AcApDocManager {
     addSystemCommand('select', 'select', new AcApSelectCmd())
     addSystemCommand('sketch', 'sketch', new AcApSketchCmd())
     addSystemCommand('spline', 'spline', new AcApSplineCmd())
+    addSystemCommand('grid', 'grid', new AcApGridCmd())
     addSystemCommand('switchbg', 'switchbg', new AcApSwitchBgCmd())
     addSystemCommand('readingmode', 'readingmode', new AcApReadingModeCmd())
     addSystemCommand(
@@ -2649,6 +2653,7 @@ export class AcApDocManager {
     // and the variable is reached via SETVAR. Skip any sysvar whose name is
     // already taken by a real command so registration does not throw.
     acapRegisterTrimExtendSysVars()
+    acapRegisterGridSysVars()
     const sysVars = AcDbSysVarManager.instance().getAllDescriptors()
     for (const sysVar of sysVars) {
       if (register.lookupGlobalCmd(sysVar.name)) continue

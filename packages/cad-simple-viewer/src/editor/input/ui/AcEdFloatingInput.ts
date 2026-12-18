@@ -5,6 +5,7 @@ import {
   AcGePoint2dLike
 } from '@mlightcad/data-model'
 
+import { acedIsPenOnlyTouchGuard } from '../../global/AcEdUiLayout.js'
 import { AcEdBaseView } from '../../view/index.js'
 import { AcEdOsnapPoint, AcEdOsnapResolver } from '../AcEdOsnapResolver.js'
 import { constrainToTracking } from '../AcEdPolarTracking.js'
@@ -479,6 +480,7 @@ export class AcEdFloatingInput<T> extends AcEdFloatingMessage {
       return
     }
     if (e.button !== 0) return
+    if (acedIsPenOnlyTouchGuard()) return
     e.preventDefault()
     this.mouseClickArmed = false
     acedArmTouchMouseGuard()

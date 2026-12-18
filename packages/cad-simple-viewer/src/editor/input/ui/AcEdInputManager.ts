@@ -8,7 +8,11 @@ import {
   AcGePoint3dLike
 } from '@mlightcad/data-model'
 
-import { AcApDocManager, AcApSettingManager } from '../../../app/index.js'
+import {
+  AcApDocManager,
+  AcApSettingManager,
+  type AcApSettingManagerEventArgs
+} from '../../../app/index.js'
 import { AcApI18n } from '../../../i18n/index.js'
 import { isEntityOnLockedLayer as entityIsOnLockedLayer } from '../../../service/AcApLockedLayer.js'
 import { AcApUcsService } from '../../../service/AcApUcsService.js'
@@ -18,6 +22,7 @@ import type {
   AcEdSessionAccessoryHostInfo
 } from '../../command/AcEdSessionAccessory.js'
 import {
+  acedIsMobileOrPadUi,
   acedIsMobileUiLayout,
   acedShouldHideDesktopCommandLine,
   acedSubscribeUiLayout
@@ -165,9 +170,18 @@ export class AcEdInputManager {
   private readonly _sessionAccessoryController: AcEdSessionAccessoryController
   /** Unsubscribes layout media-query listeners. */
   private _unsubscribeUiLayout?: () => void
-  /** Setting-manager listener for command-line visibility. */
-  private readonly _onSettingsModified = () => {
+  /** Setting-manager listener for command-line and mode visibility. */
+  private readonly _onSettingsModified = (args: AcApSettingManagerEventArgs) => {
     this.syncDesktopCommandLineVisibility()
+    if (args.key === 'uiMode') {
+      if (
+        !acedInteractionStrategy().point.usesSessionChrome &&
+        this._mobileChrome.isOpen
+      ) {
+        this._mobileChrome.hide()
+      }
+      this._sessionAccessoryController.remountActiveSessionAccessory()
+    }
   }
   /** Clears leftover mobile chrome when a command ends. */
   private readonly _onCommandEnded = () => {
@@ -386,6 +400,14 @@ export class AcEdInputManager {
   }
 
   /**
+   * Submits typed text directly to the active prompt session (used by the
+   * tablet numeric keypad without requiring the desktop command line to show).
+   */
+  submitPromptText(rawText: string): boolean {
+    return this._commandLine.submitText(rawText)
+  }
+
+  /**
    * Programmatically cancels the currently active prompt session, if any.
    *
    * This is the external counterpart of pressing Escape during a prompt: it
@@ -407,9 +429,13 @@ export class AcEdInputManager {
    * Shows or hides the desktop command line according to settings and layout.
    */
   private syncDesktopCommandLineVisibility(): void {
+    const isTablet = acedIsMobileOrPadUi()
+    this._commandLine.setTabletFallbackMode(isTablet)
     const hide = acedShouldHideDesktopCommandLine(this.active)
-    this._commandLine.visible =
-      !hide && AcApSettingManager.instance.isShowCommandLine
+    const show = isTablet
+      ? AcApSettingManager.instance.tabletFallbackCommandLine
+      : AcApSettingManager.instance.isShowCommandLine
+    this._commandLine.visible = !hide && show
   }
 
   /**
@@ -435,6 +461,7 @@ export class AcEdInputManager {
     keywords?: AcEdMobileKeywordChip[]
     allowNone: boolean
     showMetrics: boolean
+    allowNumericPad?: boolean
     showStringInput?: boolean
     stringValue?: string
     stringPlaceholder?: string
@@ -442,6 +469,7 @@ export class AcEdInputManager {
     onConfirm: () => void
     onCancel: () => void
     onKeyword: (globalName: string) => void
+    onSubmitInput?: (value: string) => boolean
   }): void {
     this.syncDesktopCommandLineVisibility()
     if (!acedInteractionStrategy().point.usesSessionChrome) return
@@ -451,6 +479,7 @@ export class AcEdInputManager {
         keywords: args.keywords ?? [],
         allowNone: args.allowNone,
         showMetrics: args.showMetrics,
+        allowNumericPad: args.allowNumericPad,
         showStringInput: args.showStringInput,
         stringValue: args.stringValue,
         stringPlaceholder: args.stringPlaceholder
@@ -458,7 +487,8 @@ export class AcEdInputManager {
       {
         onConfirm: args.onConfirm,
         onCancel: args.onCancel,
-        onKeyword: args.onKeyword
+        onKeyword: args.onKeyword,
+        onSubmitInput: args.onSubmitInput
       }
     )
     this._sessionAccessoryController.remountActiveSessionAccessory()
@@ -3082,6 +3112,7 @@ export class AcEdInputManager {
         ),
         allowNone,
         showMetrics,
+        allowNumericPad: !isStringPrompt,
         showStringInput,
         stringValue:
           showStringInput && defaultBehavior.useDefaultValue
@@ -3096,7 +3127,8 @@ export class AcEdInputManager {
           }
         },
         onCancel: () => rejector(),
-        onKeyword: keywordRejector
+        onKeyword: keywordRejector,
+        onSubmitInput: value => this.submitPromptText(value)
       })
 
       const escHandler = (e: KeyboardEvent) => {

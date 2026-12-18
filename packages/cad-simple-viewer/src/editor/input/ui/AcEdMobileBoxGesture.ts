@@ -1,3 +1,4 @@
+import { acedIsPenOnlyTouchGuard } from '../../global/AcEdUiLayout.js'
 import { acedClearDomSelection } from './AcEdCanvasTouchCalloutGuard.js'
 import {
   ACED_TOUCH_POINT_LONG_PRESS_MS,
@@ -38,6 +39,8 @@ export interface AcEdMobileBoxGestureHost {
   onBoxEnd: (clientX: number, clientY: number, moved: boolean) => void
   /** Short tap (no long-press). Optional; omit when taps should be ignored. */
   onTap?: (clientX: number, clientY: number) => void
+  /** Double tap (two consecutive short taps within 350ms and 24px). */
+  onDoubleTap?: (clientX: number, clientY: number) => void
   /** Called when an active box is aborted (`pointercancel` after activate). */
   onAbort?: () => void
   /** Enable / disable view navigation (OrbitControls) during the box drag. */
@@ -48,6 +51,9 @@ export interface AcEdMobileBoxGestureHost {
    */
   clickThresholdPx?: number
 }
+
+const DOUBLE_TAP_MAX_DELAY_MS = 350
+const DOUBLE_TAP_MAX_DISTANCE_PX = 24
 
 /**
  * Attaches a mobile long-press → drag → release box gesture to `host.element`.
@@ -64,6 +70,9 @@ export function acedAttachMobileBoxGesture(
   let startClientX = 0
   let startClientY = 0
   let capturePointerId: number | null = null
+  let lastTapTime = 0
+  let lastTapClientX = 0
+  let lastTapClientY = 0
 
   const restoreNavigation = () => {
     host.setNavigationEnabled?.(true)
@@ -89,6 +98,7 @@ export function acedAttachMobileBoxGesture(
   const resetGesture = () => {
     const wasActivated = activated
     activated = false
+    lastTapTime = 0
     session.cancel()
     clearCapture()
     restoreNavigation()
@@ -97,6 +107,11 @@ export function acedAttachMobileBoxGesture(
 
   const onPointerDown = (e: PointerEvent) => {
     if (e.pointerType !== 'touch' || e.button !== 0) return
+    if (acedIsPenOnlyTouchGuard()) return
+    if (session.phase !== 'idle') {
+      resetGesture()
+      return
+    }
     if (host.shouldStart && !host.shouldStart()) return
     e.preventDefault()
     acedArmTouchMouseGuard()
@@ -156,18 +171,34 @@ export function acedAttachMobileBoxGesture(
     finishCompat()
 
     if (!commit || action === 'ignore') {
+      lastTapTime = 0
       if (wasActivated) host.onAbort?.()
       return
     }
 
     if (wasActivated) {
+      lastTapTime = 0
       const dx = clientX - startX
       const dy = clientY - startY
       const moved = Math.hypot(dx, dy) >= clickThreshold
       host.onBoxEnd(clientX, clientY, moved)
       return
     }
+    const now = Date.now()
+    const isDoubleTap =
+      lastTapTime > 0 &&
+      now - lastTapTime <= DOUBLE_TAP_MAX_DELAY_MS &&
+      Math.hypot(clientX - lastTapClientX, clientY - lastTapClientY) <=
+        DOUBLE_TAP_MAX_DISTANCE_PX
     host.onTap?.(clientX, clientY)
+    if (isDoubleTap) {
+      lastTapTime = 0
+      host.onDoubleTap?.(clientX, clientY)
+    } else {
+      lastTapTime = now
+      lastTapClientX = clientX
+      lastTapClientY = clientY
+    }
   }
 
   const onPointerUp = (e: PointerEvent) => {
@@ -191,7 +222,10 @@ export function acedAttachMobileBoxGesture(
 
   const onTouchStart = (e: TouchEvent) => {
     if (session.phase === 'idle') return
-    if (e.touches.length !== 1) return
+    if (e.touches.length !== 1) {
+      resetGesture()
+      return
+    }
     e.preventDefault()
   }
 

@@ -9,6 +9,9 @@ html,
 body {
   // Teleported tooltips (e.g. right-docked toolbar) must not grow page width.
   overflow-x: hidden;
+  // Prevent horizontal edge-swipe back/forward gestures on tablets from navigating away.
+  overscroll-behavior: none;
+  overscroll-behavior-x: none;
 }
 
 body {

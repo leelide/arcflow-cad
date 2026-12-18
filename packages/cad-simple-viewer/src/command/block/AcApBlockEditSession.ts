@@ -5,6 +5,7 @@ import {
   AcDbBlockTableRecord,
   AcDbBlockTableRecordFlag,
   type AcDbDatabase,
+  AcDbDynBlockReference,
   type AcDbEntity,
   type AcDbObjectId,
   AcDbSysVarManager,
@@ -111,10 +112,7 @@ export interface AcApBlockEditView {
   updateEntity(entities: AcDbEntity | AcDbEntity[]): void
   removeEntity?(entity: AcDbEntity | AcDbEntity[]): void
   addEntity?(entity: AcDbEntity | AcDbEntity[]): void
-  zoomToFitDrawing?(
-    onComplete?: () => void,
-    layoutBtrId?: AcDbObjectId
-  ): void
+  zoomToFitDrawing?(onComplete?: () => void, layoutBtrId?: AcDbObjectId): void
 }
 
 /**
@@ -141,11 +139,7 @@ export function acapCanBlockEdit(
     if (existing.isXref) return { ok: false, reason: 'xref' }
     const reason = acapValidateBlockName(db, trimmed, { allowExisting: true })
     if (reason === 'xref') return { ok: false, reason: 'xref' }
-    if (
-      reason === 'reserved' ||
-      reason === 'invalid' ||
-      reason === 'empty'
-    ) {
+    if (reason === 'reserved' || reason === 'invalid' || reason === 'empty') {
       return { ok: false, reason: reason === 'empty' ? 'empty' : reason }
     }
     return { ok: true }
@@ -182,6 +176,40 @@ export function isBlockEditLocked(db: AcDbDatabase): boolean {
   } catch {
     return false
   }
+}
+
+/**
+ * Resolves the editable block definition name for `blockRef`.
+ *
+ * Returns `blockRef.blockName` when it is directly editable, or falls back to
+ * the owning dynamic block table record name when `blockRef` points to an
+ * anonymous `*U...` dynamic block instance.
+ */
+export function acapResolveEditableBlockName(
+  db: AcDbDatabase,
+  blockRef: AcDbBlockReference
+): string | undefined {
+  const directName = blockRef.blockName?.trim()
+  if (
+    directName &&
+    acapCanBlockEdit(db, directName, { allowCreate: false }).ok
+  ) {
+    return directName
+  }
+  const dynRef = new AcDbDynBlockReference(blockRef)
+  if (!dynRef.isDynamicBlock(db)) {
+    return undefined
+  }
+  const dynRecordId = dynRef.dynamicBlockTableRecord(db)
+  if (!dynRecordId) {
+    return undefined
+  }
+  const dynRecord = db.tables.blockTable.getIdAt(dynRecordId)
+  const dynName = dynRecord?.name?.trim()
+  if (dynName && acapCanBlockEdit(db, dynName, { allowCreate: false }).ok) {
+    return dynName
+  }
+  return undefined
 }
 
 /**
@@ -408,9 +436,7 @@ export class AcApBlockEditSessionManager {
       if (previousCreatedNew) {
         const existing = [...source.newIterator()]
         if (existing.length > 0) {
-          new AcApEntityService(db).eraseEntities(
-            existing.map(e => e.objectId)
-          )
+          new AcApEntityService(db).eraseEntities(existing.map(e => e.objectId))
         }
         db.tables.blockTable.remove(previousName)
       } else {
@@ -605,7 +631,9 @@ export class AcApBlockEditSessionManager {
 
   private patchAppendNotify(record: AcDbBlockTableRecord) {
     this.restoreAppendNotify()
-    const original = record.appendEntity.bind(record) as AcDbBlockTableRecord['appendEntity']
+    const original = record.appendEntity.bind(
+      record
+    ) as AcDbBlockTableRecord['appendEntity']
     const db = record.database
     record.appendEntity = ((entity: AcDbEntity | AcDbEntity[]) => {
       original(entity)
@@ -637,7 +665,10 @@ export class AcApBlockEditSessionManager {
       if (!session || args.database !== db) return
       const list = Array.isArray(args.entity) ? args.entity : [args.entity]
       for (const entity of list) {
-        if (entity.ownerId === blockBtrId || entity.ownerId === session.blockBtrId) {
+        if (
+          entity.ownerId === blockBtrId ||
+          entity.ownerId === session.blockBtrId
+        ) {
           this.markDirty()
           return
         }

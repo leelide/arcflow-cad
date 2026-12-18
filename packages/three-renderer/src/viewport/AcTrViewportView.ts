@@ -430,6 +430,7 @@ export class AcTrViewportView extends AcTrBaseView {
     this._renderer.setViewport(gl.x, gl.y, gl.width, gl.height)
     this._renderer.setScissor(gl.x, gl.y, gl.width, gl.height)
     this._renderer.setScissorTest(true)
+    this._renderer.clearDepth?.()
 
     try {
       this.withFrozenLayersHidden(scene, () => {
@@ -499,10 +500,12 @@ export class AcTrViewportView extends AcTrBaseView {
     const frozen = this._viewport.frozenLayers
     if (!frozen || frozen.length === 0) return []
 
-    const frozenNames = new Set(frozen)
+    const frozenNames = new Set(frozen.map(name => name.toUpperCase()))
     const restored: Array<[THREE.Object3D, boolean]> = []
     for (const child of scene.children) {
-      if (!frozenNames.has(child.name) || !child.visible) continue
+      if (!frozenNames.has(child.name.toUpperCase()) || !child.visible) {
+        continue
+      }
       restored.push([child, child.visible])
       child.visible = false
     }

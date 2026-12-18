@@ -104,6 +104,7 @@ describe('AcApSettingManager layers', () => {
     expect(settings.isShowToolbar).toBe(true)
     expect(settings.isShowShortCutToolbar).toBe(true)
     expect(settings.get('navigationQuality')).toBe('quality')
+    expect(settings.gridShowInPaperSpace).toBe(false)
     expect(ls.getItem('settings')).toBeNull()
   })
 
@@ -327,5 +328,33 @@ describe('AcApSettingManager layers', () => {
   it('property setters persist by default', () => {
     AcApSettingManager.instance.isShowCommandLine = false
     expect(JSON.parse(ls.getItem('settings')!).isShowCommandLine).toBe(false)
+  })
+
+  it('provides built-in Traditional Chinese font defaults while honoring user overrides', () => {
+    ls.setItem('settings', JSON.stringify({ fontMapping: { PMingLiU: 'msyh' } }))
+    const settings = AcApSettingManager.instance
+    expect(settings.fontMapping['PMingLiU']).toBe('msyh')
+    expect(settings.fontMapping['新細明體']).toBe('simsun')
+    expect(settings.fontMapping['DFKai-SB']).toBe('simsun')
+    expect(settings.fontMapping['標楷體']).toBe('simsun')
+    expect(settings.fontMapping['Microsoft JhengHei']).toBe('msyh')
+    expect(settings.fontMapping['chineset']).toBe('chineset')
+  })
+
+  it('persists uiMode and tablet options cleanly', () => {
+    const settings = AcApSettingManager.instance
+    expect(settings.uiMode).toBe('auto')
+    expect(settings.tabletRadialDiscEnabled).toBe(true)
+    expect(settings.tabletGestureShortcuts).toBe(true)
+    expect(settings.tabletPenOnlyMode).toBe(false)
+    expect(settings.tabletFallbackCommandLine).toBe(false)
+
+    settings.uiMode = 'tablet'
+    settings.tabletPenOnlyMode = true
+    AcApSettingManager.resetInstanceForTesting()
+
+    const reloaded = AcApSettingManager.instance
+    expect(reloaded.uiMode).toBe('tablet')
+    expect(reloaded.tabletPenOnlyMode).toBe(true)
   })
 })

@@ -47,6 +47,16 @@
           >
             {{ t('main.statusBar.setting.toolbar') }}
           </el-dropdown-item>
+          <el-dropdown-item
+            divided
+            :icon="isTabletMode ? Check : ''"
+            command="toggleTabletMode"
+          >
+            {{ t('main.statusBar.setting.tabletMode') }}
+          </el-dropdown-item>
+          <el-dropdown-item divided command="openOptions">
+            {{ t('main.statusBar.setting.options') }}
+          </el-dropdown-item>
         </el-dropdown-menu>
       </template>
     </el-dropdown>
@@ -76,10 +86,16 @@ import { useIsMobile, useSettings } from '../../composable'
 
 const { t } = useI18n()
 const features = useSettings()
-const { isSmallViewport } = useIsMobile()
+const { isSmallViewport, isTabletMode, toggleUiMode } = useIsMobile()
 
-const handleCommand = (command: keyof AcApSettings) => {
-  if (command == 'isShowCoordinate') {
+const handleCommand = (
+  command: keyof AcApSettings | 'openOptions' | 'toggleTabletMode'
+) => {
+  if (command === 'openOptions') {
+    AcApDocManager.instance.sendStringToExecute('options')
+  } else if (command === 'toggleTabletMode') {
+    toggleUiMode()
+  } else if (command == 'isShowCoordinate') {
     features.isShowCoordinate = !features.isShowCoordinate
     AcApSettingManager.instance.isShowCoordinate = features.isShowCoordinate
   } else if (command == 'isShowCommandLine') {
@@ -89,10 +105,7 @@ const handleCommand = (command: keyof AcApSettings) => {
   } else if (command == 'isShowEntityInfo') {
     const next = !features.isShowEntityInfo
     features.isShowEntityInfo = next
-    acapSetEntityInfoVisible(
-      next,
-      AcApDocManager.instance.curDocument.database
-    )
+    acapSetEntityInfoVisible(next, AcApDocManager.instance.curDocument.database)
   } else if (command == 'isShowRibbon') {
     const next = !features.isShowRibbon
     features.isShowRibbon = next

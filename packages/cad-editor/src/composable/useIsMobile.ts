@@ -1,5 +1,7 @@
 import {
-  acedIsMobileOrPadUi,
+  AcApSettingManager,
+  type AcApUiMode,
+  acedGetEffectiveUiMode,
   ML_UI_COARSE_POINTER_MEDIA_QUERY,
   ML_UI_COMPACT_MEDIA_QUERY,
   ML_UI_MOBILE_MEDIA_QUERY
@@ -7,8 +9,11 @@ import {
 import { useMediaQuery } from '@vueuse/core'
 import { computed, onMounted, ref } from 'vue'
 
+import { useSettings } from './useSettings'
+
 // Heuristic mobile detection combining viewport, touch capability, and user agent
 export function useIsMobile() {
+  const settings = useSettings()
   const isSmallViewport = useMediaQuery(ML_UI_MOBILE_MEDIA_QUERY)
   const isCompactViewport = useMediaQuery(ML_UI_COMPACT_MEDIA_QUERY)
   const isCoarsePointer = useMediaQuery(ML_UI_COARSE_POINTER_MEDIA_QUERY)
@@ -36,7 +41,10 @@ export function useIsMobile() {
     }
   })
 
+  const uiMode = computed<AcApUiMode>(() => settings.uiMode)
+
   const isMobile = computed(() => {
+    if (settings.uiMode === 'desktop') return false
     // Treat as mobile when small viewport and likely mobile input/UA
     return (
       !!isSmallViewport.value &&
@@ -45,13 +53,28 @@ export function useIsMobile() {
   })
 
   const isMobileOrPad = computed(() => {
-    // Compact (≤960) already includes the phone breakpoint (≤600). Tracking
-    // isSmallViewport would not change this value; only the desktop boundary
-    // and primary-pointer type can.
+    // Track reactive dependencies so changes trigger re-evaluation cleanly.
+    void settings.uiMode
     void isCompactViewport.value
     void isCoarsePointer.value
-    return acedIsMobileOrPadUi()
+    return acedGetEffectiveUiMode() === 'tablet'
   })
 
-  return { isMobile, isMobileOrPad, isSmallViewport }
+  const setUiMode = (mode: AcApUiMode) => {
+    AcApSettingManager.instance.uiMode = mode
+  }
+
+  const toggleUiMode = () => {
+    setUiMode(isMobileOrPad.value ? 'desktop' : 'tablet')
+  }
+
+  return {
+    isMobile,
+    isMobileOrPad,
+    isTabletMode: isMobileOrPad,
+    isSmallViewport,
+    uiMode,
+    setUiMode,
+    toggleUiMode
+  }
 }

@@ -6,6 +6,8 @@ export default {
     exportMenu: 'Dışa Aktar',
     export: 'DXF\'e Dışa Aktar',
     exportImage: 'Görüntüye Dışa Aktar',
+    exportPdf: 'PDF\'e Dışa Aktar',
+    saveDxf: 'Çizimi Kaydet (DXF)',
     options: 'Seçenekler',
     about: 'Hakkında',
     quit: 'Çıkış'
@@ -928,7 +930,8 @@ export default {
       languageSelector: 'Dil Seçici',
       ribbon: 'Şerit',
       toolbar: 'Araç Çubuğu',
-      stats: 'İstatistikler'
+      stats: 'İstatistikler',
+      options: 'Seçenekler (Arka Plan ve Izgara)...'
     },
     cannoscale: {
       tooltip: 'Açıklama ölçeği (CANNOSCALE)'
@@ -971,6 +974,23 @@ export default {
       on: 'Kutupsal izlemeyi kapat',
       off: 'Kutupsal izlemeyi aç'
     },
+    grid: {
+      on: 'Çizim ızgarasını kapat (F7)',
+      off: 'Çizim ızgarasını aç (F7)',
+      spacingItem: 'Aralık: {value}',
+      styleLines: 'Çizgiler',
+      styleDots: 'Noktalar',
+      showInPaper: 'Kağıt alanında göster',
+      settings: 'Izgara Ayarları...'
+    },
+    bgColor: {
+      tooltip: 'Arka plan rengi',
+      modelSpace: 'Model',
+      paperSpace: 'Kağıt',
+      custom: 'Özel renk',
+      reset: 'Varsayılan',
+      moreOptions: 'Görünüm ve Izgara Seçenekleri...'
+    },
     theme: {
       dark: 'Açık temaya geç',
       light: 'Koyu temaya geç'
@@ -995,6 +1015,12 @@ export default {
         multipleEntitySelected: '{count} varlık seçildi',
         propValCopied: 'Özellik değeri kopyalandı',
         failedToCopyPropVal: 'Özellik değeri kopyalanamadı!'
+      },
+      blockActions: {
+        editAttributes: 'Öznitelikleri Düzenle',
+        editReference: 'Başvuruyu Düzenle',
+        editBlock: 'Blok Düzenle',
+        explode: 'Patlat'
       }
     },
     layerManager: {
@@ -1435,5 +1461,13 @@ export default {
       systemError: 'Sistem Hatası',
       systemInfo: 'Sistem Bilgisi'
     }
+  },
+  unsavedGuard: {
+    title: 'Kaydedilmemiş Değişiklikler',
+    message:
+      'Şimdi ayrılırsanız henüz indirilmemiş düzenlemeler kaybolabilir. Önce DXF olarak kaydedin veya düzenlemeye devam edin.',
+    saveDxf: 'DXF Olarak Kaydet ve Kal',
+    stay: 'Düzenlemeye Devam Et',
+    discardLeave: 'Kaydetmeden Ayrıl'
   }
 }

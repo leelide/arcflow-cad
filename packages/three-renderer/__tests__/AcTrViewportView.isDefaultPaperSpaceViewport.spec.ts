@@ -236,6 +236,25 @@ describe('AcTrViewportView.render frozen layers', () => {
     ).toThrow('render failed')
     expect(frozen.visible).toBe(true)
   })
+
+  it('matches frozenLayers case-insensitively via withFrozenLayersHidden', () => {
+    const parent = new AcTrBaseView(createMockRenderer(), 800, 600)
+    const scene = new THREE.Group()
+    const layerGroup = new THREE.Group()
+    layerGroup.name = 'WallLayer'
+    scene.add(layerGroup)
+
+    const source = createViewport(0)
+    source.frozenLayers = ['walllayer']
+    const view = new AcTrViewportView(parent, source, createMockRenderer())
+
+    let duringDraw = true
+    view.withFrozenLayersHidden(scene, () => {
+      duringDraw = layerGroup.visible
+    })
+    expect(duringDraw).toBe(false)
+    expect(layerGroup.visible).toBe(true)
+  })
 })
 
 describe('AcTrViewportView.isDefaultPaperSpaceViewport', () => {

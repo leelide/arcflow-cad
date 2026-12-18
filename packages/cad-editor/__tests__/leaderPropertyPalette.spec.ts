@@ -77,9 +77,9 @@ describe('Leader property locale messages (cad-viewer)', () => {
 
   it('keeps the English and Chinese leader wording distinct', () => {
     expect(enEntity.property.leader).toBe('Leader')
-    expect(zhEntity.property.leader).toBe('引线')
+    expect(zhEntity.property.leader).toBe('引線')
     expect(enEntity.enum.NoAnnotation).toBe('None')
-    expect(zhEntity.enum.NoAnnotation).toBe('无')
+    expect(zhEntity.enum.NoAnnotation).toBe('無')
   })
 })
 

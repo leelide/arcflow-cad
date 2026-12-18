@@ -6,6 +6,8 @@ export default {
     exportMenu: 'تصدير',
     export: 'تصدير إلى DXF',
     exportImage: 'تصدير إلى صورة',
+    exportPdf: 'تصدير إلى PDF',
+    saveDxf: 'حفظ الرسم (DXF)',
     options: 'خيارات',
     about: 'حول',
     quit: 'خروج'
@@ -876,7 +878,8 @@ export default {
       languageSelector: 'اختيار اللغة',
       ribbon: 'الشريط',
       toolbar: 'شريط الأدوات',
-      stats: 'الإحصائيات'
+      stats: 'الإحصائيات',
+      options: 'الخيارات (الخلفية والشبكة)...'
     },
     cannoscale: {
       tooltip: 'مقياس التعليقات التوضيحية (CANNOSCALE)'
@@ -919,6 +922,23 @@ export default {
       on: 'إيقاف التتبع القطبي',
       off: 'تشغيل التتبع القطبي'
     },
+    grid: {
+      on: 'إيقاف شبكة الرسم (F7)',
+      off: 'تشغيل شبكة الرسم (F7)',
+      spacingItem: 'التباعد: {value}',
+      styleLines: 'خطوط',
+      styleDots: 'نقاط',
+      showInPaper: 'إظهار في مساحة الورق',
+      settings: 'إعدادات الشبكة...'
+    },
+    bgColor: {
+      tooltip: 'لون خلفية منطقة الرسم',
+      modelSpace: 'النموذج',
+      paperSpace: 'الورق',
+      custom: 'لون مخصص',
+      reset: 'الافتراضي',
+      moreOptions: 'مزيد من خيارات العرض والشبكة...'
+    },
     theme: {
       dark: 'التبديل إلى الوضع الفاتح',
       light: 'التبديل إلى الوضع الداكن'
@@ -943,6 +963,12 @@ export default {
         multipleEntitySelected: 'تم تحديد {count} عنصر',
         propValCopied: 'تم نسخ قيمة الخاصية',
         failedToCopyPropVal: 'فشل نسخ قيمة الخاصية!'
+      },
+      blockActions: {
+        editAttributes: 'تعديل السمات',
+        editReference: 'تحرير المرجع',
+        editBlock: 'تحرير الكتلة',
+        explode: 'تفجير'
       }
     },
     layerManager: {
@@ -1384,5 +1410,13 @@ export default {
       systemError: 'خطأ النظام',
       systemInfo: 'معلومات النظام'
     }
+  },
+  unsavedGuard: {
+    title: 'تغييرات غير محفوظة',
+    message:
+      'قد يؤدي الخروج الآن إلى فقدان التعديلات التي لم يتم تنزيلها بعد. احفظ الملف بصيغة DXF أولاً أو واصل التعديل.',
+    saveDxf: 'حفظ DXF والبقاء',
+    stay: 'متابعة التعديل',
+    discardLeave: 'الخروج دون حفظ'
   }
 }

@@ -28,6 +28,10 @@ export {
   type AcApOpenDatabaseOptions
 } from './app/AcApOpenDatabaseOptions.js'
 export {
+  AcApSettingManager,
+  type AcApUiMode
+} from './app/AcApSettingManager.js'
+export {
   acedIsCompactUiLayout,
   ML_UI_COMPACT_MAX_WIDTH,
   ML_UI_COMPACT_MEDIA_QUERY,
@@ -91,3 +95,15 @@ export {
   type AcUiFileOpenSessionOptions,
   type AcUiFileOpenSessionResult
 } from './ui/AcUiFileOpenSession.js'
+export {
+  acapConsumeFileBuffer,
+  acapPreloadFileBuffer
+} from './app/acApPreloadedFileBuffer.js'
+export {
+  ACAP_MAX_AUTO_DRAFT_LENGTH,
+  acapClearDraft,
+  acapLoadLatestDraft,
+  acapNormalizeDraftFileName,
+  acapSaveDraft,
+  type AcApDraftRecord
+} from './app/AcApDraftRecovery.js'

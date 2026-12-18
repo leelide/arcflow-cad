@@ -208,6 +208,11 @@ function ribbonItem(
   }
 }
 
+/** Resolves a registered plugin localization key through AcApI18n. */
+export function mlTranslatePluginText(key: string): string {
+  return AcApI18n.t(key)
+}
+
 function itemLabel(item: AcApUiRibbonItem): string {
   if (item.label) return item.label
   if (item.labelKey) return AcApI18n.t(item.labelKey)

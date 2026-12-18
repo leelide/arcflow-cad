@@ -172,6 +172,14 @@ export class AcEditor {
   }
 
   /**
+   * Programmatically submits command-line / prompt text to the active prompt
+   * session or executes a command when idle.
+   */
+  submitPromptText(rawText: string): boolean {
+    return this._inputManager.submitPromptText(rawText)
+  }
+
+  /**
    * Programmatically cancels the currently active input prompt, if any.
    *
    * Delegates to {@link AcEdInputManager.cancelActiveInput}. Used by the

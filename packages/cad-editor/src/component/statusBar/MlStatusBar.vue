@@ -24,11 +24,24 @@
           >{{ posText }}</el-button
         >
         <ml-warning-button />
+        <el-tooltip
+          :content="t('main.statusBar.setting.tabletModeTooltip')"
+          :hide-after="0"
+        >
+          <el-button
+            class="ml-status-bar-tablet-toggle"
+            data-testid="statusbar-tablet-toggle"
+            @click="setUiMode('tablet')"
+          >
+            {{ t('main.statusBar.setting.tabletMode') }}
+          </el-button>
+        </el-tooltip>
         <ml-notification-button @click="toggleNotificationCenter" />
         <ml-theme-button
           :is-dark="props.isDark"
           :toggle-dark="props.toggleDark"
         />
+        <ml-bg-color-button />
         <ml-full-screen-button />
         <ml-point-style-button />
         <ml-canno-scale-button />
@@ -45,6 +58,7 @@
           off-color="var(--el-text-color-regular)"
         />
         <ml-polar-tracking-button />
+        <ml-grid-button />
         <ml-sys-var-toggle-button
           :sys-var-name="AcDbSystemVariables.LWDISPLAY"
           :on-icon="lineWidth"
@@ -74,10 +88,11 @@
 <script setup lang="ts">
 import {
   acapBlockEditSession,
-  AcApDocManager} from '@mlightcad/cad-simple-viewer'
+  AcApDocManager
+} from '@mlightcad/cad-simple-viewer'
 import { AcDbSystemVariables } from '@mlightcad/data-model'
 import { MlStatusBar } from '@mlightcad/ui-components'
-import { ElButton, ElButtonGroup } from 'element-plus'
+import { ElButton, ElButtonGroup, ElTooltip } from 'element-plus'
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
@@ -91,8 +106,10 @@ import {
 import { dynamicInput, lineWidth, orthoMode } from '../../svg'
 import { MlSysVarToggleButton } from '../common'
 import MlAnnoAllVisibleButton from './MlAnnoAllVisibleButton.vue'
+import MlBgColorButton from './MlBgColorButton.vue'
 import MlCannoScaleButton from './MlCannoScaleButton.vue'
 import MlFullScreenButton from './MlFullScreenButton.vue'
+import MlGridButton from './MlGridButton.vue'
 import MlLayoutTabs from './MlLayoutTabs.vue'
 import MlNotificationButton from './MlNotificationButton.vue'
 import MlOrbitModeButton from './MlOrbitModeButton.vue'
@@ -116,7 +133,7 @@ const { text: posText } = useCurrentPos(AcApDocManager.instance.curView)
 const features = useSettings()
 const systemVars = useSystemVars(AcApDocManager.instance)
 const { isDocumentOpening } = useDocument()
-const { isMobile, isMobileOrPad } = useIsMobile()
+const { isMobile, isMobileOrPad, setUiMode } = useIsMobile()
 const { t } = useI18n()
 const isBlockEditActive = ref(acapBlockEditSession.isActive)
 const syncBlockEditSession = () => {

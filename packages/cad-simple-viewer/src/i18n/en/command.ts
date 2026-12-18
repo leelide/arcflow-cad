@@ -924,6 +924,9 @@ export default {
     switchbg: {
       description: 'Toggles the drawing area background between white and black'
     },
+    grid: {
+      description: 'Displays a grid pattern of lines or dots and adjusts its spacing'
+    },
     readingmode: {
       description:
         'Toggles reading mode: black linework on a white canvas for easier review'

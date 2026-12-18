@@ -96,7 +96,7 @@ describe('AcExHtmlAccessGate', () => {
     const errorEl = document.getElementById('mlcad-access-error')
     const expiryEl = document.getElementById('mlcad-access-expiry')
     expect(errorEl?.hidden).toBe(false)
-    expect(errorEl?.textContent).toBe('密码错误，请重试。')
+    expect(errorEl?.textContent).toBe('密碼錯誤，請重試。')
     expect(expiryEl?.hidden).toBe(false)
     expect(expiryEl?.classList.contains('mlcad-expiry-countdown')).toBe(false)
     expect(expiryEl?.textContent).toContain('有效期至')

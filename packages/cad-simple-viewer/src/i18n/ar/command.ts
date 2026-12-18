@@ -870,6 +870,9 @@ export default {
     switchbg: {
       description: 'التبديل بين الخلفية البيضاء والسوداء لمنطقة الرسم'
     },
+    grid: {
+      description: 'يعرض شبكة الرسم ويضبط تباعدها'
+    },
     readingmode: {
       description:
         'تبديل وضع القراءة: خطوط سوداء على لوحة بيضاء لتسهيل المراجعة'

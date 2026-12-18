@@ -45,6 +45,8 @@ export interface AcEdMobileCommandChromeCallbacks {
   onCancel: () => void
   /** Keyword chip tap. */
   onKeyword: (globalName: string) => void
+  /** Submit typed numeric / coordinate value from the mobile keypad. */
+  onSubmitInput?: (value: string) => boolean
 }
 
 /** Session content pushed into {@link AcEdMobileCommandChrome.show}. */
@@ -57,6 +59,8 @@ export interface AcEdMobileCommandChromeState {
   allowNone: boolean
   /** When false, the metric row is hidden (typed-only numeric prompts). */
   showMetrics: boolean
+  /** Enables the compact CAD numeric pad toggle for distance/point/angle entry. */
+  allowNumericPad?: boolean
   /** Replace the metric row with a text field for {@link AcEdInputManager.getString}. */
   showStringInput?: boolean
   /** Initial value for the string field. */
@@ -118,6 +122,7 @@ export class AcEdMobileCommandChrome {
         prompt: state.prompt,
         allowNone: state.allowNone,
         showMetrics: state.showMetrics,
+        allowNumericPad: state.allowNumericPad,
         showStringInput: state.showStringInput,
         stringValue: state.stringValue,
         stringPlaceholder: state.stringPlaceholder,
@@ -130,7 +135,8 @@ export class AcEdMobileCommandChrome {
       {
         onConfirm: callbacks.onConfirm,
         onCancel: callbacks.onCancel,
-        onKeyword: callbacks.onKeyword
+        onKeyword: callbacks.onKeyword,
+        onSubmitInput: callbacks.onSubmitInput
       }
     )
   }
@@ -145,6 +151,7 @@ export class AcEdMobileCommandChrome {
       prompt: partial.prompt,
       allowNone: partial.allowNone,
       showMetrics: partial.showMetrics,
+      allowNumericPad: partial.allowNumericPad,
       showStringInput: partial.showStringInput,
       stringValue: partial.stringValue,
       stringPlaceholder: partial.stringPlaceholder,
@@ -221,6 +228,9 @@ function chromeLabels(): AcUiMobileSessionPanelLabels {
     help: t('main.mobileCommand.help'),
     back: t('main.mobileCommand.back'),
     collapse: t('main.mobileCommand.collapse'),
-    expand: t('main.mobileCommand.expand')
+    expand: t('main.mobileCommand.expand'),
+    numpad: t('main.mobileCommand.numpad'),
+    numpadPlaceholder: t('main.mobileCommand.numpadPlaceholder'),
+    send: t('main.mobileCommand.send')
   }
 }

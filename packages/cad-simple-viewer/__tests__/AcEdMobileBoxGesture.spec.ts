@@ -144,4 +144,89 @@ describe('acedAttachMobileBoxGesture', () => {
     jest.advanceTimersByTime(500)
     expect(onActivate).not.toHaveBeenCalled()
   })
+
+  it('triggers onDoubleTap for two quick nearby short taps only', () => {
+    const onTap = jest.fn()
+    const onDoubleTap = jest.fn()
+    dispose = acedAttachMobileBoxGesture({
+      element,
+      onActivate: jest.fn(),
+      onMove: jest.fn(),
+      onBoxEnd: jest.fn(),
+      onTap,
+      onDoubleTap
+    })
+
+    // First quick tap
+    dispatchPointer(element, 'pointerdown', {
+      pointerId: 3,
+      clientX: 50,
+      clientY: 60
+    })
+    dispatchPointer(window, 'pointerup', {
+      pointerId: 3,
+      clientX: 51,
+      clientY: 61
+    })
+    expect(onTap).toHaveBeenCalledTimes(1)
+    expect(onDoubleTap).not.toHaveBeenCalled()
+
+    // Second quick tap within 350ms and 24px
+    jest.advanceTimersByTime(150)
+    dispatchPointer(element, 'pointerdown', {
+      pointerId: 4,
+      clientX: 54,
+      clientY: 63
+    })
+    dispatchPointer(window, 'pointerup', {
+      pointerId: 4,
+      clientX: 54,
+      clientY: 63
+    })
+    expect(onTap).toHaveBeenCalledTimes(2)
+    expect(onDoubleTap).toHaveBeenCalledTimes(1)
+    expect(onDoubleTap).toHaveBeenCalledWith(54, 63)
+
+    // Third tap starts a fresh sequence, does not fire double-tap immediately
+    jest.advanceTimersByTime(100)
+    dispatchPointer(element, 'pointerdown', {
+      pointerId: 5,
+      clientX: 54,
+      clientY: 63
+    })
+    dispatchPointer(window, 'pointerup', {
+      pointerId: 5,
+      clientX: 54,
+      clientY: 63
+    })
+    expect(onDoubleTap).toHaveBeenCalledTimes(1)
+
+    // Far away tap (> 24px) does not count as double-tap
+    jest.advanceTimersByTime(100)
+    dispatchPointer(element, 'pointerdown', {
+      pointerId: 6,
+      clientX: 120,
+      clientY: 63
+    })
+    dispatchPointer(window, 'pointerup', {
+      pointerId: 6,
+      clientX: 120,
+      clientY: 63
+    })
+    expect(onDoubleTap).toHaveBeenCalledTimes(1)
+
+    // Slow second tap (> 350ms) does not count as double-tap
+    jest.advanceTimersByTime(400)
+    dispatchPointer(element, 'pointerdown', {
+      pointerId: 7,
+      clientX: 120,
+      clientY: 63
+    })
+    dispatchPointer(window, 'pointerup', {
+      pointerId: 7,
+      clientX: 120,
+      clientY: 63
+    })
+    expect(onDoubleTap).toHaveBeenCalledTimes(1)
+  })
 })

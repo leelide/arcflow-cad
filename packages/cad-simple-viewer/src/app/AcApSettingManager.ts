@@ -37,6 +37,12 @@ export type AcApFontMapping = Record<string, string>
 /** Rendering detail retained while the view is moving. */
 export type AcApNavigationQuality = 'performance' | 'balanced' | 'quality'
 
+/** Visual style of the drawing grid. */
+export type AcApGridStyle = 'lines' | 'dots'
+
+/** Preferred UI layout / interaction mode (`'auto'` follows device/viewport). */
+export type AcApUiMode = 'auto' | 'desktop' | 'tablet'
+
 /**
  * Configuration settings for the CAD application.
  *
@@ -101,6 +107,51 @@ export interface AcApSettings {
    * press still shows the magnifier loupe around the active sample.
    */
   useSimulatedMouseOnTouch: boolean
+  /**
+   * Custom 24-bit RGB (`0xRRGGBB`) background color for model space, or
+   * `null` to use the drawing / default color (`0x000000`).
+   */
+  modelSpaceBgColor: number | null
+  /**
+   * Custom 24-bit RGB (`0xRRGGBB`) background color for paper space sheets, or
+   * `null` to use the drawing / default color (`0xffffff`).
+   */
+  paperSpaceBgColor: number | null
+  /** Whether the drawing grid is displayed. */
+  gridEnabled: boolean
+  /** Primary grid spacing along X in drawing units. */
+  gridSpacingX: number
+  /** Primary grid spacing along Y in drawing units. */
+  gridSpacingY: number
+  /** Interval (in grid cells) between major grid lines. */
+  gridMajorInterval: number
+  /** Visual rendering style of the drawing grid. */
+  gridStyle: AcApGridStyle
+  /** Custom grid color (`0xRRGGBB`), or `null` for automatic contrast. */
+  gridColor: number | null
+  /** Whether the grid is also displayed in Paper Space layouts. */
+  gridShowInPaperSpace: boolean
+  /**
+   * UI workspace mode (`'auto'`, `'desktop'`, or `'tablet'`).
+   * `'tablet'` enables the clean touch/stylus workspace with Radial Disc.
+   */
+  uiMode: AcApUiMode
+  /** Whether the context-aware floating Radial Disc is shown in tablet mode. */
+  tabletRadialDiscEnabled: boolean
+  /**
+   * Whether multi-finger/double-tap tablet shortcut gestures (2-finger tap
+   * Undo, 3-finger tap Redo, double-tap empty canvas Zoom Extents) are active.
+   */
+  tabletGestureShortcuts: boolean
+  /**
+   * When true in tablet mode, touch fingers only pan/zoom while stylus (`pen`)
+   * handles drawing and selection.
+   */
+  tabletPenOnlyMode: boolean
+  /**
+   * Whether the backup command line is visible inside tablet mode.
+   */
+  tabletFallbackCommandLine: boolean
 }
 
 /**
@@ -130,6 +181,48 @@ export interface AcApSettingManagerConfigureOptions {
   storageKey?: string
 }
 
+const DEFAULT_TW_FONT_MAPPING: AcApFontMapping = {
+  pmingliu: 'simsun',
+  PMingLiU: 'simsun',
+  PMINGLIU: 'simsun',
+  'pmingliu.ttc': 'simsun',
+  新細明體: 'simsun',
+  mingliu: 'simsun',
+  MingLiU: 'simsun',
+  MINGLIU: 'simsun',
+  'mingliu.ttc': 'simsun',
+  細明體: 'simsun',
+  mingliu_hkscs: 'simsun',
+  'pmingliu-extb': 'simsun',
+  'mingliu-extb': 'simsun',
+  'dfkai-sb': 'simsun',
+  'DFKai-SB': 'simsun',
+  'DFKAI-SB': 'simsun',
+  標楷體: 'simsun',
+  kaiu: 'simsun',
+  KaiU: 'simsun',
+  'microsoft jhenghei': 'msyh',
+  'Microsoft JhengHei': 'msyh',
+  'microsoft jhenghei ui': 'msyh',
+  'Microsoft JhengHei UI': 'msyh',
+  microsoftjhenghei: 'msyh',
+  微軟正黑體: 'msyh',
+  正黑體: 'msyh',
+  chineset: 'chineset',
+  CHINESET: 'chineset',
+  'chineset.shx': 'chineset',
+  tpe: 'chineset',
+  TPE: 'chineset',
+  taipei: 'chineset',
+  TAIPEI: 'chineset',
+  taipeis: 'chineset',
+  taipeiw: 'chineset',
+  china: 'chineset',
+  CHINA: 'chineset',
+  chinesebig: 'chineset',
+  etcad: 'chineset'
+}
+
 /** Default values for all application settings */
 const DEFAULT_VALUES: AcApSettings = {
   isDebug: false,
@@ -145,7 +238,7 @@ const DEFAULT_VALUES: AcApSettings = {
   navigationQuality: 'quality',
   mouseBindings: acapDefaultMouseBindings(),
   touchNavigation3d: acapDefaultTouchNavigation3d(),
-  fontMapping: {},
+  fontMapping: { ...DEFAULT_TW_FONT_MAPPING },
   osnapModes: acdbOsnapModesToMask([
     AcDbOsnapMode.EndPoint,
     AcDbOsnapMode.MidPoint,
@@ -156,7 +249,49 @@ const DEFAULT_VALUES: AcApSettings = {
   ]),
   hideTouchPointTutorial: false,
   touchPointTutorialSnoozeDate: null,
-  useSimulatedMouseOnTouch: true
+  useSimulatedMouseOnTouch: true,
+  modelSpaceBgColor: null,
+  paperSpaceBgColor: null,
+  gridEnabled: false,
+  gridSpacingX: 10,
+  gridSpacingY: 10,
+  gridMajorInterval: 5,
+  gridStyle: 'lines',
+  gridColor: null,
+  gridShowInPaperSpace: false,
+  uiMode: 'auto',
+  tabletRadialDiscEnabled: true,
+  tabletGestureShortcuts: true,
+  tabletPenOnlyMode: false,
+  tabletFallbackCommandLine: false
+}
+
+function normalizeGridSpacingValue(value: unknown, fallback = 10): number {
+  const n = typeof value === 'number' ? value : Number(value)
+  if (!Number.isFinite(n) || n <= 0) return fallback
+  return Math.min(1e6, Math.max(1e-4, n))
+}
+
+function normalizeGridMajorIntervalValue(value: unknown, fallback = 5): number {
+  const n = typeof value === 'number' ? value : Number(value)
+  if (!Number.isFinite(n) || n < 1) return fallback
+  return Math.min(100, Math.max(1, Math.round(n)))
+}
+
+function normalizeGridStyleValue(value: unknown): AcApGridStyle {
+  return value === 'dots' ? 'dots' : 'lines'
+}
+
+function normalizeOptionalRgbColor(value: unknown): number | null {
+  if (value == null) return null
+  const n = typeof value === 'number' ? value : Number(value)
+  if (!Number.isFinite(n)) return null
+  return Math.trunc(n) & 0xffffff
+}
+
+function normalizeUiModeValue(value: unknown): AcApUiMode {
+  if (value === 'desktop' || value === 'tablet') return value
+  return 'auto'
 }
 
 /** Default localStorage key for persisting user preferences */
@@ -406,6 +541,13 @@ export class AcApSettingManager<T extends AcApSettings = AcApSettings> {
         didMigrate = true
       }
     }
+    if (migrated.uiMode !== undefined) {
+      const normalized = normalizeUiModeValue(migrated.uiMode)
+      if (migrated.uiMode !== normalized) {
+        migrated.uiMode = normalized
+        didMigrate = true
+      }
+    }
     if (didMigrate) {
       localStorage.setItem(
         AcApSettingManager._storageKey,
@@ -434,12 +576,19 @@ export class AcApSettingManager<T extends AcApSettings = AcApSettings> {
    * @returns A new effective settings object
    */
   private computeEffective(): T {
-    return {
+    const effective = {
       ...DEFAULT_VALUES,
       ...AcApSettingManager._defaults,
       ...this._user,
       ...this._session
     } as T
+    effective.fontMapping = {
+      ...DEFAULT_VALUES.fontMapping,
+      ...(AcApSettingManager._defaults.fontMapping ?? {}),
+      ...(this._user.fontMapping ?? {}),
+      ...(this._session.fontMapping ?? {})
+    }
+    return effective
   }
 
   /**
@@ -472,7 +621,19 @@ export class AcApSettingManager<T extends AcApSettings = AcApSettings> {
         ? (acapResolveMouseBindings(value) as T[K])
         : key === 'touchNavigation3d'
           ? (acapResolveTouchNavigation3d(value) as T[K])
-          : value
+          : key === 'gridSpacingX' || key === 'gridSpacingY'
+            ? (normalizeGridSpacingValue(value) as T[K])
+            : key === 'gridMajorInterval'
+              ? (normalizeGridMajorIntervalValue(value) as T[K])
+              : key === 'gridStyle'
+                ? (normalizeGridStyleValue(value) as T[K])
+                : key === 'modelSpaceBgColor' ||
+                    key === 'paperSpaceBgColor' ||
+                    key === 'gridColor'
+                  ? (normalizeOptionalRgbColor(value) as T[K])
+                  : key === 'uiMode'
+                    ? (normalizeUiModeValue(value) as T[K])
+                    : value
     const persist = options?.persist !== false
     this._session[key] = resolvedValue
     if (persist) {
@@ -815,6 +976,146 @@ export class AcApSettingManager<T extends AcApSettings = AcApSettings> {
    */
   set osnapModes(value: number) {
     this.set('osnapModes', value)
+  }
+
+  /** Gets custom model space background RGB color (`null` = default). */
+  get modelSpaceBgColor() {
+    return this.get('modelSpaceBgColor')
+  }
+
+  /** Sets custom model space background RGB color (`null` = default). */
+  set modelSpaceBgColor(value: number | null) {
+    this.set('modelSpaceBgColor', value)
+  }
+
+  /** Gets custom paper space background RGB color (`null` = default). */
+  get paperSpaceBgColor() {
+    return this.get('paperSpaceBgColor')
+  }
+
+  /** Sets custom paper space background RGB color (`null` = default). */
+  set paperSpaceBgColor(value: number | null) {
+    this.set('paperSpaceBgColor', value)
+  }
+
+  /** Gets whether the drawing grid is enabled. */
+  get gridEnabled() {
+    return this.get('gridEnabled')
+  }
+
+  /** Sets whether the drawing grid is enabled. */
+  set gridEnabled(value: boolean) {
+    this.set('gridEnabled', value)
+  }
+
+  /** Gets primary X spacing of the drawing grid. */
+  get gridSpacingX() {
+    return this.get('gridSpacingX')
+  }
+
+  /** Sets primary X spacing of the drawing grid. */
+  set gridSpacingX(value: number) {
+    this.set('gridSpacingX', value)
+  }
+
+  /** Gets primary Y spacing of the drawing grid. */
+  get gridSpacingY() {
+    return this.get('gridSpacingY')
+  }
+
+  /** Sets primary Y spacing of the drawing grid. */
+  set gridSpacingY(value: number) {
+    this.set('gridSpacingY', value)
+  }
+
+  /** Gets major grid line interval. */
+  get gridMajorInterval() {
+    return this.get('gridMajorInterval')
+  }
+
+  /** Sets major grid line interval. */
+  set gridMajorInterval(value: number) {
+    this.set('gridMajorInterval', value)
+  }
+
+  /** Gets grid display style (`'lines'` or `'dots'`). */
+  get gridStyle() {
+    return this.get('gridStyle')
+  }
+
+  /** Sets grid display style (`'lines'` or `'dots'`). */
+  set gridStyle(value: AcApGridStyle) {
+    this.set('gridStyle', value)
+  }
+
+  /** Gets custom grid RGB color (`null` = auto contrast). */
+  get gridColor() {
+    return this.get('gridColor')
+  }
+
+  /** Sets custom grid RGB color (`null` = auto contrast). */
+  set gridColor(value: number | null) {
+    this.set('gridColor', value)
+  }
+
+  /** Gets whether the grid is displayed in Paper Space layouts. */
+  get gridShowInPaperSpace() {
+    return this.get('gridShowInPaperSpace')
+  }
+
+  /** Sets whether the grid is displayed in Paper Space layouts. */
+  set gridShowInPaperSpace(value: boolean) {
+    this.set('gridShowInPaperSpace', value)
+  }
+
+  /** Gets preferred UI workspace mode (`'auto' | 'desktop' | 'tablet'`). */
+  get uiMode() {
+    return this.get('uiMode')
+  }
+
+  /** Sets preferred UI workspace mode (`'auto' | 'desktop' | 'tablet'`). */
+  set uiMode(value: AcApUiMode) {
+    this.set('uiMode', value)
+  }
+
+  /** Gets whether the floating Radial Disc is enabled in tablet mode. */
+  get tabletRadialDiscEnabled() {
+    return this.get('tabletRadialDiscEnabled')
+  }
+
+  /** Sets whether the floating Radial Disc is enabled in tablet mode. */
+  set tabletRadialDiscEnabled(value: boolean) {
+    this.set('tabletRadialDiscEnabled', value)
+  }
+
+  /** Gets whether multi-finger/double-tap tablet gestures are active. */
+  get tabletGestureShortcuts() {
+    return this.get('tabletGestureShortcuts')
+  }
+
+  /** Sets whether multi-finger/double-tap tablet gestures are active. */
+  set tabletGestureShortcuts(value: boolean) {
+    this.set('tabletGestureShortcuts', value)
+  }
+
+  /** Gets whether touch fingers only pan/zoom while stylus draws. */
+  get tabletPenOnlyMode() {
+    return this.get('tabletPenOnlyMode')
+  }
+
+  /** Sets whether touch fingers only pan/zoom while stylus draws. */
+  set tabletPenOnlyMode(value: boolean) {
+    this.set('tabletPenOnlyMode', value)
+  }
+
+  /** Gets whether the backup command line is open in tablet mode. */
+  get tabletFallbackCommandLine() {
+    return this.get('tabletFallbackCommandLine')
+  }
+
+  /** Sets whether the backup command line is open in tablet mode. */
+  set tabletFallbackCommandLine(value: boolean) {
+    this.set('tabletFallbackCommandLine', value)
   }
 
   /**

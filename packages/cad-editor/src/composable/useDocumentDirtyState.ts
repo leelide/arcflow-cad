@@ -1,0 +1,182 @@
+import {
+  acapClearDraft,
+  AcApDocManager,
+  acapSaveDraft,
+  eventBus
+} from '@mlightcad/cad-simple-viewer'
+import { computed, type ComputedRef, ref } from 'vue'
+
+import { useDocument } from './useDocument'
+
+export interface UseDocumentDirtyStateReturn {
+  /** Whether the active drawing has edits that have not been exported/saved yet. */
+  hasUnsavedChanges: ComputedRef<boolean>
+  /** Immediately writes a local DXF draft snapshot to IndexedDB when dirty. */
+  flushDraftBackup: () => Promise<boolean>
+  /** Marks the active drawing clean (e.g., after an explicit save). */
+  markDocumentSaved: () => void
+}
+
+const DEFAULT_AUTOSAVE_DEBOUNCE_MS = 2500
+const SLOW_AUTOSAVE_DEBOUNCE_MS = 10_000
+const SLOW_SERIALIZE_THRESHOLD_MS = 250
+
+const mutationVersion = ref(0)
+const savedMutationVersion = ref(0)
+const hasUnsavedChanges = computed(
+  () => mutationVersion.value !== savedMutationVersion.value
+)
+
+let boundManager: AcApDocManager | null = null
+let retryTimer: ReturnType<typeof setInterval> | undefined
+let retryCount = 0
+let autoSaveTimer: ReturnType<typeof setTimeout> | undefined
+let autoSaveDebounceMs = DEFAULT_AUTOSAVE_DEBOUNCE_MS
+let docListenersAttached = false
+
+const clearAutoSaveTimer = () => {
+  if (autoSaveTimer != null) {
+    clearTimeout(autoSaveTimer)
+    autoSaveTimer = undefined
+  }
+}
+
+async function flushDraftBackup(): Promise<boolean> {
+  clearAutoSaveTimer()
+  if (!hasUnsavedChanges.value) return false
+
+  let manager: AcApDocManager | undefined
+  try {
+    manager = AcApDocManager.instance
+  } catch {
+    return false
+  }
+  const doc = manager?.curDocument
+  if (!doc?.database) return false
+
+  try {
+    const start = performance.now()
+    const dxfContent = doc.database.dxfOut(undefined, 6)
+    const elapsed = performance.now() - start
+    autoSaveDebounceMs =
+      elapsed > SLOW_SERIALIZE_THRESHOLD_MS
+        ? SLOW_AUTOSAVE_DEBOUNCE_MS
+        : DEFAULT_AUTOSAVE_DEBOUNCE_MS
+    return await acapSaveDraft({
+      fileName: doc.fileName || doc.docTitle,
+      dxfContent
+    })
+  } catch {
+    return false
+  }
+}
+
+function markDocumentSaved() {
+  clearAutoSaveTimer()
+  savedMutationVersion.value = mutationVersion.value
+  autoSaveDebounceMs = DEFAULT_AUTOSAVE_DEBOUNCE_MS
+  void acapClearDraft()
+}
+
+function scheduleAutoSaveDraft() {
+  clearAutoSaveTimer()
+  if (!hasUnsavedChanges.value) return
+  autoSaveTimer = setTimeout(() => {
+    autoSaveTimer = undefined
+    void flushDraftBackup()
+  }, autoSaveDebounceMs)
+}
+
+function onDrawingEdited() {
+  const { isDocumentOpening } = useDocument()
+  if (isDocumentOpening.value) return
+  mutationVersion.value++
+  scheduleAutoSaveDraft()
+}
+
+function onDocumentActivated() {
+  clearAutoSaveTimer()
+  mutationVersion.value = 0
+  savedMutationVersion.value = 0
+  autoSaveDebounceMs = DEFAULT_AUTOSAVE_DEBOUNCE_MS
+}
+
+function onVisibilityOrPageHide() {
+  if (
+    typeof document !== 'undefined' &&
+    document.visibilityState === 'hidden' &&
+    hasUnsavedChanges.value
+  ) {
+    void flushDraftBackup()
+  }
+}
+
+function onPageHide() {
+  if (hasUnsavedChanges.value) {
+    void flushDraftBackup()
+  }
+}
+
+function stopRetry() {
+  if (retryTimer != null) {
+    clearInterval(retryTimer)
+    retryTimer = undefined
+    retryCount = 0
+  }
+}
+
+function tryBind(): boolean {
+  let manager: AcApDocManager
+  try {
+    manager = AcApDocManager.instance
+  } catch {
+    return false
+  }
+
+  if (!docListenersAttached) {
+    eventBus.on('session-db-edit-committed', onDrawingEdited)
+    eventBus.on('undo-stack-changed', onDrawingEdited)
+    eventBus.on('document-saved', markDocumentSaved)
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', onVisibilityOrPageHide)
+    }
+    if (typeof window !== 'undefined') {
+      window.addEventListener('pagehide', onPageHide)
+    }
+    docListenersAttached = true
+  }
+
+  if (boundManager !== manager) {
+    boundManager?.events.documentActivated.removeEventListener(
+      onDocumentActivated
+    )
+    boundManager = manager
+    manager.events.documentActivated.addEventListener(onDocumentActivated)
+  }
+
+  stopRetry()
+  return true
+}
+
+function ensureBound() {
+  if (tryBind() || retryTimer != null) return
+  retryTimer = setInterval(() => {
+    retryCount++
+    if (tryBind() || retryCount >= 100) {
+      stopRetry()
+    }
+  }, 50)
+}
+
+/**
+ * Tracks whether the active CAD drawing has unsaved modifications and
+ * automatically backs up recoverable DXF drafts in IndexedDB.
+ */
+export function useDocumentDirtyState(): UseDocumentDirtyStateReturn {
+  ensureBound()
+  return {
+    hasUnsavedChanges,
+    flushDraftBackup,
+    markDocumentSaved
+  }
+}

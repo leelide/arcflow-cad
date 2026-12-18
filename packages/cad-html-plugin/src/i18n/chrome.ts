@@ -8,7 +8,7 @@ import { htmlExportDialogCopy } from './exportDialog.js'
 /** File → Export label for HTML export. */
 export const htmlExportLabel: Record<AcApLocale, string> = {
   en: 'Export to HTML',
-  zh: '导出为 HTML',
+  zh: '匯出為 HTML',
   ja: 'HTML に書き出し',
   ko: 'HTML로 내보내기',
   tr: 'HTML\'e Dışa Aktar',

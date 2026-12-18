@@ -111,6 +111,40 @@
       </section>
 
       <section class="option-card option-card--wide">
+        <h2>{{ t('example.fileUpload.groupTablet') }}</h2>
+        <div class="option-fields">
+          <PillChoices
+            :label="t('example.fileUpload.workspaceMode')"
+            :model-value="features.uiMode"
+            :options="workspaceModes"
+            @update:model-value="setWorkspaceMode"
+          />
+          <div class="switch-grid">
+            <div
+              v-for="item in tabletToggles"
+              :key="item.key"
+              class="switch-row"
+            >
+              <div class="switch-copy">
+                <span :id="`landing-tablet-${item.key}`">{{ item.label }}</span>
+                <p class="option-hint">{{ item.hint }}</p>
+              </div>
+              <button
+                type="button"
+                class="switch"
+                role="switch"
+                :aria-checked="features[item.key]"
+                :aria-labelledby="`landing-tablet-${item.key}`"
+                @click="toggleTabletFlag(item.key)"
+              >
+                <span class="switch-knob"></span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="option-card option-card--wide">
         <h2>{{ t('example.fileUpload.groupInterface') }}</h2>
         <div class="switch-grid">
           <div
@@ -181,6 +215,7 @@ import { useLocale, useSettings } from '@mlightcad/cad-editor'
 import {
   AcApOpenViewMode,
   AcApSettingManager,
+  type AcApUiMode,
   AcEdOpenMode,
   AcUiMouseBindingsPanel
 } from '@mlightcad/cad-simple-viewer'
@@ -209,6 +244,11 @@ type FlagKey =
   | 'isShowShortCutToolbar'
   | 'isShowViewCubeCompass'
   | 'isShowStats'
+
+type TabletFlagKey =
+  | 'tabletRadialDiscEnabled'
+  | 'tabletGestureShortcuts'
+  | 'tabletPenOnlyMode'
 
 const preferences = defineModel<OpenPreferences>({ required: true })
 
@@ -299,6 +339,16 @@ function toggleEntityInfo() {
 }
 
 function toggleFlag(key: FlagKey) {
+  AcApSettingManager.instance.toggle(key)
+}
+
+function setWorkspaceMode(value: string | number | boolean) {
+  if (value === 'auto' || value === 'desktop' || value === 'tablet') {
+    AcApSettingManager.instance.uiMode = value as AcApUiMode
+  }
+}
+
+function toggleTabletFlag(key: TabletFlagKey) {
   AcApSettingManager.instance.toggle(key)
 }
 
@@ -510,6 +560,42 @@ const simulatedMouseOptions = computed(() => [
     value: false,
     label: t('example.fileUpload.simulatedMouseOff'),
     description: t('example.fileUpload.simulatedMouseHint')
+  }
+])
+
+const workspaceModes = computed(() => [
+  {
+    value: 'auto' as const,
+    label: t('example.fileUpload.workspaceAuto'),
+    description: t('example.fileUpload.workspaceAutoHint')
+  },
+  {
+    value: 'desktop' as const,
+    label: t('example.fileUpload.workspaceDesktop'),
+    description: t('example.fileUpload.workspaceDesktopHint')
+  },
+  {
+    value: 'tablet' as const,
+    label: t('example.fileUpload.workspaceTablet'),
+    description: t('example.fileUpload.workspaceTabletHint')
+  }
+])
+
+const tabletToggles = computed(() => [
+  {
+    key: 'tabletRadialDiscEnabled' as const,
+    label: t('example.fileUpload.tabletRadialDisc'),
+    hint: t('example.fileUpload.tabletRadialDiscHint')
+  },
+  {
+    key: 'tabletGestureShortcuts' as const,
+    label: t('example.fileUpload.tabletGestures'),
+    hint: t('example.fileUpload.tabletGesturesHint')
+  },
+  {
+    key: 'tabletPenOnlyMode' as const,
+    label: t('example.fileUpload.tabletPenOnly'),
+    hint: t('example.fileUpload.tabletPenOnlyHint')
   }
 ])
 

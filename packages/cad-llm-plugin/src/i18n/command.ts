@@ -11,7 +11,7 @@ export const llmCommandDescriptions = {
     llmsettings: 'Opens the AI model settings'
   },
   zh: {
-    llmsettings: '打开 AI 模型设置'
+    llmsettings: '開啟 AI 模型設定'
   },
   ja: {
     llmsettings: 'AI モデル設定を開きます'

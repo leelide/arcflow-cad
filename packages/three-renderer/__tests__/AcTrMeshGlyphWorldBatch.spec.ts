@@ -606,3 +606,75 @@ describe('AcTrMeshGlyphWorldBatch highlight after source rebuild', () => {
     material.dispose()
   })
 })
+
+describe('AcTrMeshGlyphWorldBatch.repaintForegroundMaterials', () => {
+  it('repaints flushed and queued foreground glyph materials without altering explicit colors', async () => {
+    const { setMaterialMetadata } = await import(
+      '../src/style/AcTrMaterialMetadata'
+    )
+    const batch = new AcTrMeshGlyphWorldBatch()
+    const geometry = new THREE.BoxGeometry(1, 1, 1)
+    const fgMaterial = new THREE.MeshBasicMaterial({ color: 0xffffff })
+    setMaterialMetadata(fgMaterial, { isForeground: true })
+    const redMaterial = new THREE.MeshBasicMaterial({ color: 0xff0000 })
+    setMaterialMetadata(redMaterial, { isForeground: false })
+
+    const at = (x: number) =>
+      new Float32Array(new THREE.Matrix4().makeTranslation(x, 0, 0).elements)
+
+    batch.enqueue([at(0)], geometry, fgMaterial, {
+      objectId: 'FG_FLUSHED',
+      layerName: '0'
+    })
+    batch.enqueue([at(5)], geometry, redMaterial, {
+      objectId: 'RED_FLUSHED',
+      layerName: 'RED'
+    })
+
+    const root = new THREE.Group()
+    batch.flush(root)
+
+    // Queued after first flush, flushed after repaintForegroundMaterials
+    batch.enqueue([at(10)], geometry, fgMaterial, {
+      objectId: 'FG_QUEUED',
+      layerName: '0'
+    })
+
+    const updated = batch.repaintForegroundMaterials(0x000000)
+    expect(updated).toBe(1)
+
+    batch.flush(root)
+
+    const colorsByLayer = new Map<string, number>()
+    root.traverse(obj => {
+      const mesh = obj as THREE.InstancedMesh
+      if (!mesh.isInstancedMesh) return
+      const mat = mesh.material as THREE.MeshBasicMaterial
+      // Two meshes share meshGlyph:0 -> both should now be black
+      if (mesh.name === 'meshGlyph:0') {
+        expect(mat.color.getHex()).toBe(0x000000)
+      }
+      colorsByLayer.set(mesh.name, mat.color.getHex())
+    })
+    expect(colorsByLayer.get('meshGlyph:0')).toBe(0x000000)
+    expect(colorsByLayer.get('meshGlyph:RED')).toBe(0xff0000)
+
+    // Compare / reading mode swap keeps updated original foreground for restore
+    batch.setCompareDisplayColors({ enabled: true, baseColor: 0x333333 })
+    batch.repaintForegroundMaterials(0xffffff)
+    batch.setCompareDisplayColors({ enabled: false })
+    root.traverse(obj => {
+      const mesh = obj as THREE.InstancedMesh
+      if (mesh.isInstancedMesh && mesh.name === 'meshGlyph:0') {
+        expect((mesh.material as THREE.MeshBasicMaterial).color.getHex()).toBe(
+          0xffffff
+        )
+      }
+    })
+
+    batch.dispose()
+    geometry.dispose()
+    fgMaterial.dispose()
+    redMaterial.dispose()
+  })
+})

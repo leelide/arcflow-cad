@@ -12,12 +12,13 @@ export default {
 
   example: {
     fileUpload: {
-      productMark: 'M',
-      productName: 'MLightCAD',
-      productAccent: 'Editor',
+      productMark: 'AF',
+      productName: 'ArcFlow',
+      productAccent: 'CAD',
       versionTag: 'v{version}',
-      title: 'Open DWG and DXF drawings in the browser',
-      subtitle: 'Local parsing — no CAD server required',
+      title: 'Fluid DWG & DXF Dual-Mode CAD Workspace',
+      subtitle:
+        'Local high-speed parsing & rendering with instant Desktop & Tablet mode switching',
       fontCdnNotice:
         'If you are in a country or region with network access restrictions, please turn on a VPN. Default font files are hosted on GitHub; when access is limited they load very slowly, which can make opening drawings slow or cause text not to display correctly.',
       newDrawing: 'New Drawing',
@@ -26,12 +27,10 @@ export default {
       browse: 'browse',
 
       language: 'Language',
-      website: 'Official Website',
-      docs: 'Documentation',
-      github: 'GitHub',
-      copyright: '© MLightCAD',
+      github: 'Open-Source Core (MLightCAD)',
+      copyright: '© ArcFlow · Powered by open-source MLightCAD (MIT)',
 
-      tagline: 'Built for CAD developers',
+      tagline: 'Desktop precision · Tablet fluidity',
       navLabel: 'Primary',
       navHome: 'Home',
       navOptions: 'Options',
@@ -40,6 +39,11 @@ export default {
       openDrawing: 'Open Drawing...',
       recentTitle: 'Recent',
       recentEmpty: 'No drawings have been opened yet',
+      draftFoundTitle: 'Unsaved local draft found: {fileName}',
+      draftSavedAt: 'Auto-saved at {time}',
+      draftRecover: 'Restore & Continue Editing',
+      draftDownload: 'Download Backup (.dxf)',
+      draftDiscard: 'Discard Draft',
       recentClear: 'Clear',
       recentLocal: 'On this device',
       recentRemove: 'Remove from list',
@@ -49,6 +53,23 @@ export default {
       groupDisplay: 'Display',
       groupPerformance: 'Performance',
       groupInterface: 'Interface',
+      groupTablet: 'Tablet & Gestures',
+      workspaceMode: 'Workspace mode',
+      workspaceAuto: 'Auto',
+      workspaceAutoHint: 'Follow device and screen size',
+      workspaceDesktop: 'Desktop',
+      workspaceDesktopHint: 'Full Ribbon & keyboard-first UI',
+      workspaceTablet: 'Tablet',
+      workspaceTabletHint: 'Clean canvas, radial disc & gestures',
+      tabletRadialDisc: 'Floating radial disc',
+      tabletRadialDiscHint:
+        'Context-aware quick wheel (switches between selection & idle tools)',
+      tabletGestures: 'Touch shortcut gestures',
+      tabletGesturesHint:
+        'Two-finger tap Undo, three-finger tap Redo, double-tap empty canvas Zoom Extents',
+      tabletPenOnly: 'Pen-only drawing guard',
+      tabletPenOnlyHint:
+        'Fingers pan and zoom only; stylus handles drawing and picking',
       groupMouse: 'Mouse',
       groupOsnap: 'Object snap',
       optionsLead: 'These settings apply the next time a drawing opens.',

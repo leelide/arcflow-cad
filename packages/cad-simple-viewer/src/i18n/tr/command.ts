@@ -942,6 +942,9 @@ export default {
     switchbg: {
       description: 'Çizim alanı arka planını beyaz ve siyah arasında değiştirir'
     },
+    grid: {
+      description: 'Çizim ızgarası görünümünü ve aralığını ayarlar'
+    },
     readingmode: {
       description:
         'Okuma modunu açar/kapatır: daha kolay inceleme için beyaz tuval üzerinde siyah çizgiler'

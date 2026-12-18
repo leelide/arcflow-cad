@@ -21,7 +21,7 @@ describe('script examples', () => {
   it('matches a localized description and the script source', () => {
     const copy = scriptExampleCopyByLocale.zh
     expect(
-      filterScriptExamples(SCRIPT_EXAMPLES, copy, '圆最多').map(item => item.id)
+      filterScriptExamples(SCRIPT_EXAMPLES, copy, '圓最多').map(item => item.id)
     ).toEqual(['circlesByLayer'])
     expect(
       filterScriptExamples(SCRIPT_EXAMPLES, copy, 'drawCircle').map(

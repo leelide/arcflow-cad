@@ -160,14 +160,14 @@ describe('entity property palette i18n (data-model inspector props)', () => {
 
   it('keeps English and Chinese wording distinct for new groups', () => {
     expect(enEntity.property.viewport).toBe('Viewport')
-    expect(zhEntity.property.viewport).toBe('视口')
+    expect(zhEntity.property.viewport).toBe('視埠')
     expect(enEntity.property.mline).toBe('Multiline')
-    expect(zhEntity.property.mline).toBe('多线')
+    expect(zhEntity.property.mline).toBe('複線')
     expect(enEntity.property.proxy).toBe('Proxy')
     expect(zhEntity.property.proxy).toBe('代理')
     expect(enEntity.enum.NoneContent).toBe('None')
-    expect(zhEntity.enum.NoneContent).toBe('无')
+    expect(zhEntity.enum.NoneContent).toBe('無')
     expect(enEntity.entityName.MLeader).toBe('Multileader')
-    expect(zhEntity.entityName.MLeader).toBe('多重引线')
+    expect(zhEntity.entityName.MLeader).toBe('多重引線')
   })
 })
