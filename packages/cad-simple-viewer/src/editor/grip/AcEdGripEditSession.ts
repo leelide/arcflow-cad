@@ -37,8 +37,22 @@ export class AcEdGripEditSession {
   private readonly _osnapMarkerManager: AcEdMarkerManager
   private readonly _mouseButton: number
 
+  private _finished = false
+
   private _boundMouseMove = (e: MouseEvent) => this.onMouseMove(e)
   private _boundMouseUp = (e: MouseEvent) => this.onMouseUp(e)
+  private _boundPointerMove = (e: PointerEvent) => {
+    if (e.pointerType === 'mouse') return
+    this.onMouseMove(e)
+  }
+  private _boundPointerUp = (e: PointerEvent) => {
+    if (e.pointerType === 'mouse') return
+    this.commitAt(e)
+  }
+  private _boundPointerCancel = (e: PointerEvent) => {
+    if (e.pointerType === 'mouse') return
+    this.cancel()
+  }
   private _boundKeyDown = (e: KeyboardEvent) => this.onKeyDown(e)
 
   constructor(
@@ -63,6 +77,9 @@ export class AcEdGripEditSession {
 
     document.addEventListener('mousemove', this._boundMouseMove)
     document.addEventListener('mouseup', this._boundMouseUp)
+    document.addEventListener('pointermove', this._boundPointerMove)
+    document.addEventListener('pointerup', this._boundPointerUp)
+    document.addEventListener('pointercancel', this._boundPointerCancel)
     document.addEventListener('keydown', this._boundKeyDown)
   }
 
@@ -78,6 +95,11 @@ export class AcEdGripEditSession {
 
   private onMouseUp(e: MouseEvent) {
     if (e.button !== this._mouseButton) return
+    this.commitAt(e)
+  }
+
+  private commitAt(e: MouseEvent) {
+    if (this._finished) return
     const wcs = this.resolveWcs(e)
     const offset = this._jig.computeOffset(wcs)
     const db = this._entity.database
@@ -114,11 +136,16 @@ export class AcEdGripEditSession {
   }
 
   private finish() {
+    if (this._finished) return
+    this._finished = true
     this._jig.end()
     this._osnapMarkerManager.clear()
     this._view.osnapResolver.clearAcquiredCenters()
     document.removeEventListener('mousemove', this._boundMouseMove)
     document.removeEventListener('mouseup', this._boundMouseUp)
+    document.removeEventListener('pointermove', this._boundPointerMove)
+    document.removeEventListener('pointerup', this._boundPointerUp)
+    document.removeEventListener('pointercancel', this._boundPointerCancel)
     document.removeEventListener('keydown', this._boundKeyDown)
     this._onEnd()
   }

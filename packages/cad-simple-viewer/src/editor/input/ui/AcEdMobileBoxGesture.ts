@@ -52,8 +52,8 @@ export interface AcEdMobileBoxGestureHost {
   clickThresholdPx?: number
 }
 
-const DOUBLE_TAP_MAX_DELAY_MS = 350
-const DOUBLE_TAP_MAX_DISTANCE_PX = 24
+const DOUBLE_TAP_MAX_DELAY_MS = 260
+const DOUBLE_TAP_MAX_DISTANCE_PX = 16
 
 /**
  * Attaches a mobile long-press → drag → release box gesture to `host.element`.
@@ -122,14 +122,14 @@ export function acedAttachMobileBoxGesture(
       startClientY = session.y
       acedClearDomSelection()
       host.setNavigationEnabled?.(false)
+      capturePointerId = e.pointerId
+      try {
+        host.element.setPointerCapture(e.pointerId)
+      } catch {
+        capturePointerId = null
+      }
       host.onActivate(session.x, session.y)
     })
-    capturePointerId = e.pointerId
-    try {
-      host.element.setPointerCapture(e.pointerId)
-    } catch {
-      capturePointerId = null
-    }
   }
 
   const applyMove = (clientX: number, clientY: number) => {

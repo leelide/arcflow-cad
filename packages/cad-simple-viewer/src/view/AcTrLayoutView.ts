@@ -244,6 +244,10 @@ export class AcTrLayoutView extends AcTrBaseView {
 
   /** Applies current touch settings before a gesture reaches OrbitControls. */
   configureTouchDown(): void {
+    // Keep touch pinch 1:1 with finger spread (desktop wheel uses zoomSpeed = 5).
+    this._cameraControls.zoomSpeed = 1.0
+    this._cameraControls.panSpeed = 0.85
+    this._cameraControls.rotateSpeed = 0.75
     if (this._orbitCommandSession) {
       this._cameraControls.touches = {
         ONE: THREE.TOUCH.ROTATE,
@@ -269,6 +273,13 @@ export class AcTrLayoutView extends AcTrBaseView {
     }
   }
 
+  /** Restores snappy mouse-wheel zoom speed after touch interactions. */
+  configureWheelZoomSpeed(): void {
+    this._cameraControls.zoomSpeed = 5
+    this._cameraControls.panSpeed = 1
+    this._cameraControls.rotateSpeed = 1
+  }
+
   /**
    * Selects the OrbitControls action before a mouse pointer-down reaches it.
    *
@@ -285,6 +296,9 @@ export class AcTrLayoutView extends AcTrBaseView {
     options?: { canOrbit?: boolean; pivot?: AcGePoint3dLike }
   ): void {
     const controls = this._cameraControls
+    controls.zoomSpeed = 5
+    controls.panSpeed = 1
+    controls.rotateSpeed = 1
     // 3DORBIT session: left = constrained orbit, middle = pan (AutoCAD).
     if (this._orbitCommandSession) {
       controls.mouseButtons = {}

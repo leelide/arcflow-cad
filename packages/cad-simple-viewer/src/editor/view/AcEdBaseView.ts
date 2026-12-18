@@ -382,21 +382,23 @@ export abstract class AcEdBaseView {
     this._canvas.addEventListener('mouseleave', () => this.clearCursorPos(), {
       signal: domSignal
     })
-    // Touch does not fire `mousemove`. Keep cursor (and therefore the next
-    // point-prompt preview) in sync with the finger, otherwise `curMousePos`
-    // stays at canvas (0, 0) — the top-left of the view. Mouse already has
-    // `mousemove`; do not also handle pointer events or hover runs twice.
+    // Touch and stylus pointers update cursor directly; skip duplicate
+    // compatibility mousemove right after a pen event.
     this._canvas.addEventListener(
       'pointerdown',
       event => {
-        if (event.pointerType === 'touch') this.onMouseMove(event)
+        if (event.pointerType === 'touch' || event.pointerType === 'pen') {
+          this.onMouseMove(event)
+        }
       },
       { signal: domSignal }
     )
     this._canvas.addEventListener(
       'pointermove',
       event => {
-        if (event.pointerType === 'touch') this.onMouseMove(event)
+        if (event.pointerType === 'touch' || event.pointerType === 'pen') {
+          this.onMouseMove(event)
+        }
       },
       { signal: domSignal }
     )

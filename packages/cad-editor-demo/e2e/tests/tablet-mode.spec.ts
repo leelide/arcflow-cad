@@ -24,6 +24,25 @@ test.describe('ArcFlow Landing & Tablet Mode', () => {
       page.getByText('Fluid DWG & DXF Dual-Mode CAD Workspace')
     ).toBeVisible()
 
+    // Installable PWA metadata & manifest resolve cleanly
+    await expect(page.locator('link[rel="manifest"]')).toHaveAttribute(
+      'href',
+      './manifest.webmanifest'
+    )
+    const manifestStatus = await page.evaluate(async () => {
+      const res = await fetch('./manifest.webmanifest')
+      const body = (await res.json()) as {
+        display?: string
+        icons?: Array<{ src: string }>
+      }
+      return { ok: res.ok, display: body.display, icons: body.icons?.length ?? 0 }
+    })
+    expect(manifestStatus).toEqual({
+      ok: true,
+      display: 'standalone',
+      icons: 3
+    })
+
     // Only English & Traditional Chinese locales exposed on landing page
     const langSelect = page.locator('.lang-switch select, .lang-select')
     if ((await langSelect.count()) > 0) {
@@ -88,13 +107,158 @@ test.describe('ArcFlow Landing & Tablet Mode', () => {
       }
     })
     await expect(hub).toHaveAttribute('data-disc-mode', 'selection')
-    await expect(page.locator('.ml-tablet-selection-chip')).toBeVisible()
+    const deselectChip = page.getByTestId('tablet-deselect-chip')
+    await expect(deselectChip).toBeVisible()
+
+    // 1-tap deselect chip clears selection cleanly
+    await deselectChip.click()
+    await expect(hub).toHaveAttribute('data-disc-mode', 'draw')
+    await expect(deselectChip).toHaveCount(0)
+
+    // Pen (stylus) tap selects on entity and deselects on empty canvas
+    const canvas = page.locator('.ml-cad-container canvas').first()
+    const box = await canvas.boundingBox()
+    if (!box) throw new Error('Canvas bounding box is unavailable')
+    const centerX = box.x + box.width * 0.5
+    const centerY = box.y + box.height * 0.5
+    const emptyX = box.x + 80
+    const emptyY = box.y + 120
+
+    await page.evaluate(
+      ({ x, y }) => {
+        const c = document.querySelector('.ml-cad-container canvas')
+        if (!c) return
+        c.dispatchEvent(
+          new PointerEvent('pointerdown', {
+            bubbles: true,
+            cancelable: true,
+            pointerId: 101,
+            pointerType: 'pen',
+            button: 0,
+            buttons: 1,
+            clientX: x,
+            clientY: y
+          })
+        )
+        window.dispatchEvent(
+          new PointerEvent('pointerup', {
+            bubbles: true,
+            cancelable: true,
+            pointerId: 101,
+            pointerType: 'pen',
+            button: 0,
+            buttons: 0,
+            clientX: x,
+            clientY: y
+          })
+        )
+      },
+      { x: centerX, y: centerY }
+    )
+    await expect(hub).toHaveAttribute('data-disc-mode', 'selection')
+
+    // Tap empty canvas with pen clears selection
+    await page.evaluate(
+      ({ x, y }) => {
+        const c = document.querySelector('.ml-cad-container canvas')
+        if (!c) return
+        c.dispatchEvent(
+          new PointerEvent('pointerdown', {
+            bubbles: true,
+            cancelable: true,
+            pointerId: 102,
+            pointerType: 'pen',
+            button: 0,
+            buttons: 1,
+            clientX: x,
+            clientY: y
+          })
+        )
+        window.dispatchEvent(
+          new PointerEvent('pointerup', {
+            bubbles: true,
+            cancelable: true,
+            pointerId: 102,
+            pointerType: 'pen',
+            button: 0,
+            buttons: 0,
+            clientX: x,
+            clientY: y
+          })
+        )
+      },
+      { x: emptyX, y: emptyY }
+    )
+    await expect(hub).toHaveAttribute('data-disc-mode', 'draw')
+
+    // Compact layout trigger stays narrow (single pill instead of wide strip)
+    const layoutTrigger = page.getByTestId('tablet-layout-trigger')
+    if ((await layoutTrigger.count()) > 0) {
+      const triggerBox = await layoutTrigger.boundingBox()
+      expect(triggerBox?.width ?? 0).toBeLessThanOrEqual(160)
+      await layoutTrigger.click()
+      await expect(page.locator('.ml-tablet-layout-popover')).toBeVisible()
+      await page.locator('.ml-tablet-layout-option').first().click()
+      await expect(page.locator('.ml-tablet-layout-popover')).toHaveCount(0)
+    }
+
+    // Touch pinch zoomSpeed stays calm (1.0) vs wheel speed (5.0)
+    const touchZoomSpeed = await page.evaluate(() => {
+      const manager = (
+        window as Window & { AcApDocManager: typeof AcApDocManager }
+      ).AcApDocManager.instance
+      const c = document.querySelector('.ml-cad-container canvas')
+      c?.dispatchEvent(
+        new PointerEvent('pointerdown', {
+          bubbles: true,
+          cancelable: true,
+          pointerId: 201,
+          pointerType: 'touch',
+          button: 0,
+          clientX: 200,
+          clientY: 200
+        })
+      )
+      window.dispatchEvent(
+        new PointerEvent('pointerup', {
+          bubbles: true,
+          cancelable: true,
+          pointerId: 201,
+          pointerType: 'touch',
+          button: 0,
+          clientX: 200,
+          clientY: 200
+        })
+      )
+      const lv = manager.curView.activeLayoutView as unknown as {
+        _cameraControls: { zoomSpeed: number }
+      }
+      return lv._cameraControls.zoomSpeed
+    })
+    expect(touchZoomSpeed).toBe(1)
 
     // Tools Drawer opens cleanly with full CAD tabs
     await page.getByTestId('tablet-all-tools').click()
     await expect(page.locator('.ml-tablet-drawer')).toBeVisible()
     await page.locator('.ml-tablet-drawer-close').click()
     await expect(page.locator('.ml-tablet-drawer')).toHaveCount(0)
+
+    // Familiar Tablet Quick Dock lets users switch Select/Pan and open Quick Guide
+    await expect(page.getByTestId('tablet-quick-dock')).toBeVisible()
+    await page.getByTestId('tablet-mode-pan').click()
+    await expect(page.getByTestId('tablet-mode-pan')).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    )
+    await page.getByTestId('tablet-mode-select').click()
+    await expect(page.getByTestId('tablet-mode-select')).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    )
+    await page.getByTestId('tablet-dock-guide').click()
+    await expect(page.getByTestId('tablet-guide-card')).toBeVisible()
+    await page.getByTestId('tablet-dock-guide').click()
+    await expect(page.getByTestId('tablet-guide-card')).toHaveCount(0)
 
     // Running LINE shows Disc C and bottom session panel with tablet numeric pad
     await page.evaluate(() => {
@@ -115,6 +279,13 @@ test.describe('ArcFlow Landing & Tablet Mode', () => {
       // Tip dialog may already be suppressed
     }
 
+    // Never auto-focus any text <input> during LINE (prevents OS soft keyboard popup)
+    const focusedTagDuringLine = await page.evaluate(
+      () => document.activeElement?.tagName ?? ''
+    )
+    expect(focusedTagDuringLine).not.toBe('INPUT')
+    expect(focusedTagDuringLine).not.toBe('TEXTAREA')
+
     await expect(page.locator('.ml-mobile-cmd-numpad-toggle')).toBeVisible()
     await page.locator('.ml-mobile-cmd-numpad-toggle').click()
     await expect(page.locator('.ml-mobile-cmd-numpad')).toBeVisible()
@@ -126,6 +297,11 @@ test.describe('ArcFlow Landing & Tablet Mode', () => {
     await page.locator('.ml-mobile-cmd-numpad-key', { hasText: '1' }).click()
     await page.locator('.ml-mobile-cmd-numpad-key', { hasText: '0' }).click()
     await page.locator('.ml-mobile-cmd-numpad-send').click()
+    const focusedAfterPoint = await page.evaluate(
+      () => document.activeElement?.tagName ?? ''
+    )
+    expect(focusedAfterPoint).not.toBe('INPUT')
+    expect(focusedAfterPoint).not.toBe('TEXTAREA')
     await page.locator('.ml-mobile-cmd-cancel').click()
 
     // Backup CLI toggles cleanly in Tablet Mode without disrupting the canvas

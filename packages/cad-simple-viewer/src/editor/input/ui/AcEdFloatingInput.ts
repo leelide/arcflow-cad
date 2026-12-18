@@ -5,7 +5,11 @@ import {
   AcGePoint2dLike
 } from '@mlightcad/data-model'
 
-import { acedIsPenOnlyTouchGuard } from '../../global/AcEdUiLayout.js'
+import {
+  acedIsPenOnlyTouchGuard,
+  acedSetLastPointerType,
+  acedShouldSuppressSoftKeyboardFocus
+} from '../../global/AcEdUiLayout.js'
 import { AcEdBaseView } from '../../view/index.js'
 import { AcEdOsnapPoint, AcEdOsnapResolver } from '../AcEdOsnapResolver.js'
 import { constrainToTracking } from '../AcEdPolarTracking.js'
@@ -34,6 +38,7 @@ import {
   acedTouchPickStrategy
 } from './AcEdTouchPickStrategy.js'
 import {
+  ACED_TOUCH_MOUSE_GUARD_MS,
   acedArmTouchMouseGuard,
   acedIsGhostClientOrigin,
   acedIsTouchDerivedMouseEvent,
@@ -130,6 +135,10 @@ export class AcEdFloatingInput<T> extends AcEdFloatingMessage {
    */
   private mouseClickArmed = false
   private mouseClickButton: number | null = null
+  /** Active stylus pointer id when picking a point via PointerEvents. */
+  private activePenPointerId = -1
+  /** Suppresses duplicate compatibility mouse/click events synthesized after pen pick. */
+  private penPickGuardUntil = 0
   /**
    * Set once typed letters were handed to the command line: preview refreshes
    * must not pull focus back into the fields for the rest of this prompt, or
@@ -220,7 +229,9 @@ export class AcEdFloatingInput<T> extends AcEdFloatingMessage {
         spaceCommits: options.spaceCommits,
         onCommit: this.onCommit,
         onChange: this.onChange,
-        autoFocus: this.isDynamicInputEnabled(),
+        autoFocus:
+          this.isDynamicInputEnabled() &&
+          !acedShouldSuppressSoftKeyboardFocus(),
         allowNone: options.allowNone,
         useDefaultValue: options.useDefaultValue,
         defaultValue: options.defaultValue
@@ -371,6 +382,7 @@ export class AcEdFloatingInput<T> extends AcEdFloatingMessage {
     window.removeEventListener('touchmove', this.boundOnTouchMove)
     window.removeEventListener('touchend', this.boundOnTouchEnd)
     this.releaseTouchCapture()
+    this.activePenPointerId = -1
     this.touchSession.cancel()
     this.hideTouchPreciseHud()
     this.view.setNavigationEnabled(true)
@@ -396,6 +408,7 @@ export class AcEdFloatingInput<T> extends AcEdFloatingMessage {
   protected override handleMouseMove(e: MouseEvent) {
     if (!this.visible) return
     if (this.touchSession.isPicking) return
+    if (performance.now() < this.penPickGuardUntil) return
     if (acedShouldIgnoreCompatMouse()) return
     if (acedIsGhostClientOrigin(e) || acedIsTouchDerivedMouseEvent(e)) return
 
@@ -433,6 +446,7 @@ export class AcEdFloatingInput<T> extends AcEdFloatingMessage {
     // (including while the finger is still moving the loupe) must not commit
     // a second nearby point on the next prompt.
     if (this.touchSession.isPicking) return
+    if (performance.now() < this.penPickGuardUntil) return
     if (acedShouldIgnoreCompatMouse()) return
     if (!this.mouseClickArmed || e.button !== this.mouseClickButton) return
     this.mouseClickArmed = false
@@ -458,7 +472,23 @@ export class AcEdFloatingInput<T> extends AcEdFloatingMessage {
    * @param e - Touch, mouse or pen pointer event.
    */
   private handlePointerDown(e: PointerEvent) {
+    if (e.pointerType) {
+      acedSetLastPointerType(e.pointerType)
+    }
     if (!this.allowPickCommit) return
+    if (e.pointerType === 'pen') {
+      if (!this.visible) return
+      if (e.button !== 0 && e.button !== -1) return
+      e.preventDefault()
+      this.mouseClickArmed = false
+      this.mouseClickButton = null
+      this.activePenPointerId = e.pointerId
+      this.penPickGuardUntil = performance.now() + ACED_TOUCH_MOUSE_GUARD_MS
+      acedArmTouchMouseGuard()
+      this.view.setNavigationEnabled(false)
+      this.applyClientSample(e.clientX, e.clientY)
+      return
+    }
     if (e.pointerType !== 'touch') {
       if (!this.visible) return
       // Long-press (and finger move while the loupe is open) must not arm a
@@ -466,6 +496,7 @@ export class AcEdFloatingInput<T> extends AcEdFloatingMessage {
       // must not clear the click sink — that was committing a second nearby
       // point on the next measure-distance prompt.
       if (this.touchSession.isPicking) return
+      if (performance.now() < this.penPickGuardUntil) return
       if (acedShouldIgnoreCompatMouse()) return
       if (acedIsGhostClientOrigin(e) || acedIsTouchDerivedMouseEvent(e)) {
         return
@@ -496,7 +527,11 @@ export class AcEdFloatingInput<T> extends AcEdFloatingMessage {
       this.applyTouchPreciseSample(this.touchSession.x, this.touchSession.y)
       this.refreshTouchPreciseHud()
     })
-    this.parent.setPointerCapture(e.pointerId)
+    try {
+      this.parent.setPointerCapture(e.pointerId)
+    } catch {
+      // Ignore synthetic PointerEvents without active browser capture state.
+    }
   }
 
   /**
@@ -507,6 +542,12 @@ export class AcEdFloatingInput<T> extends AcEdFloatingMessage {
    * @param e - Pointer event for the active touch session.
    */
   private handlePointerMove(e: PointerEvent) {
+    if (e.pointerType === 'pen') {
+      if (!this.visible) return
+      this.penPickGuardUntil = performance.now() + ACED_TOUCH_MOUSE_GUARD_MS
+      this.applyClientSample(e.clientX, e.clientY)
+      return
+    }
     if (e.pointerType !== 'touch') return
     if (e.pointerId !== this.touchSession.pointerId) return
     const moved = this.touchSession.move(e.clientX, e.clientY, true)
@@ -525,6 +566,25 @@ export class AcEdFloatingInput<T> extends AcEdFloatingMessage {
    * @param e - Pointer event that ended the gesture.
    */
   private handlePointerUp(e: PointerEvent) {
+    if (e.pointerType === 'pen') {
+      if (e.pointerId !== this.activePenPointerId) return
+      this.activePenPointerId = -1
+      this.mouseClickArmed = false
+      this.mouseClickButton = null
+      this.view.setNavigationEnabled(true)
+      this.penPickGuardUntil = performance.now() + ACED_TOUCH_MOUSE_GUARD_MS
+      acedSinkFollowingClick()
+      this.applyClientSample(e.clientX, e.clientY)
+      const wcsPos = this.lastDynamicPoint
+        ? new AcGePoint2d(this.lastDynamicPoint.x, this.lastDynamicPoint.y)
+        : this.getPosition({ x: e.clientX, y: e.clientY })
+      const defaults = this.getDynamicValue(wcsPos)
+      const committed = this.onCommit?.(defaults.value, wcsPos) ?? true
+      if (committed) {
+        this.lastPoint = wcsPos
+      }
+      return
+    }
     if (e.pointerType !== 'touch') return
     if (this.touchSession.phase === 'idle') return
     if (e.pointerId !== this.touchSession.pointerId) return
@@ -538,6 +598,13 @@ export class AcEdFloatingInput<T> extends AcEdFloatingMessage {
    * @param e - Pointer event; only `touch` is handled.
    */
   private handlePointerCancel(e: PointerEvent) {
+    if (e.pointerType === 'pen') {
+      if (e.pointerId === this.activePenPointerId) {
+        this.activePenPointerId = -1
+        this.view.setNavigationEnabled(true)
+      }
+      return
+    }
     if (e.pointerType !== 'touch') return
     if (this.touchSession.phase === 'idle') return
     if (e.pointerId !== this.touchSession.pointerId) return
@@ -787,12 +854,13 @@ export class AcEdFloatingInput<T> extends AcEdFloatingMessage {
 
     this.inputs?.setValue(defaults.raw)
 
-    // Ensure focus stays in input boxes
+    // Ensure focus stays in input boxes (suppressed for touch/pen to avoid OS keyboard popups)
     if (
       this.inputs &&
       !this.inputs.focused &&
       !this.suppressDisplay &&
-      !this.typingMovedToCommandLine
+      !this.typingMovedToCommandLine &&
+      !acedShouldSuppressSoftKeyboardFocus()
     ) {
       this.inputs.focus()
     }
@@ -878,7 +946,8 @@ export class AcEdFloatingInput<T> extends AcEdFloatingMessage {
       if (
         this.inputs &&
         !this.inputs.focused &&
-        !this.typingMovedToCommandLine
+        !this.typingMovedToCommandLine &&
+        !acedShouldSuppressSoftKeyboardFocus()
       ) {
         this.inputs.focus()
       }

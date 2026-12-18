@@ -9,7 +9,11 @@ import {
 import { AcApDocManager } from '../../app/index.js'
 import { isEntityOnLockedLayer } from '../../service/AcApLockedLayer.js'
 import { AcEdMTextEditor } from '../input/ui/AcEdMTextEditor.js'
-import { acedIsTouchDerivedMouseEvent } from '../input/ui/AcEdTouchPointSession.js'
+import {
+  acedArmTouchMouseGuard,
+  acedIsTouchDerivedMouseEvent,
+  acedShouldIgnoreCompatMouse
+} from '../input/ui/AcEdTouchPointSession.js'
 import { AcEdBaseView } from '../view/AcEdBaseView.js'
 import {
   applyGripAppearanceToHost,
@@ -375,7 +379,22 @@ export class AcEdGripManager {
       entry.handle.setState('normal')
     })
 
+    element.addEventListener('pointerdown', e => {
+      if (e.pointerType !== 'pen' && e.pointerType !== 'touch') return
+      if (e.button !== 0 && e.button !== -1) return
+      if (!this.canShowGrips()) return
+
+      e.preventDefault()
+      e.stopPropagation()
+      acedArmTouchMouseGuard()
+
+      this._hotEntry = entry
+      entry.handle.setState('hot')
+      this.startEdit(entry, 0)
+    })
+
     element.addEventListener('mousedown', e => {
+      if (acedShouldIgnoreCompatMouse()) return
       if (
         !this._view.isMouseSelectionGesture(e) &&
         !(e.button === 0 && acedIsTouchDerivedMouseEvent(e))

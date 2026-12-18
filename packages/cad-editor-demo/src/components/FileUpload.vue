@@ -76,6 +76,16 @@
         </button>
 
         <div class="toolbar-right">
+          <button
+            v-if="installPromptEvent"
+            type="button"
+            class="install-app-btn"
+            data-testid="landing-install-app"
+            @click="triggerPwaInstall"
+          >
+            {{ t('example.fileUpload.installApp') }}
+          </button>
+
           <div
             class="mode-switcher"
             role="group"
@@ -818,6 +828,30 @@ const onLocaleKeydown = (event: KeyboardEvent) => {
   }
 }
 
+interface BeforeInstallPromptEvent extends Event {
+  prompt: () => Promise<void>
+  userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>
+}
+
+const installPromptEvent = ref<BeforeInstallPromptEvent | null>(null)
+
+const handleBeforeInstallPrompt = (event: Event) => {
+  event.preventDefault()
+  installPromptEvent.value = event as BeforeInstallPromptEvent
+}
+
+const handleAppInstalled = () => {
+  installPromptEvent.value = null
+}
+
+async function triggerPwaInstall() {
+  const evt = installPromptEvent.value
+  if (!evt) return
+  await evt.prompt()
+  await evt.userChoice.catch(() => undefined)
+  installPromptEvent.value = null
+}
+
 const onDocumentPointerDown = (event: PointerEvent) => {
   const target = event.target
   if (!(target instanceof Node)) return
@@ -942,6 +976,8 @@ watch(currentLocale, locale => {
 onMounted(() => {
   applyDocumentDirection(currentLocale.value)
   mountFileOpenLanding()
+  window.addEventListener('beforeinstallprompt', handleBeforeInstallPrompt)
+  window.addEventListener('appinstalled', handleAppInstalled)
   AcApSettingManager.instance.events.modified.addEventListener(
     syncUiModeFromSettings
   )
@@ -951,6 +987,8 @@ onMounted(() => {
 })
 
 onUnmounted(() => {
+  window.removeEventListener('beforeinstallprompt', handleBeforeInstallPrompt)
+  window.removeEventListener('appinstalled', handleAppInstalled)
   AcApSettingManager.instance.events.modified.removeEventListener(
     syncUiModeFromSettings
   )
@@ -1170,6 +1208,23 @@ onUnmounted(() => {
   display: inline-flex;
   align-items: center;
   gap: 8px;
+}
+
+.install-app-btn {
+  height: 30px;
+  padding: 0 11px;
+  border-radius: 9px;
+  border: 1px solid rgba(56, 189, 248, 0.45);
+  background: rgba(8, 165, 222, 0.16);
+  color: #e0f2fe;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.install-app-btn:hover {
+  background: rgba(8, 165, 222, 0.28);
 }
 
 .mode-switcher {

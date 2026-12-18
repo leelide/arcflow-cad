@@ -76,6 +76,16 @@ export function acedSinkFollowingClick() {
   acedArmTouchMouseGuard()
   if (followingClickSink) return
   const sink = (event: Event) => {
+    const target = event.target
+    if (
+      target instanceof Element &&
+      target.closest(
+        'button, a, input, select, textarea, [role="button"], [role="menuitem"], [role="tab"]'
+      )
+    ) {
+      acedClearFollowingClickSink()
+      return
+    }
     event.preventDefault()
     event.stopImmediatePropagation()
     acedClearFollowingClickSink()

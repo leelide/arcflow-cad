@@ -784,6 +784,7 @@ export class AcTrView2d extends AcEdBaseView {
     const onCanvasWheel = () => {
       onProgressiveInput()
       this.focusViewerForShortcuts()
+      this._layoutViewManager?.activeLayoutView?.configureWheelZoomSpeed()
     }
     renderer.domElement.addEventListener('pointerdown', onCanvasPointerDown, {
       capture: true
@@ -1086,10 +1087,12 @@ export class AcTrView2d extends AcEdBaseView {
             this.applySelection([picked[0].id], action)
           } else if (action === 'replace') {
             this.selectionSet.clear()
+            this.htmlTransientManager.deselectAll()
             this._ucsIconController?.clearSelection()
           }
         } else if (action === 'replace') {
           this.selectionSet.clear()
+          this.htmlTransientManager.deselectAll()
           this._ucsIconController?.clearSelection()
         }
       } else {
@@ -1117,10 +1120,16 @@ export class AcTrView2d extends AcEdBaseView {
     }
 
     const viewDomSignal = this._viewDomAbort.signal
+    let penPointerId: number | null = null
+    let penStartClient: { x: number; y: number } | null = null
+    let penGuardUntil = 0
+    let lastPenTap: { x: number; y: number; time: number } | null = null
+    let suppressEmptyDoubleTapZoom = false
 
     this.canvas.addEventListener(
       'mousedown',
       e => {
+        if (performance.now() < penGuardUntil) return
         if (!this.isMouseSelectionGesture(e)) return
         if (!canHandleSelectionGesture()) return
         if (acedIsTouchDerivedMouseEvent(e) || acedShouldIgnoreCompatMouse()) {
@@ -1136,6 +1145,7 @@ export class AcTrView2d extends AcEdBaseView {
     this.canvas.addEventListener(
       'mousemove',
       e => {
+        if (performance.now() < penGuardUntil) return
         if (
           !selectionStartWcs ||
           !selectionPreviewEl ||
@@ -1159,6 +1169,7 @@ export class AcTrView2d extends AcEdBaseView {
     this.canvas.addEventListener(
       'mouseup',
       e => {
+        if (performance.now() < penGuardUntil) return
         if (this._gripManager.isDragging) {
           resetSelectionDrag()
           return
@@ -1185,6 +1196,89 @@ export class AcTrView2d extends AcEdBaseView {
       { signal: viewDomSignal }
     )
 
+    // Native stylus (Apple Pencil / S Pen / Windows Pen) idle selection & drag box.
+    // Cannot rely on compat mouse/click events because `touch-action: none` +
+    // OrbitControls pointer capture frequently suppress them for `pen`.
+    this.canvas.addEventListener(
+      'pointerdown',
+      e => {
+        if (e.pointerType !== 'pen') return
+        if (e.button !== 0 && e.button !== -1) return
+        if (this._gripManager.isDragging || !canHandleSelectionGesture()) return
+
+        e.preventDefault()
+        penGuardUntil = performance.now() + 800
+        penPointerId = e.pointerId
+        penStartClient = { x: e.clientX, y: e.clientY }
+        beginSelectionPreview(e.clientX, e.clientY)
+      },
+      { signal: viewDomSignal }
+    )
+
+    window.addEventListener(
+      'pointermove',
+      e => {
+        if (e.pointerType !== 'pen' || e.pointerId !== penPointerId) return
+        penGuardUntil = performance.now() + 800
+        updateSelectionPreview(
+          e.clientX,
+          e.clientY,
+          this.getPointerSelectionAction(e)
+        )
+      },
+      { signal: viewDomSignal }
+    )
+
+    const completePenSelection = (e: PointerEvent, commit: boolean) => {
+      if (e.pointerType !== 'pen' || e.pointerId !== penPointerId) return
+      const start = penStartClient
+      penPointerId = null
+      penStartClient = null
+      penGuardUntil = performance.now() + 800
+      if (!commit || !start) {
+        resetSelectionDrag()
+        return
+      }
+      const dist = Math.hypot(e.clientX - start.x, e.clientY - start.y)
+      const isClick = dist <= 10
+      const hadSelection =
+        this.selectionSet.count > 0 || this.htmlTransientManager.hasSelection()
+      finishSelection(e.clientX, e.clientY, 'replace', isClick)
+      if (!isClick) {
+        lastPenTap = null
+        return
+      }
+      const now = Date.now()
+      const isDoubleTap =
+        lastPenTap != null &&
+        now - lastPenTap.time <= 300 &&
+        Math.hypot(e.clientX - lastPenTap.x, e.clientY - lastPenTap.y) <= 18
+      if (isDoubleTap && !hadSelection && canHandleSelectionGesture()) {
+        lastPenTap = null
+        if (
+          this.entitySelectionEnabled &&
+          AcApDocManager.instance.curDocument.openMode === AcEdOpenMode.Write
+        ) {
+          void this.openPickedEntityEditorAt(e.clientX, e.clientY)
+        }
+      } else {
+        lastPenTap = hadSelection
+          ? null
+          : { x: e.clientX, y: e.clientY, time: now }
+      }
+    }
+
+    window.addEventListener(
+      'pointerup',
+      e => completePenSelection(e, true),
+      { signal: viewDomSignal }
+    )
+    window.addEventListener(
+      'pointercancel',
+      e => completePenSelection(e, false),
+      { signal: viewDomSignal }
+    )
+
     this._disposeMobileBoxGesture = acedAttachMobileBoxGesture({
       element: this.canvas,
       shouldStart: () => canHandleMobileBoxGesture(),
@@ -1199,9 +1293,14 @@ export class AcTrView2d extends AcEdBaseView {
         updateSelectionPreview(clientX, clientY)
       },
       onBoxEnd: (clientX, clientY, moved) => {
+        suppressEmptyDoubleTapZoom = false
         finishSelection(clientX, clientY, 'replace', !moved)
       },
       onTap: (clientX, clientY) => {
+        const hadSelection =
+          this.selectionSet.count > 0 ||
+          this.htmlTransientManager.hasSelection()
+        suppressEmptyDoubleTapZoom = hadSelection
         selectionStartCanvas = this.viewportToCanvas({
           x: clientX,
           y: clientY
@@ -1211,6 +1310,8 @@ export class AcTrView2d extends AcEdBaseView {
       },
       onDoubleTap: (clientX, clientY) => {
         if (!canHandleIdlePointer()) return
+        const suppressZoom = suppressEmptyDoubleTapZoom
+        suppressEmptyDoubleTapZoom = false
         void (async () => {
           if (
             canHandleSelectionGesture() &&
@@ -1221,6 +1322,7 @@ export class AcTrView2d extends AcEdBaseView {
             if (opened) return
           }
           if (
+            !suppressZoom &&
             acedIsMobileOrPadUi() &&
             AcApSettingManager.instance.tabletGestureShortcuts
           ) {

@@ -1467,6 +1467,26 @@ export default {
     save: 'Save',
     undo: 'Undo',
     redo: 'Redo',
+    dockTitle: 'Quick',
+    dockCollapse: 'Collapse quick bar',
+    dockExpand: 'Quick Tools',
+    dockGuide: 'Guide',
+    selectMode: 'Select',
+    panMode: 'Pan',
+    measureShort: 'Dist',
+    guideTitle: 'Tablet Quick Start',
+    guideModeLabel: 'Select & Pan',
+    guideModeDesc:
+      'Choose Select to tap entities or long-press drag a box; switch to Pan to move with one finger. Two fingers always pan & zoom.',
+    guideDrawLabel: 'Drawing & Dimensions',
+    guideDrawDesc:
+      'Pick points with Stylus or finger long-press OSNAP. Tap "123" on the bottom session bar for exact lengths/angles without popping the OS keyboard.',
+    guideGestureLabel: 'Gestures & Context Disc',
+    guideGestureDesc:
+      '2-finger tap = Undo · 3-finger = Redo · Double-tap canvas = Zoom Extents. The bottom-right A/B/C disc adapts to Selection vs Draw vs Command.',
+    guidePwaLabel: 'Add to Home Screen (App)',
+    guidePwaDesc:
+      'In iPad Safari tap Share → Add to Home Screen; in Chrome / Edge choose Install App / Add to Home Screen for full-screen launch.',
     discSelection: 'Selection',
     discDraw: 'Draw',
     discCommand: 'Command',

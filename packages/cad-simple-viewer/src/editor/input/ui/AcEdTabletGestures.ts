@@ -18,14 +18,14 @@ export interface AcEdTabletGestureHost {
   onTwoFingerTap?: () => void
   /** Invoked on a clean three-finger tap. */
   onThreeFingerTap?: () => void
-  /** Maximum gesture duration (ms) counted as a tap. Defaults to 340 ms. */
+  /** Maximum gesture duration (ms) counted as a tap. Defaults to 230 ms. */
   maxTapDurationMs?: number
-  /** Maximum per-finger travel (CSS px) counted as a tap. Defaults to 18 px. */
+  /** Maximum per-finger travel (CSS px) counted as a tap. Defaults to 10 px. */
   maxMovePx?: number
 }
 
-const DEFAULT_MAX_TAP_DURATION_MS = 340
-const DEFAULT_MAX_MOVE_PX = 18
+const DEFAULT_MAX_TAP_DURATION_MS = 230
+const DEFAULT_MAX_MOVE_PX = 10
 
 /**
  * Attaches passive multi-finger tap recognition to `host.element`.

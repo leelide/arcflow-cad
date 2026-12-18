@@ -2,6 +2,7 @@ import { AcApDocManager, AcApSettingManager } from '../../../app/index.js'
 import { AcApI18n } from '../../../i18n/index.js'
 import {
   acedIsMobileOrPadUi,
+  acedShouldSuppressSoftKeyboardFocus,
   ML_UI_Z_COMMAND_LINE
 } from '../../global/AcEdUiLayout.js'
 import { AcEdPromptKeywordOptions } from '../prompt/index.js'
@@ -179,6 +180,7 @@ export class AcEdCommandLine {
   }
 
   focusInput() {
+    if (!this.visible || acedShouldSuppressSoftKeyboardFocus()) return
     this.textInput.focus()
   }
 
@@ -809,7 +811,9 @@ export class AcEdCommandLine {
         // active prompt, only fill so a history/command row is not forced
         // through handleEnter (e.g. "LINE" as a radius).
         if (!this.activeSession) this.confirmInput()
-        else this.textInput.focus()
+        else if (!acedShouldSuppressSoftKeyboardFocus()) {
+          this.textInput.focus()
+        }
       },
       { signal: domSignal }
     )
@@ -1006,7 +1010,9 @@ export class AcEdCommandLine {
   /** Set input text */
   private setInputText(text = '') {
     this.textInput.value = text
-    this.textInput.focus()
+    if (this.visible && !acedShouldSuppressSoftKeyboardFocus()) {
+      this.textInput.focus()
+    }
   }
 
   /** Render prompt message and keyword options in command line */

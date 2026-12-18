@@ -1397,6 +1397,26 @@ export default {
     save: '儲存',
     undo: '復原',
     redo: '重做',
+    dockTitle: '常用',
+    dockCollapse: '收合常用列',
+    dockExpand: '常用工具',
+    dockGuide: '說明',
+    selectMode: '選取',
+    panMode: '平移',
+    measureShort: '測距',
+    guideTitle: '平板操作快速指南',
+    guideModeLabel: '選取與平移',
+    guideModeDesc:
+      '切換「選取」可輕點選物件或長按拖曳框選；切換「平移」可用單指滑動畫面；雙指拖曳隨時可縮放與平移。',
+    guideDrawLabel: '繪圖與精準尺寸',
+    guideDrawDesc:
+      '啟動直線/矩形等指令後，可用觸控筆點選或手指長按鎖點；需要輸入長度與角度時，點下方面板「123」鍵盤即可，不會彈出系統鍵盤遮擋畫面。',
+    guideGestureLabel: '手勢與情境圓盤',
+    guideGestureDesc:
+      '雙指輕點＝復原 · 三指輕點＝重做 · 雙擊空白＝全圖縮放。右下「A / B / C 圓盤」會隨選取狀態自動切換常用功能。',
+    guidePwaLabel: '加到主畫面 (像 App 使用)',
+    guidePwaDesc:
+      'iPad Safari 點「分享 → 加入主畫面」；Android Chrome / Edge 點右上角選單「安裝應用程式 / 加到主畫面」，即可全螢幕啟動。',
     discSelection: '選取編輯',
     discDraw: '繪圖常用',
     discCommand: '指令輔助',

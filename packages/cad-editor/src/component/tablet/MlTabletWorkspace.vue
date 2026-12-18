@@ -145,24 +145,83 @@
       </div>
     </div>
 
-    <!-- Compact layout tabs (only when the drawing has paper layouts) -->
-    <div v-if="layouts.length > 1" class="ml-tablet-layouts">
+    <!-- Compact bottom-left layout switcher (popover instead of long tab strip) -->
+    <div v-if="layouts.length > 1" class="ml-tablet-layout-switcher">
+      <div
+        v-if="layoutMenuOpen"
+        class="ml-tablet-layout-backdrop"
+        @pointerdown.stop.prevent="layoutMenuOpen = false"
+      />
+      <div v-if="layoutMenuOpen" class="ml-tablet-layout-popover" role="menu">
+        <button
+          v-for="layout in layouts"
+          :key="layout.blockTableRecordId"
+          type="button"
+          role="menuitem"
+          class="ml-tablet-layout-option"
+          :class="{ 'is-active': layout.isActive }"
+          @click="activateLayout(layout.blockTableRecordId)"
+        >
+          <span class="ml-tablet-layout-option-name">{{ layout.name }}</span>
+          <span v-if="layout.isActive" class="ml-tablet-layout-dot" />
+        </button>
+      </div>
       <button
-        v-for="layout in layouts"
-        :key="layout.blockTableRecordId"
         type="button"
-        class="ml-tablet-layout-tab"
-        :class="{ 'is-active': layout.isActive }"
-        @click="activateLayout(layout.blockTableRecordId)"
+        class="ml-tablet-layout-trigger"
+        data-testid="tablet-layout-trigger"
+        :aria-expanded="layoutMenuOpen"
+        @click="layoutMenuOpen = !layoutMenuOpen"
       >
-        {{ layout.name }}
+        <span class="ml-tablet-layout-trigger-name">{{ activeLayoutName }}</span>
+        <svg
+          viewBox="0 0 24 24"
+          width="14"
+          height="14"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <path d="m6 15 6-6 6 6" />
+        </svg>
       </button>
     </div>
 
-    <!-- Selection hint chip -->
-    <div v-if="selectionCount > 0" class="ml-tablet-selection-chip">
-      {{ t('main.tablet.selectedCount', { count: selectionCount }) }}
-    </div>
+    <!-- Clickable 1-tap selection / deselect pill -->
+    <button
+      v-if="selectionCount > 0 || hasTransientSelection"
+      type="button"
+      class="ml-tablet-selection-chip"
+      data-testid="tablet-deselect-chip"
+      @click="clearSelection"
+    >
+      <span>
+        {{
+          t('main.tablet.selectedCount', {
+            count: selectionCount > 0 ? selectionCount : 1
+          })
+        }}
+      </span>
+      <span class="ml-tablet-selection-divider" aria-hidden="true" />
+      <span class="ml-tablet-selection-clear">
+        {{ t('main.tablet.actions.deselect') }}
+      </span>
+      <svg
+        viewBox="0 0 24 24"
+        width="13"
+        height="13"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2.4"
+        stroke-linecap="round"
+        aria-hidden="true"
+      >
+        <path d="M18 6 6 18M6 6l12 12" />
+      </svg>
+    </button>
 
     <!-- Gesture feedback toast -->
     <transition name="ml-tablet-toast">
@@ -171,6 +230,7 @@
       </div>
     </transition>
 
+    <ml-tablet-quick-dock :open-mode="openMode" />
     <ml-tablet-radial-disc
       :open-mode="openMode"
       :dismiss-tick="discDismissTick"
@@ -200,6 +260,7 @@ import {
   useSettings,
   useUndoRedo
 } from '../../composable'
+import MlTabletQuickDock from './MlTabletQuickDock.vue'
 import MlTabletRadialDisc from './MlTabletRadialDisc.vue'
 import MlTabletToolsDrawer from './MlTabletToolsDrawer.vue'
 
@@ -219,14 +280,32 @@ const { currentLayerName, currentLayerInfo } = useLayers(
 const layouts = useLayouts(AcApDocManager.instance)
 
 const drawerOpen = ref(false)
+const layoutMenuOpen = ref(false)
 const discDismissTick = ref(0)
 const gestureToast = ref('')
 const selectionCount = ref(0)
+const hasTransientSelection = ref(false)
 const exportDisabled = computed(() => AcApDocManager.instance.disableExport)
 
+const activeLayoutName = computed(
+  () => layouts.find(layout => layout.isActive)?.name ?? layouts[0]?.name ?? ''
+)
+
 function openToolsDrawer() {
+  layoutMenuOpen.value = false
   discDismissTick.value += 1
   drawerOpen.value = true
+}
+
+function clearSelection() {
+  try {
+    const view = AcApDocManager.instance.curView
+    view.selectionSet.clear()
+    view.htmlTransientManager?.deselectAll?.()
+  } catch {
+    // Ignore when view is unavailable
+  }
+  syncSelection()
 }
 
 const currentLayerColor = computed(() => {
@@ -248,6 +327,7 @@ function toggleCli() {
 }
 
 function activateLayout(id: AcDbObjectId) {
+  layoutMenuOpen.value = false
   const db = AcApDocManager.instance.curDocument?.database
   if (db) acapActivateLayoutByBtrId(db, id)
 }
@@ -272,9 +352,14 @@ function onGestureFeedback(args: {
 let boundSelection: AcApDocManager['curView']['selectionSet'] | null = null
 function syncSelection() {
   try {
-    selectionCount.value = AcApDocManager.instance.curView.selectionSet.count
+    const view = AcApDocManager.instance.curView
+    selectionCount.value = view.selectionSet.count
+    hasTransientSelection.value = Boolean(
+      view.htmlTransientManager?.hasSelection?.()
+    )
   } catch {
     selectionCount.value = 0
+    hasTransientSelection.value = false
   }
 }
 function bindSelection() {
@@ -483,50 +568,136 @@ onUnmounted(() => {
   background: rgba(148, 163, 184, 0.3);
 }
 
-.ml-tablet-layouts {
+.ml-tablet-layout-switcher {
   position: absolute;
   left: 12px;
-  bottom: calc(14px + env(safe-area-inset-bottom, 0px));
-  display: flex;
-  gap: 4px;
-  max-width: calc(100% - 120px);
-  overflow-x: auto;
-  padding: 4px;
-  border-radius: 18px;
-  background: rgba(22, 26, 36, 0.78);
-  border: 1px solid rgba(148, 163, 184, 0.2);
-  backdrop-filter: blur(12px);
+  bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+  z-index: 34;
   pointer-events: auto;
-  scrollbar-width: none;
 }
 
-.ml-tablet-layout-tab {
-  flex: 0 0 auto;
-  height: 28px;
+.ml-tablet-layout-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+}
+
+.ml-tablet-layout-trigger {
+  position: relative;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  max-width: 148px;
   padding: 0 12px;
-  border-radius: 14px;
+  border-radius: 16px;
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  background: rgba(22, 26, 36, 0.84);
+  color: #f1f5f9;
+  font: inherit;
   font-size: 12px;
-  color: #cbd5e1;
+  font-weight: 600;
+  backdrop-filter: blur(12px);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.28);
+  cursor: pointer;
+}
+
+.ml-tablet-layout-trigger-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.ml-tablet-layout-tab.is-active {
+.ml-tablet-layout-popover {
+  position: absolute;
+  left: 0;
+  bottom: 40px;
+  z-index: 3;
+  min-width: 150px;
+  max-width: 240px;
+  max-height: 220px;
+  overflow-y: auto;
+  padding: 4px;
+  border-radius: 14px;
+  background: rgba(22, 26, 36, 0.94);
+  border: 1px solid rgba(148, 163, 184, 0.26);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.4);
+  backdrop-filter: blur(14px);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.ml-tablet-layout-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  min-height: 34px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: #cbd5e1;
+  font: inherit;
+  font-size: 12px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.ml-tablet-layout-option.is-active {
   background: var(--el-color-primary, #08a5de);
   color: #fff;
+  font-weight: 600;
+}
+
+.ml-tablet-layout-option-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ml-tablet-layout-dot {
+  flex: 0 0 auto;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
 }
 
 .ml-tablet-selection-chip {
   position: absolute;
-  top: calc(66px + env(safe-area-inset-top, 0px));
+  z-index: 35;
+  top: calc(64px + env(safe-area-inset-top, 0px));
   left: 50%;
   transform: translateX(-50%);
-  padding: 4px 12px;
-  border-radius: 12px;
-  background: rgba(245, 158, 11, 0.9);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 15px;
+  background: rgba(245, 158, 11, 0.94);
   color: #111827;
+  font: inherit;
   font-size: 12px;
   font-weight: 700;
-  pointer-events: none;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.28);
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.ml-tablet-selection-divider {
+  width: 1px;
+  height: 12px;
+  background: rgba(17, 24, 39, 0.3);
+}
+
+.ml-tablet-selection-clear {
+  font-weight: 700;
 }
 
 .ml-tablet-gesture-toast {

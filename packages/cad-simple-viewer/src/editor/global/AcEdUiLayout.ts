@@ -201,6 +201,46 @@ export function acedShouldHideDesktopCommandLine(
   return sessionActive && acedIsMobileOrPadUi()
 }
 
+let lastPointerType = ''
+let pointerTrackerAttached = false
+
+function ensurePointerTrackerAttached(): void {
+  if (pointerTrackerAttached || typeof window === 'undefined') return
+  pointerTrackerAttached = true
+  window.addEventListener(
+    'pointerdown',
+    event => {
+      if (event.pointerType) {
+        lastPointerType = event.pointerType
+      }
+    },
+    { capture: true, passive: true }
+  )
+}
+
+if (typeof window !== 'undefined') {
+  ensurePointerTrackerAttached()
+}
+
+/**
+ * Records the active pointer type explicitly (for synthetic pointer dispatches
+ * or view-level listeners that run without window capture propagation).
+ */
+export function acedSetLastPointerType(pointerType: string): void {
+  lastPointerType = pointerType
+}
+
+/**
+ * Whether programmatic focus onto `<input>` fields should be suppressed so OS
+ * virtual keyboards do not pop up repeatedly during drawing commands on touch
+ * or stylus devices.
+ */
+export function acedShouldSuppressSoftKeyboardFocus(): boolean {
+  ensurePointerTrackerAttached()
+  if (acedIsMobileOrPadUi()) return true
+  return lastPointerType === 'touch' || lastPointerType === 'pen'
+}
+
 /**
  * Subscribes to viewport layout-kind changes (media queries and `uiMode` setting).
  *

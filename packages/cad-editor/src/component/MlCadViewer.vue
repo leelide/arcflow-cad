@@ -971,4 +971,9 @@ const closeNotificationCenter = () => {
   visibility: hidden;
   pointer-events: none;
 }
+
+.ml-cad-layout.is-tablet-mode:has(.ml-mobile-cmd-active)
+  .ml-tablet-layout-switcher {
+  display: none;
+}
 </style>

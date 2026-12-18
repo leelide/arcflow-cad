@@ -26,6 +26,7 @@ export default {
       browse: '瀏覽',
 
       language: '語言',
+      installApp: '安裝成 App',
       github: '開源核心致謝 (MLightCAD)',
       copyright: '© ArcFlow · 核心技術基於開源 MLightCAD (MIT)',
 

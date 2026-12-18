@@ -27,6 +27,7 @@ export default {
       browse: 'browse',
 
       language: 'Language',
+      installApp: 'Install App',
       github: 'Open-Source Core (MLightCAD)',
       copyright: '© ArcFlow · Powered by open-source MLightCAD (MIT)',
 
