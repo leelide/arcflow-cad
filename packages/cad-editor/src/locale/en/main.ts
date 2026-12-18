@@ -1483,10 +1483,40 @@ export default {
       'Pick points with Stylus or finger long-press OSNAP. Tap "123" on the bottom session bar for exact lengths/angles without popping the OS keyboard.',
     guideGestureLabel: 'Gestures & Context Disc',
     guideGestureDesc:
-      '2-finger tap = Undo · 3-finger = Redo · Double-tap canvas = Zoom Extents. The bottom-right A/B/C disc adapts to Selection vs Draw vs Command.',
+      '2-finger tap = Undo · 3-finger = Redo · Double-tap canvas = Zoom Extents. The compact bar auto-adapts for Draw, Selection, and Active Commands.',
     guidePwaLabel: 'Add to Home Screen (App)',
     guidePwaDesc:
       'In iPad Safari tap Share → Add to Home Screen; in Chrome / Edge choose Install App / Add to Home Screen for full-screen launch.',
+    contextIdle: 'Draw',
+    contextSelection: 'Selected',
+    contextCommand: 'Command',
+    adjust: 'Setup',
+    adjustTitle: 'Customize Workspace & Stylus',
+    dockPosition: 'Toolbar Layout',
+    dockLeft: 'Left Rail',
+    dockTop: 'Top Strip',
+    penPickMode: 'Stylus Pick Workflow',
+    penDragRelease: 'Drag & Release',
+    penDragReleaseShort: 'Drag-Drop',
+    penDragReleaseHint:
+      'Pen down shows centered crosshair & OSNAP live; lift to commit, or slide onto toolbar to cancel.',
+    penTwoStep: 'Target Reticle + Confirm',
+    penTwoStepShort: 'Target✓',
+    penTwoStepHint:
+      'First tap drops a target reticle (pan/zoom safely to inspect); tap target again or ✓ to commit.',
+    penOnlyShort: 'Pen Only',
+    penOnlyHint:
+      'Touch fingers only pan & zoom; only stylus draws or picks entities.',
+    penStagedHint: 'Target staged — tap reticle or Confirm ✓',
+    sheetSize: 'Layer & Properties Panel',
+    sheetCompact: 'Compact',
+    sheetStandard: 'Standard',
+    radialDiscBackup: 'Floating Radial Disc (Optional)',
+    layerShort: 'Layer',
+    deselectShort: 'Clear',
+    cancelShort: 'Cancel',
+    confirmShort: 'Confirm',
+    propertiesShort: 'Props',
     discSelection: 'Selection',
     discDraw: 'Draw',
     discCommand: 'Command',
@@ -1630,7 +1660,10 @@ export default {
       commandLine: 'Backup CLI',
       radialDisc: 'Radial Disc',
       gestureShortcuts: '2/3-Finger Gestures',
-      penOnly: 'Pen-Only Guard'
+      penOnly: 'Pen-Only Guard',
+      twoStepPick: 'Two-Step Stylus Pick (Target + ✓)',
+      compactSheets: 'Compact Layer & Props Panels',
+      topDockBar: 'Top Horizontal Toolbar'
     }
   }
 }

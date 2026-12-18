@@ -344,17 +344,28 @@ describe('AcApSettingManager layers', () => {
   it('persists uiMode and tablet options cleanly', () => {
     const settings = AcApSettingManager.instance
     expect(settings.uiMode).toBe('auto')
-    expect(settings.tabletRadialDiscEnabled).toBe(true)
+    expect(settings.tabletRadialDiscEnabled).toBe(false)
     expect(settings.tabletGestureShortcuts).toBe(true)
     expect(settings.tabletPenOnlyMode).toBe(false)
     expect(settings.tabletFallbackCommandLine).toBe(false)
+    expect(settings.tabletDockPosition).toBe('left')
+    expect(settings.tabletPenPickMode).toBe('drag-release')
+    expect(settings.tabletSheetCompact).toBe(true)
 
     settings.uiMode = 'tablet'
+    settings.tabletRadialDiscEnabled = true
     settings.tabletPenOnlyMode = true
+    settings.tabletDockPosition = 'top'
+    settings.tabletPenPickMode = 'two-step'
+    settings.tabletSheetCompact = false
     AcApSettingManager.resetInstanceForTesting()
 
     const reloaded = AcApSettingManager.instance
     expect(reloaded.uiMode).toBe('tablet')
+    expect(reloaded.tabletRadialDiscEnabled).toBe(true)
     expect(reloaded.tabletPenOnlyMode).toBe(true)
+    expect(reloaded.tabletDockPosition).toBe('top')
+    expect(reloaded.tabletPenPickMode).toBe('two-step')
+    expect(reloaded.tabletSheetCompact).toBe(false)
   })
 })

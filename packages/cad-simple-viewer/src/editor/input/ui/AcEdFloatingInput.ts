@@ -5,6 +5,7 @@ import {
   AcGePoint2dLike
 } from '@mlightcad/data-model'
 
+import { AcApSettingManager } from '../../../app/AcApSettingManager.js'
 import {
   acedIsPenOnlyTouchGuard,
   acedSetLastPointerType,
@@ -33,6 +34,14 @@ import {
   acedHideSimulatedMouseCursor,
   acedRefreshSimulatedMouseCursor
 } from './AcEdSimulatedMouseCursor.js'
+import {
+  acedHidePenCrosshair,
+  acedHidePenHud,
+  acedHidePenStagedTarget,
+  acedIsClientPointOverCanvas,
+  acedRefreshPenCrosshair,
+  acedRefreshPenStagedTarget
+} from './AcEdStylusHud.js'
 import {
   type AcEdTouchPickHudHost,
   acedTouchPickStrategy
@@ -93,6 +102,7 @@ export class AcEdFloatingInput<T> extends AcEdFloatingMessage {
   private onChange?: AcEdFloatingInputChangeCallback<T>
   private onCancel?: AcEdFloatingInputCancelCallback
   private onNone?: AcEdFloatingInputNoneCallback
+  private onStageChanged?: (staged: boolean) => void
 
   /** Validation and dynamic value providers */
   private validateFn: AcEdFloatingInputValidationCallback<T>
@@ -139,6 +149,12 @@ export class AcEdFloatingInput<T> extends AcEdFloatingMessage {
   private activePenPointerId = -1
   /** Suppresses duplicate compatibility mouse/click events synthesized after pen pick. */
   private penPickGuardUntil = 0
+  /** Client coordinates where the current stylus stroke started. */
+  private penDownClient: AcGePoint2dLike | null = null
+  /** Staged WCS point waiting for confirmation tap / ✓ in two-step pen mode. */
+  private stagedPenPoint: AcGePoint2d | null = null
+  /** Clears stylus hover crosshair when the pen leaves the canvas. */
+  private boundOnPointerLeave: (e: PointerEvent) => void
   /**
    * Set once typed letters were handed to the command line: preview refreshes
    * must not pull focus back into the fields for the rest of this prompt, or
@@ -248,6 +264,7 @@ export class AcEdFloatingInput<T> extends AcEdFloatingMessage {
     this.boundOnPointerMove = e => this.handlePointerMove(e)
     this.boundOnPointerUp = e => this.handlePointerUp(e)
     this.boundOnPointerCancel = e => this.handlePointerCancel(e)
+    this.boundOnPointerLeave = e => this.handlePointerLeave(e)
     this.boundOnTouchStart = e => this.handleTouchStart(e)
     this.boundOnTouchMove = e => this.handleTouchMove(e)
     this.boundOnTouchEnd = e => this.handleTouchEnd(e)
@@ -259,6 +276,7 @@ export class AcEdFloatingInput<T> extends AcEdFloatingMessage {
       capture: true
     })
     this.parent.addEventListener('pointermove', this.boundOnPointerMove)
+    this.parent.addEventListener('pointerleave', this.boundOnPointerLeave)
     this.parent.addEventListener('touchstart', this.boundOnTouchStart, {
       passive: false,
       capture: true
@@ -294,7 +312,11 @@ export class AcEdFloatingInput<T> extends AcEdFloatingMessage {
     AcDbSysVarManager.instance().events.sysVarChanged.addEventListener(
       this.boundOnInputSysVarChanged
     )
-    this.boundOnViewChanged = () => this.requestPreviewRefresh()
+    this.boundOnViewChanged = () => {
+      this.repositionStagedPenTarget()
+      this.requestPreviewRefresh()
+    }
+    this.onStageChanged = options.onStageChanged
     this.view.events.viewChanged.addEventListener(this.boundOnViewChanged)
     this.view.events.viewResize.addEventListener(this.boundOnViewChanged)
     this.updateDynamicInputDisplay()
@@ -391,6 +413,9 @@ export class AcEdFloatingInput<T> extends AcEdFloatingMessage {
     )
     this.view.events.viewChanged.removeEventListener(this.boundOnViewChanged)
     this.view.events.viewResize.removeEventListener(this.boundOnViewChanged)
+    this.parent.removeEventListener('pointerleave', this.boundOnPointerLeave)
+    this.clearStagedPenPoint()
+    acedHidePenHud(this.view)
     this.inputs?.dispose()
     this.rubberBand?.dispose()
     this.osnapMarkerManager?.clear()
@@ -479,13 +504,16 @@ export class AcEdFloatingInput<T> extends AcEdFloatingMessage {
     if (e.pointerType === 'pen') {
       if (!this.visible) return
       if (e.button !== 0 && e.button !== -1) return
+      if (!acedIsClientPointOverCanvas(this.view, e.clientX, e.clientY)) return
       e.preventDefault()
       this.mouseClickArmed = false
       this.mouseClickButton = null
       this.activePenPointerId = e.pointerId
+      this.penDownClient = { x: e.clientX, y: e.clientY }
       this.penPickGuardUntil = performance.now() + ACED_TOUCH_MOUSE_GUARD_MS
       acedArmTouchMouseGuard()
       this.view.setNavigationEnabled(false)
+      acedRefreshPenCrosshair(this.view, e.clientX, e.clientY, true)
       this.applyClientSample(e.clientX, e.clientY)
       return
     }
@@ -544,7 +572,20 @@ export class AcEdFloatingInput<T> extends AcEdFloatingMessage {
   private handlePointerMove(e: PointerEvent) {
     if (e.pointerType === 'pen') {
       if (!this.visible) return
-      this.penPickGuardUntil = performance.now() + ACED_TOUCH_MOUSE_GUARD_MS
+      const isPressed = this.activePenPointerId === e.pointerId
+      if (isPressed) {
+        this.penPickGuardUntil = performance.now() + ACED_TOUCH_MOUSE_GUARD_MS
+      }
+      acedRefreshPenCrosshair(this.view, e.clientX, e.clientY, isPressed)
+      // In two-step pen mode, air hover keeps the staged preview undisturbed
+      // unless the stylus is actively dragging to re-aim.
+      if (
+        !isPressed &&
+        this.stagedPenPoint &&
+        AcApSettingManager.instance.tabletPenPickMode === 'two-step'
+      ) {
+        return
+      }
       this.applyClientSample(e.clientX, e.clientY)
       return
     }
@@ -569,11 +610,42 @@ export class AcEdFloatingInput<T> extends AcEdFloatingMessage {
     if (e.pointerType === 'pen') {
       if (e.pointerId !== this.activePenPointerId) return
       this.activePenPointerId = -1
+      const downClient = this.penDownClient
+      this.penDownClient = null
       this.mouseClickArmed = false
       this.mouseClickButton = null
       this.view.setNavigationEnabled(true)
       this.penPickGuardUntil = performance.now() + ACED_TOUCH_MOUSE_GUARD_MS
       acedSinkFollowingClick()
+      acedRefreshPenCrosshair(this.view, e.clientX, e.clientY, false)
+      // Sliding the stylus off-canvas or onto toolbars/docks cancels cleanly.
+      if (!acedIsClientPointOverCanvas(this.view, e.clientX, e.clientY)) {
+        acedHidePenCrosshair(this.view)
+        return
+      }
+      if (AcApSettingManager.instance.tabletPenPickMode === 'two-step') {
+        const dragDist = downClient
+          ? Math.hypot(e.clientX - downClient.x, e.clientY - downClient.y)
+          : 0
+        if (this.stagedPenPoint && dragDist < 18) {
+          const canvasPt = this.view.worldToScreen(this.stagedPenPoint)
+          const stagedClient = this.view.canvasToViewport(canvasPt)
+          if (
+            Math.hypot(e.clientX - stagedClient.x, e.clientY - stagedClient.y) <=
+            24
+          ) {
+            this.commitStagedPoint()
+            return
+          }
+        }
+        this.applyClientSample(e.clientX, e.clientY)
+        const wcsPos = this.lastDynamicPoint
+          ? new AcGePoint2d(this.lastDynamicPoint.x, this.lastDynamicPoint.y)
+          : this.getPosition({ x: e.clientX, y: e.clientY })
+        this.setStagedPenPoint(wcsPos)
+        return
+      }
+      this.clearStagedPenPoint()
       this.applyClientSample(e.clientX, e.clientY)
       const wcsPos = this.lastDynamicPoint
         ? new AcGePoint2d(this.lastDynamicPoint.x, this.lastDynamicPoint.y)
@@ -815,6 +887,55 @@ export class AcEdFloatingInput<T> extends AcEdFloatingMessage {
   private hideTouchPreciseHud() {
     this.view.hideMobileSnapLoupe()
     acedHideSimulatedMouseCursor(this.view)
+    acedHidePenHud(this.view)
+  }
+
+  /** Attaches or replaces the stage-change callback after construction. */
+  setOnStageChanged(handler?: (staged: boolean) => void) {
+    this.onStageChanged = handler
+  }
+
+  /** Commits the staged two-step stylus point if one is waiting. */
+  commitStagedPoint(): boolean {
+    if (this.disposed || !this.stagedPenPoint) return false
+    const wcsPos = new AcGePoint2d(
+      this.stagedPenPoint.x,
+      this.stagedPenPoint.y
+    )
+    this.clearStagedPenPoint()
+    this.updateDynamicPreview(wcsPos)
+    const defaults = this.getDynamicValue(wcsPos)
+    const committed = this.onCommit?.(defaults.value, wcsPos) ?? true
+    if (committed) {
+      this.lastPoint = wcsPos
+    }
+    return true
+  }
+
+  private setStagedPenPoint(wcsPos: AcGePoint2d) {
+    this.stagedPenPoint = new AcGePoint2d(wcsPos.x, wcsPos.y)
+    acedRefreshPenStagedTarget(this.view, this.stagedPenPoint)
+    this.onStageChanged?.(true)
+  }
+
+  private clearStagedPenPoint() {
+    const hadStage = this.stagedPenPoint !== null
+    this.stagedPenPoint = null
+    acedHidePenStagedTarget(this.view)
+    if (hadStage) {
+      this.onStageChanged?.(false)
+    }
+  }
+
+  private repositionStagedPenTarget() {
+    if (this.disposed || !this.stagedPenPoint) return
+    acedRefreshPenStagedTarget(this.view, this.stagedPenPoint)
+  }
+
+  private handlePointerLeave(e: PointerEvent) {
+    if (e.pointerType !== 'pen') return
+    if (this.activePenPointerId === e.pointerId) return
+    acedHidePenCrosshair(this.view)
   }
 
   /**

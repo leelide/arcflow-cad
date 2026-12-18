@@ -193,6 +193,19 @@ export class AcEditor {
   }
 
   /**
+   * Confirms a staged two-step stylus point or triggers the active prompt's
+   * default Enter / None confirm handler.
+   */
+  confirmActiveInput(): boolean {
+    return this._inputManager.confirmActiveInput()
+  }
+
+  /** Whether a two-step stylus pick currently holds a staged target point. */
+  get hasStagedPenPoint(): boolean {
+    return this._inputManager.hasStagedPenPoint
+  }
+
+  /**
    * Tears down the input manager (command line, mobile chrome, accessories).
    *
    * Safe to call more than once.

@@ -10,6 +10,10 @@ import { isEntityOnLockedLayer } from '../../service/AcApLockedLayer.js'
 import { acapRunDatabaseEdit } from '../../util/AcApDatabaseEdit.js'
 import { AcEdOsnapResolver } from '../input/AcEdOsnapResolver.js'
 import { AcEdMarkerManager } from '../input/marker/index.js'
+import {
+  acedHidePenCrosshair,
+  acedRefreshPenCrosshair
+} from '../input/ui/AcEdStylusHud.js'
 import { AcEdBaseView } from '../view/AcEdBaseView.js'
 import { AcEdGripPreviewJig } from './AcEdGripPreviewJig.js'
 
@@ -43,6 +47,14 @@ export class AcEdGripEditSession {
   private _boundMouseUp = (e: MouseEvent) => this.onMouseUp(e)
   private _boundPointerMove = (e: PointerEvent) => {
     if (e.pointerType === 'mouse') return
+    if (e.pointerType === 'pen') {
+      acedRefreshPenCrosshair(
+        this._view,
+        e.clientX,
+        e.clientY,
+        (e.buttons & 1) !== 0
+      )
+    }
     this.onMouseMove(e)
   }
   private _boundPointerUp = (e: PointerEvent) => {
@@ -141,6 +153,7 @@ export class AcEdGripEditSession {
     this._jig.end()
     this._osnapMarkerManager.clear()
     this._view.osnapResolver.clearAcquiredCenters()
+    acedHidePenCrosshair(this._view)
     document.removeEventListener('mousemove', this._boundMouseMove)
     document.removeEventListener('mouseup', this._boundMouseUp)
     document.removeEventListener('pointermove', this._boundPointerMove)

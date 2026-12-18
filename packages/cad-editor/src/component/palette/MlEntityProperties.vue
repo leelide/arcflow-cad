@@ -1,7 +1,10 @@
 <template>
   <div
     class="ml-entity-properties"
-    :class="{ 'is-tablet-properties': isTabletMode }"
+    :class="{
+      'is-tablet-properties': isTabletMode,
+      'is-compact': isTabletMode && features.tabletSheetCompact
+    }"
   >
     <!-- Dropdown for multiple entities -->
     <div
@@ -275,7 +278,7 @@ import {
 import { computed, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import { useIsMobile } from '../../composable'
+import { useIsMobile, useSettings } from '../../composable'
 import { colorName, entityPropEnum, entityPropName } from '../../locale'
 import {
   MlColorDropdown,
@@ -292,6 +295,7 @@ import type { MlEntityPropertyUpdate } from './entityPropertyEdit'
 
 const { t } = useI18n()
 const { isTabletMode } = useIsMobile()
+const features = useSettings()
 
 /* ================= props / emits ================= */
 
@@ -844,6 +848,33 @@ function onPropertyChange(row: MlDisplayPropertyRow, newValue: unknown) {
   .ml-cell-value
   :deep(.ml-lineweight-select__trigger) {
   min-height: 34px;
+}
+
+.ml-entity-properties.is-tablet-properties.is-compact {
+  padding: 6px 8px 12px;
+}
+
+.ml-entity-properties.is-tablet-properties.is-compact
+  .ml-entity-properties-table
+  :deep(.el-table__cell) {
+  padding: 5px 5px;
+}
+
+.ml-entity-properties.is-tablet-properties.is-compact .ml-cell-label,
+.ml-entity-properties.is-tablet-properties.is-compact .ml-cell-value {
+  font-size: 12px;
+}
+
+.ml-entity-properties.is-tablet-properties.is-compact
+  .ml-cell-value
+  :deep(.el-input__wrapper),
+.ml-entity-properties.is-tablet-properties.is-compact
+  .ml-cell-value
+  :deep(.el-select__wrapper),
+.ml-entity-properties.is-tablet-properties.is-compact
+  .ml-cell-value
+  :deep(.ml-lineweight-select__trigger) {
+  min-height: 28px;
 }
 
 .ml-entity-properties.is-tablet-properties .ml-no-entity-selected {

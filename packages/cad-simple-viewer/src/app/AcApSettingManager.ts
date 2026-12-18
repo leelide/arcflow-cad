@@ -43,6 +43,12 @@ export type AcApGridStyle = 'lines' | 'dots'
 /** Preferred UI layout / interaction mode (`'auto'` follows device/viewport). */
 export type AcApUiMode = 'auto' | 'desktop' | 'tablet'
 
+/** Preferred placement of the unified compact tablet action bar. */
+export type AcApTabletDockPosition = 'left' | 'top'
+
+/** Preferred stylus point-commit workflow in tablet mode. */
+export type AcApTabletPenPickMode = 'drag-release' | 'two-step'
+
 /**
  * Configuration settings for the CAD application.
  *
@@ -152,6 +158,24 @@ export interface AcApSettings {
    * Whether the backup command line is visible inside tablet mode.
    */
   tabletFallbackCommandLine: boolean
+  /**
+   * Preferred position of the unified tablet action bar (`'left'` rail or
+   * `'top'` slim horizontal strip).
+   */
+  tabletDockPosition: AcApTabletDockPosition
+  /**
+   * Stylus pick commit workflow:
+   * - `'drag-release'`: pen down shows centered crosshair & rubber-band,
+   *   drag snaps live, pen up commits (dragging off-canvas cancels).
+   * - `'two-step'`: first pen tap/drag stages a target reticle at the snapped
+   *   point; tapping near it again or pressing Confirm commits it.
+   */
+  tabletPenPickMode: AcApTabletPenPickMode
+  /**
+   * When true, tablet floating palettes (Layers / Properties) open in an
+   * ultra-compact single-row card layout with narrower drawer width.
+   */
+  tabletSheetCompact: boolean
 }
 
 /**
@@ -260,10 +284,13 @@ const DEFAULT_VALUES: AcApSettings = {
   gridColor: null,
   gridShowInPaperSpace: false,
   uiMode: 'auto',
-  tabletRadialDiscEnabled: true,
+  tabletRadialDiscEnabled: false,
   tabletGestureShortcuts: true,
   tabletPenOnlyMode: false,
-  tabletFallbackCommandLine: false
+  tabletFallbackCommandLine: false,
+  tabletDockPosition: 'left',
+  tabletPenPickMode: 'drag-release',
+  tabletSheetCompact: true
 }
 
 function normalizeGridSpacingValue(value: unknown, fallback = 10): number {
@@ -292,6 +319,16 @@ function normalizeOptionalRgbColor(value: unknown): number | null {
 function normalizeUiModeValue(value: unknown): AcApUiMode {
   if (value === 'desktop' || value === 'tablet') return value
   return 'auto'
+}
+
+function normalizeTabletDockPositionValue(
+  value: unknown
+): AcApTabletDockPosition {
+  return value === 'top' ? 'top' : 'left'
+}
+
+function normalizeTabletPenPickModeValue(value: unknown): AcApTabletPenPickMode {
+  return value === 'two-step' ? 'two-step' : 'drag-release'
 }
 
 /** Default localStorage key for persisting user preferences */
@@ -545,6 +582,24 @@ export class AcApSettingManager<T extends AcApSettings = AcApSettings> {
       const normalized = normalizeUiModeValue(migrated.uiMode)
       if (migrated.uiMode !== normalized) {
         migrated.uiMode = normalized
+        didMigrate = true
+      }
+    }
+    if (migrated.tabletDockPosition !== undefined) {
+      const normalized = normalizeTabletDockPositionValue(
+        migrated.tabletDockPosition
+      )
+      if (migrated.tabletDockPosition !== normalized) {
+        migrated.tabletDockPosition = normalized
+        didMigrate = true
+      }
+    }
+    if (migrated.tabletPenPickMode !== undefined) {
+      const normalized = normalizeTabletPenPickModeValue(
+        migrated.tabletPenPickMode
+      )
+      if (migrated.tabletPenPickMode !== normalized) {
+        migrated.tabletPenPickMode = normalized
         didMigrate = true
       }
     }
@@ -1116,6 +1171,36 @@ export class AcApSettingManager<T extends AcApSettings = AcApSettings> {
   /** Sets whether the backup command line is open in tablet mode. */
   set tabletFallbackCommandLine(value: boolean) {
     this.set('tabletFallbackCommandLine', value)
+  }
+
+  /** Gets the unified tablet action bar placement (`'left'` or `'top'`). */
+  get tabletDockPosition() {
+    return this.get('tabletDockPosition')
+  }
+
+  /** Sets the unified tablet action bar placement (`'left'` or `'top'`). */
+  set tabletDockPosition(value: AcApTabletDockPosition) {
+    this.set('tabletDockPosition', normalizeTabletDockPositionValue(value))
+  }
+
+  /** Gets the stylus point-pick commit mode (`'drag-release'` or `'two-step'`). */
+  get tabletPenPickMode() {
+    return this.get('tabletPenPickMode')
+  }
+
+  /** Sets the stylus point-pick commit mode (`'drag-release'` or `'two-step'`). */
+  set tabletPenPickMode(value: AcApTabletPenPickMode) {
+    this.set('tabletPenPickMode', normalizeTabletPenPickModeValue(value))
+  }
+
+  /** Gets whether tablet floating palettes use ultra-compact sizing. */
+  get tabletSheetCompact() {
+    return this.get('tabletSheetCompact')
+  }
+
+  /** Sets whether tablet floating palettes use ultra-compact sizing. */
+  set tabletSheetCompact(value: boolean) {
+    this.set('tabletSheetCompact', Boolean(value))
   }
 
   /**

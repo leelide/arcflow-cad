@@ -165,6 +165,12 @@ export interface AcEdFloatingInputOptions<T> {
   showBaseLineOnly?: boolean
 
   /**
+   * Notified in tablet two-step stylus pick mode when a preview point is staged
+   * or cleared (e.g. so mobile session Chrome enables the ✓ confirm button).
+   */
+  onStageChanged?: (staged: boolean) => void
+
+  /**
    * Custom validation function.
    */
   validate: AcEdFloatingInputValidationCallback<T>

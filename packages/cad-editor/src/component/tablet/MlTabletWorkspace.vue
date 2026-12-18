@@ -1,5 +1,8 @@
 <template>
-  <div class="ml-tablet-workspace">
+  <div
+    class="ml-tablet-workspace"
+    :class="{ 'has-top-dock': features.tabletDockPosition === 'top' }"
+  >
     <!-- Floating top capsule bar -->
     <div class="ml-tablet-topbar">
       <div class="ml-tablet-capsule ml-tablet-capsule-left">
@@ -328,8 +331,7 @@ const hideRadialDisc = computed(
 const hideQuickDock = computed(
   () =>
     hasBlockingOverlay.value ||
-    (isPaletteOpen.value && viewportWidth.value < 960) ||
-    (isCommandActive.value && viewportWidth.value < 720)
+    (isPaletteOpen.value && viewportWidth.value < 600)
 )
 const showLayoutSwitcher = computed(
   () =>
@@ -573,27 +575,27 @@ onUnmounted(() => {
 .ml-tablet-topbar {
   position: absolute;
   z-index: 40;
-  top: calc(10px + env(safe-area-inset-top, 0px));
-  left: 12px;
-  right: 12px;
+  top: calc(8px + env(safe-area-inset-top, 0px));
+  left: 10px;
+  right: 10px;
   display: flex;
   justify-content: space-between;
   align-items: flex-start;
-  gap: 10px;
+  gap: 8px;
   pointer-events: none;
 }
 
 .ml-tablet-capsule {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 4px;
   min-width: 0;
-  height: 46px;
-  padding: 0 6px;
-  border-radius: 23px;
-  background: var(--ml-tablet-glass, rgba(22, 26, 36, 0.82));
+  height: 38px;
+  padding: 0 5px;
+  border-radius: 19px;
+  background: var(--ml-tablet-glass, rgba(22, 26, 36, 0.84));
   border: 1px solid rgba(148, 163, 184, 0.22);
-  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.28);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.28);
   backdrop-filter: blur(14px);
   color: #e5e7eb;
   pointer-events: auto;
@@ -616,14 +618,14 @@ onUnmounted(() => {
 }
 
 .ml-tablet-btn {
-  height: 34px;
-  padding: 0 14px;
-  border-radius: 17px;
-  font-size: 13px;
+  height: 28px;
+  padding: 0 11px;
+  border-radius: 14px;
+  font-size: 12px;
   font-weight: 600;
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
   white-space: nowrap;
 }
 
@@ -671,20 +673,20 @@ onUnmounted(() => {
 .ml-tablet-layer-pill {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  height: 30px;
-  max-width: 140px;
-  padding: 0 10px;
-  border-radius: 15px;
+  gap: 5px;
+  height: 26px;
+  max-width: 96px;
+  padding: 0 8px;
+  border-radius: 13px;
   border: 1px solid rgba(148, 163, 184, 0.3);
-  font-size: 12px;
+  font-size: 11px;
 }
 
 .ml-tablet-layer-swatch {
   flex: 0 0 auto;
-  width: 10px;
-  height: 10px;
-  border-radius: 3px;
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
   border: 1px solid rgba(0, 0, 0, 0.3);
 }
 
@@ -695,11 +697,11 @@ onUnmounted(() => {
 }
 
 .ml-tablet-icon-btn {
-  min-width: 36px;
-  height: 36px;
-  padding: 0 8px;
-  border-radius: 18px;
-  font-size: 17px;
+  min-width: 30px;
+  height: 28px;
+  padding: 0 6px;
+  border-radius: 14px;
+  font-size: 15px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -834,7 +836,7 @@ onUnmounted(() => {
 .ml-tablet-selection-chip {
   position: absolute;
   z-index: 35;
-  top: calc(64px + env(safe-area-inset-top, 0px));
+  top: calc(52px + env(safe-area-inset-top, 0px));
   left: 50%;
   transform: translateX(-50%);
   display: inline-flex;
@@ -850,6 +852,10 @@ onUnmounted(() => {
   font-weight: 700;
   box-shadow: 0 4px 14px rgba(0, 0, 0, 0.28);
   pointer-events: auto;
+}
+
+.ml-tablet-workspace.has-top-dock .ml-tablet-selection-chip {
+  top: calc(98px + env(safe-area-inset-top, 0px));
 }
 
 .ml-tablet-selection-action {

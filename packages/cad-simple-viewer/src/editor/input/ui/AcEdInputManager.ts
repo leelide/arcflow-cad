@@ -223,6 +223,10 @@ export class AcEdInputManager {
    * their sub-prompts sequentially), so a single slot is sufficient.
    */
   private _activeRejector: ((err?: Error) => void) | null = null
+  /** Confirm callback of the active prompt session (`✓` or staged point commit). */
+  private _activeConfirmHandler: (() => void) | null = null
+  /** True while two-step stylus picking holds an unconfirmed staged target point. */
+  private _stagedPenPointActive = false
 
   /**
    * Construct the manager and attach mousemove listener used for floating input
@@ -407,6 +411,11 @@ export class AcEdInputManager {
     return this._commandLine.submitText(rawText)
   }
 
+  /** Whether a two-step stylus preview point is currently staged. */
+  get hasStagedPenPoint(): boolean {
+    return this._stagedPenPointActive
+  }
+
   /**
    * Programmatically cancels the currently active prompt session, if any.
    *
@@ -419,10 +428,35 @@ export class AcEdInputManager {
    * Calling this method when no prompt is active is a no-op.
    */
   cancelActiveInput() {
+    this._activeConfirmHandler = null
+    this.setStagedPenPointActive(false)
     const rejector = this._activeRejector
     if (!rejector) return
     this._activeRejector = null
     rejector()
+  }
+
+  /**
+   * Confirms a staged two-step pen point, commits the active mobile prompt's
+   * default/None confirm action, or submits an empty Enter to the active prompt.
+   */
+  confirmActiveInput(): boolean {
+    if (this._activeConfirmHandler) {
+      this._activeConfirmHandler()
+      return true
+    }
+    if (this.active) {
+      return this.submitPromptText('')
+    }
+    return false
+  }
+
+  private setStagedPenPointActive(staged: boolean): void {
+    if (this._stagedPenPointActive === staged) return
+    this._stagedPenPointActive = staged
+    this.view.container.dispatchEvent(
+      new CustomEvent('ml-pen-stage-change', { detail: { staged } })
+    )
   }
 
   /**
@@ -471,6 +505,7 @@ export class AcEdInputManager {
     onKeyword: (globalName: string) => void
     onSubmitInput?: (value: string) => boolean
   }): void {
+    this._activeConfirmHandler = args.onConfirm
     this.syncDesktopCommandLineVisibility()
     if (!acedInteractionStrategy().point.usesSessionChrome) return
     this._mobileChrome.show(
@@ -499,6 +534,8 @@ export class AcEdInputManager {
 
   /** Closes the mobile command chrome and restores desktop CLI visibility. */
   private endMobilePrompt(): void {
+    this._activeConfirmHandler = null
+    this.setStagedPenPointActive(false)
     this._mobileChrome.hide()
     this.syncDesktopCommandLineVisibility()
     this._sessionAccessoryController.remountActiveSessionAccessory()
@@ -3120,6 +3157,9 @@ export class AcEdInputManager {
             : undefined,
         touchPointTutorial: !showStringInput,
         onConfirm: () => {
+          if (floatingInput.commitStagedPoint()) {
+            return
+          }
           if (showStringInput) {
             commitMobileString()
           } else {
@@ -3129,6 +3169,12 @@ export class AcEdInputManager {
         onCancel: () => rejector(),
         onKeyword: keywordRejector,
         onSubmitInput: value => this.submitPromptText(value)
+      })
+      floatingInput.setOnStageChanged(staged => {
+        this.setStagedPenPointActive(staged)
+        if (this._mobileChrome.isOpen) {
+          this._mobileChrome.update({ allowNone: staged || allowNone })
+        }
       })
 
       const escHandler = (e: KeyboardEvent) => {

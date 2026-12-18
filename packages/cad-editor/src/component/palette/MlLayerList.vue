@@ -1,5 +1,11 @@
 <template>
-  <div class="ml-layer-manager-panel" :class="{ 'is-tablet': isTabletMode }">
+  <div
+    class="ml-layer-manager-panel"
+    :class="{
+      'is-tablet': isTabletMode,
+      'is-compact': isTabletMode && features.tabletSheetCompact
+    }"
+  >
     <div class="ml-layer-manager-header">
       <span class="ml-layer-manager-current" :title="currentLayerLabel">
         {{ currentLayerLabel }}
@@ -182,8 +188,8 @@ import {
   LAYER_FILTER_ALL_USED,
   useIsMobile,
   useLayerFilters,
-  useLayers
-} from '../../composable'
+  useLayers,
+  useSettings} from '../../composable'
 import { layerDelete, layerNew, layerSetCurrent } from '../../svg'
 import type {
   MlLayerTableChangeField,
@@ -193,6 +199,7 @@ import MlLayerTable from '../common/MlLayerTable.vue'
 
 const { t } = useI18n()
 const { isTabletMode } = useIsMobile()
+const features = useSettings()
 
 /**
  * Props for MlLayerList component
@@ -830,39 +837,39 @@ const handleSetCurrent = () => {
 
 .ml-layer-manager-panel.is-tablet .ml-layer-manager-header {
   flex-wrap: wrap;
-  padding: 10px 12px 6px;
+  padding: 6px 10px 4px;
 }
 
 .ml-layer-manager-panel.is-tablet .ml-layer-manager-current {
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 600;
 }
 
 .ml-layer-manager-panel.is-tablet .ml-layer-manager-search {
-  width: min(210px, 100%);
+  width: min(176px, 100%);
 }
 
 .ml-layer-manager-panel.is-tablet .ml-layer-manager-toolbar {
   flex-wrap: wrap;
-  gap: 6px;
-  padding: 6px 12px;
+  gap: 4px;
+  padding: 4px 10px;
 }
 
 .ml-layer-manager-panel.is-tablet .ml-layer-manager-toolbar-layer-actions {
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 4px;
 }
 
 .ml-layer-manager-panel.is-tablet .ml-layer-manager-toolbar-btn {
-  min-height: 34px;
-  padding: 0 10px;
+  min-height: 28px;
+  padding: 0 8px;
   border-radius: 8px;
   background: var(--el-fill-color-light, rgba(255, 255, 255, 0.05));
 }
 
 .ml-layer-manager-toolbar-label {
-  margin-left: 5px;
-  font-size: 12px;
+  margin-left: 4px;
+  font-size: 11px;
   font-weight: 500;
 }
 
@@ -872,8 +879,21 @@ const handleSetCurrent = () => {
 
 .ml-layer-manager-panel.is-tablet .ml-layer-manager-filter-panel {
   width: 100%;
-  max-height: 156px;
+  max-height: 120px;
   border-right: 0;
   border-bottom: 1px solid var(--el-border-color-lighter);
+}
+
+.ml-layer-manager-panel.is-tablet.is-compact .ml-layer-manager-header {
+  padding: 4px 8px 3px;
+}
+
+.ml-layer-manager-panel.is-tablet.is-compact .ml-layer-manager-toolbar {
+  padding: 3px 8px;
+}
+
+.ml-layer-manager-panel.is-tablet.is-compact .ml-layer-manager-toolbar-btn {
+  min-height: 26px;
+  padding: 0 6px;
 }
 </style>

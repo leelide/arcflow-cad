@@ -1413,10 +1413,40 @@ export default {
       '啟動直線/矩形等指令後，可用觸控筆點選或手指長按鎖點；需要輸入長度與角度時，點下方面板「123」鍵盤即可，不會彈出系統鍵盤遮擋畫面。',
     guideGestureLabel: '手勢與情境圓盤',
     guideGestureDesc:
-      '雙指輕點＝復原 · 三指輕點＝重做 · 雙擊空白＝全圖縮放。右下「A / B / C 圓盤」會隨選取狀態自動切換常用功能。',
+      '雙指輕點＝復原 · 三指輕點＝重做 · 雙擊空白＝全圖縮放。快捷工具列會依繪圖、已選取、指令執行三種情境自動切換功能，點「調整」可自訂位置與筆觸操作。',
     guidePwaLabel: '加到主畫面 (像 App 使用)',
     guidePwaDesc:
       'iPad Safari 點「分享 → 加入主畫面」；Android Chrome / Edge 點右上角選單「安裝應用程式 / 加到主畫面」，即可全螢幕啟動。',
+    contextIdle: '繪圖',
+    contextSelection: '選取',
+    contextCommand: '指令',
+    adjust: '調整',
+    adjustTitle: '自訂工具列與觸控筆操作',
+    dockPosition: '工具列位置',
+    dockLeft: '靠左直列',
+    dockTop: '頂部橫列',
+    penPickMode: '觸控筆落點方式',
+    penDragRelease: '拖曳對位・抬筆落點',
+    penDragReleaseShort: '拖放',
+    penDragReleaseHint:
+      '下筆即顯示零偏移十字準星並即時鎖點，抬筆落點；若移回工具列才抬筆則取消不畫。',
+    penTwoStep: '靶心預覽・確認落點',
+    penTwoStepShort: '靶心✓',
+    penTwoStepHint:
+      '首筆輕點先放目標靶心，可縮放確認位置後，再點一次靶心或按「確定」才真正落點。',
+    penOnlyShort: '純筆',
+    penOnlyHint:
+      '開啟防誤觸後，手指僅負責雙指平移縮放，只有觸控筆能繪圖與點選。',
+    penStagedHint: '已放置目標靶心 — 再點靶心或按「確定」落點',
+    sheetSize: '圖層與屬性面板尺寸',
+    sheetCompact: '精簡緊湊',
+    sheetStandard: '標準寬度',
+    radialDiscBackup: '浮動圓盤 (備用開關)',
+    layerShort: '圖層',
+    deselectShort: '取消選',
+    cancelShort: '取消',
+    confirmShort: '確定',
+    propertiesShort: '屬性',
     discSelection: '選取編輯',
     discDraw: '繪圖常用',
     discCommand: '指令輔助',
@@ -1560,7 +1590,10 @@ export default {
       commandLine: '備用命令列',
       radialDisc: '快捷圓盤',
       gestureShortcuts: '多指手勢 (復原/重做)',
-      penOnly: '防誤觸 (僅限觸控筆)'
+      penOnly: '防誤觸 (僅限觸控筆)',
+      twoStepPick: '觸控筆兩步落點 (靶心+確定)',
+      compactSheets: '緊湊圖層與屬性面板',
+      topDockBar: '頂部橫向工具列'
     }
   }
 }

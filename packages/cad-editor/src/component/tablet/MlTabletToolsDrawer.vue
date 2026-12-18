@@ -624,6 +624,38 @@ const settingsGroups = computed<DrawerGroup[]>(() => [
         }
       },
       {
+        id: 'twoStepPick',
+        label: a('twoStepPick'),
+        active: features.tabletPenPickMode === 'two-step',
+        keepOpen: true,
+        action: () => {
+          AcApSettingManager.instance.tabletPenPickMode =
+            features.tabletPenPickMode === 'two-step'
+              ? 'drag-release'
+              : 'two-step'
+        }
+      },
+      {
+        id: 'topDockBar',
+        label: a('topDockBar'),
+        active: features.tabletDockPosition === 'top',
+        keepOpen: true,
+        action: () => {
+          AcApSettingManager.instance.tabletDockPosition =
+            features.tabletDockPosition === 'top' ? 'left' : 'top'
+        }
+      },
+      {
+        id: 'compactSheets',
+        label: a('compactSheets'),
+        active: features.tabletSheetCompact,
+        keepOpen: true,
+        action: () => {
+          AcApSettingManager.instance.tabletSheetCompact =
+            !features.tabletSheetCompact
+        }
+      },
+      {
         id: 'commandLine',
         label: a('commandLine'),
         active: features.tabletFallbackCommandLine,

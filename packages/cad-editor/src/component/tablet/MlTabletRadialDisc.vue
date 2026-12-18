@@ -522,7 +522,7 @@ const commandDiscItems = computed<DiscActionItem[]>(() => [
     active: true,
     run: () => {
       closeDisc()
-      AcApDocManager.instance.curView.editor.submitPromptText('')
+      AcApDocManager.instance.curView.editor.confirmActiveInput()
     }
   },
   {

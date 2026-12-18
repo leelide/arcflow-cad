@@ -69,8 +69,28 @@ test.describe('ArcFlow Landing & Tablet Mode', () => {
     await expect(page.locator('.ml-ribbon-toolbar-container')).toHaveCount(0)
     await expect(page.locator('.ml-status-bar')).toHaveCount(0)
 
-    // Tablet hub starts on Disc B (draw) when nothing is selected
+    // Unified Quick Dock starts on compact left rail in 'idle' context;
+    // backup Radial Disc starts off by default until opted-in.
     const hub = page.locator('.ml-tablet-disc-hub')
+    await expect(hub).toHaveCount(0)
+
+    const quickDock = page.getByTestId('tablet-quick-dock')
+    await expect(quickDock).toBeVisible()
+    await expect(quickDock).toHaveAttribute('data-context', 'idle')
+    const dockLeftBox = await quickDock.boundingBox()
+    expect(dockLeftBox?.width ?? 0).toBeLessThanOrEqual(64)
+
+    // Customize Popover: switch dock Top <-> Left, toggle optional Radial Disc
+    await page.getByTestId('tablet-dock-adjust').click()
+    await expect(page.getByTestId('tablet-adjust-popover')).toBeVisible()
+    await page.getByTestId('tablet-adjust-dock-top').click()
+    await expect(quickDock).toHaveClass(/is-top/)
+    await page.getByTestId('tablet-adjust-dock-left').click()
+    await expect(quickDock).not.toHaveClass(/is-top/)
+
+    // Enable optional backup Radial Disc and confirm it still works
+    await page.getByTestId('tablet-adjust-radial-disc').click()
+    await page.getByTestId('tablet-dock-adjust').click()
     await expect(hub).toBeVisible()
     await expect(hub).toHaveAttribute('data-disc-mode', 'draw')
 
@@ -106,34 +126,47 @@ test.describe('ArcFlow Landing & Tablet Mode', () => {
         manager.curView.selectionSet.add(ids)
       }
     })
+    await expect(quickDock).toHaveAttribute('data-context', 'selection')
+    await expect(page.getByTestId('tablet-dock-move')).toBeVisible()
     await expect(hub).toHaveAttribute('data-disc-mode', 'selection')
     const deselectChip = page.getByTestId('tablet-deselect-chip')
     await expect(deselectChip).toBeVisible()
 
-    // 1-tap Properties on selection chip opens uncluttered Tablet Sheet & hides Radial Disc
+    // 1-tap Properties on selection chip opens compact Tablet Sheet & hides Radial Disc
     await page.getByTestId('tablet-selection-properties').click()
     const sheet = page.getByTestId('tablet-palette-sheet')
     await expect(sheet).toBeVisible()
+    await expect(sheet).toHaveClass(/is-compact/)
     await expect(
-      sheet.locator('.ml-entity-properties.is-tablet-properties')
+      sheet.locator('.ml-entity-properties.is-tablet-properties.is-compact')
     ).toBeVisible()
     const sheetBox = await sheet.boundingBox()
-    expect(sheetBox?.y ?? 0).toBeGreaterThanOrEqual(56)
+    expect(sheetBox?.y ?? 0).toBeGreaterThanOrEqual(46)
+    expect(sheetBox?.width ?? 0).toBeLessThanOrEqual(345)
     await expect(hub).toHaveCount(0)
     await expect(page.getByTestId('tablet-selection-chip')).toHaveCount(0)
 
-    // Switch to Layer Manager tab inside Tablet Sheet -> renders touch Layer Cards without horizontal overflow
+    // Switch to Layer Manager tab inside Tablet Sheet -> compact cards & zero horizontal overflow
     await page.getByTestId('tablet-palette-tab-layerManager').click()
-    await expect(page.getByTestId('tablet-layer-cards')).toBeVisible()
-    const cardOverflow = await page
-      .getByTestId('tablet-layer-cards')
-      .evaluate(el => el.scrollWidth - el.clientWidth)
+    const layerCards = page.getByTestId('tablet-layer-cards')
+    await expect(layerCards).toBeVisible()
+    await expect(layerCards).toHaveClass(/is-compact/)
+    const cardOverflow = await layerCards.evaluate(
+      el => el.scrollWidth - el.clientWidth
+    )
     expect(cardOverflow).toBeLessThanOrEqual(2)
 
-    // On narrower tablet viewport (< 960px), opening Palette Sheet also hides left Quick Dock
-    await page.setViewportSize({ width: 700, height: 900 })
+    // Only at most one selected card expands the secondary details strip
+    const detailsCount = await layerCards
+      .locator('.ml-layer-card-details')
+      .count()
+    expect(detailsCount).toBeLessThanOrEqual(1)
+
+    // On narrow phone portrait (< 600px), opening Palette Sheet hides Quick Dock
+    await page.setViewportSize({ width: 540, height: 900 })
     await expect(page.getByTestId('tablet-quick-dock')).toHaveCount(0)
     await page.setViewportSize({ width: 1280, height: 720 })
+    await expect(page.getByTestId('tablet-quick-dock')).toBeVisible()
 
     // Closing Tablet Sheet restores Radial Disc & Selection Chip cleanly
     await page.getByTestId('tablet-palette-close').click()
@@ -141,8 +174,9 @@ test.describe('ArcFlow Landing & Tablet Mode', () => {
     await expect(hub).toBeVisible()
     await expect(deselectChip).toBeVisible()
 
-    // 1-tap deselect chip clears selection cleanly
-    await deselectChip.click()
+    // 1-tap deselect button on unified bar clears selection cleanly
+    await page.getByTestId('tablet-dock-deselect').click()
+    await expect(quickDock).toHaveAttribute('data-context', 'idle')
     await expect(hub).toHaveAttribute('data-disc-mode', 'draw')
     await expect(deselectChip).toHaveCount(0)
 
@@ -186,6 +220,7 @@ test.describe('ArcFlow Landing & Tablet Mode', () => {
       },
       { x: centerX, y: centerY }
     )
+    await expect(quickDock).toHaveAttribute('data-context', 'selection')
     await expect(hub).toHaveAttribute('data-disc-mode', 'selection')
 
     // Tap empty canvas with pen clears selection
@@ -220,6 +255,7 @@ test.describe('ArcFlow Landing & Tablet Mode', () => {
       },
       { x: emptyX, y: emptyY }
     )
+    await expect(quickDock).toHaveAttribute('data-context', 'idle')
     await expect(hub).toHaveAttribute('data-disc-mode', 'draw')
 
     // Compact layout trigger stays narrow (single pill instead of wide strip)
@@ -291,7 +327,9 @@ test.describe('ArcFlow Landing & Tablet Mode', () => {
     await page.getByTestId('tablet-dock-guide').click()
     await expect(page.getByTestId('tablet-guide-card')).toHaveCount(0)
 
-    // Running LINE shows Disc C and bottom session panel with tablet numeric pad
+    // Running LINE switches Quick Dock into 'command' context and supports two-step stylus pick
+    await page.getByTestId('tablet-dock-pen-mode').click()
+
     await page.evaluate(() => {
       const manager = (
         window as Window & { AcApDocManager: typeof AcApDocManager }
@@ -310,7 +348,48 @@ test.describe('ArcFlow Landing & Tablet Mode', () => {
       // Tip dialog may already be suppressed
     }
 
+    await expect(quickDock).toHaveAttribute('data-context', 'command')
+    await expect(page.getByTestId('tablet-dock-confirm')).toBeVisible()
+    await expect(page.getByTestId('tablet-dock-cancel')).toBeVisible()
+    await expect(page.getByTestId('tablet-dock-osnap')).toBeVisible()
     await expect(hub).toHaveAttribute('data-disc-mode', 'command')
+
+    // Hover + first tap in two-step stylus mode stages a target reticle instead of auto-committing
+    await page.evaluate(
+      ({ x, y }) => {
+        const c = document.querySelector('.ml-cad-container canvas')
+        if (!c) return
+        c.dispatchEvent(
+          new PointerEvent('pointerdown', {
+            bubbles: true,
+            cancelable: true,
+            pointerId: 301,
+            pointerType: 'pen',
+            button: 0,
+            buttons: 1,
+            clientX: x,
+            clientY: y
+          })
+        )
+        window.dispatchEvent(
+          new PointerEvent('pointerup', {
+            bubbles: true,
+            cancelable: true,
+            pointerId: 301,
+            pointerType: 'pen',
+            button: 0,
+            buttons: 0,
+            clientX: x,
+            clientY: y
+          })
+        )
+      },
+      { x: emptyX, y: emptyY }
+    )
+    await expect(page.getByTestId('ml-stylus-staged-target')).toBeVisible()
+    await expect(page.getByTestId('tablet-dock-confirm')).toHaveClass(/is-staged/)
+    await page.getByTestId('tablet-dock-confirm').click()
+    await expect(page.getByTestId('ml-stylus-staged-target')).toBeHidden()
 
     // Never auto-focus any text <input> during LINE (prevents OS soft keyboard popup)
     const focusedTagDuringLine = await page.evaluate(

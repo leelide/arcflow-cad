@@ -38,6 +38,10 @@
     >
       <aside
         class="ml-tablet-palette-sheet"
+        :class="{
+          'is-compact': features.tabletSheetCompact,
+          'has-top-dock': features.tabletDockPosition === 'top'
+        }"
         data-testid="tablet-palette-sheet"
         role="region"
         :aria-label="activeTabTitle"
@@ -136,6 +140,7 @@ import {
   useDocument,
   useIsMobile,
   useSelectionSet,
+  useSettings,
   useViewerRect
 } from '../../composable'
 import { toolPaletteTabName, toolPaletteTitle } from '../../locale'
@@ -167,6 +172,7 @@ interface Props {
 const props = defineProps<Props>()
 const { t, locale } = useI18n()
 const { isTabletMode } = useIsMobile()
+const features = useSettings()
 const containerRect = useViewerRect()
 
 function closePalette() {
@@ -525,10 +531,10 @@ function handleBlockQuickAction(action: MlBlockQuickActionKind) {
 .ml-tablet-palette-sheet {
   pointer-events: auto;
   position: absolute;
-  top: calc(64px + env(safe-area-inset-top, 0px));
+  top: calc(54px + env(safe-area-inset-top, 0px));
   right: 12px;
   bottom: calc(12px + env(safe-area-inset-bottom, 0px));
-  width: min(460px, calc(100vw - 24px));
+  width: min(440px, calc(100vw - 24px));
   max-width: 100%;
   display: flex;
   flex-direction: column;
@@ -538,6 +544,14 @@ function handleBlockQuickAction(action: MlBlockQuickActionKind) {
   color: var(--el-text-color-primary, #e5eaf3);
   border: 1px solid var(--el-border-color, #4c4d4f);
   box-shadow: 0 18px 42px rgba(0, 0, 0, 0.42);
+}
+
+.ml-tablet-palette-sheet.is-compact {
+  width: min(340px, calc(100vw - 24px));
+}
+
+.ml-tablet-palette-sheet.has-top-dock {
+  top: calc(100px + env(safe-area-inset-top, 0px));
 }
 
 .ml-tablet-sheet-grabber {
@@ -623,8 +637,18 @@ function handleBlockQuickAction(action: MlBlockQuickActionKind) {
     right: 8px;
     bottom: calc(8px + env(safe-area-inset-bottom, 0px));
     width: auto;
-    height: min(74vh, calc(100% - 72px));
+    height: min(68vh, calc(100% - 64px));
     border-radius: 20px;
+  }
+
+  .ml-tablet-palette-sheet.has-top-dock,
+  .ml-tablet-palette-sheet.is-compact {
+    top: auto;
+    width: auto;
+  }
+
+  .ml-tablet-palette-sheet.is-compact {
+    height: min(52vh, calc(100% - 64px));
   }
 
   .ml-tablet-sheet-grabber {

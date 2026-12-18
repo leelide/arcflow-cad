@@ -1,7 +1,12 @@
 <template>
   <div class="ml-layer-table-wrap">
     <!-- Tablet touch-first card layout (zero horizontal scrolling) -->
-    <div v-if="isTabletMode" class="ml-layer-cards" data-testid="tablet-layer-cards">
+    <div
+      v-if="isTabletMode"
+      class="ml-layer-cards"
+      :class="{ 'is-compact': features.tabletSheetCompact }"
+      data-testid="tablet-layer-cards"
+    >
       <div class="ml-layer-cards-header">
         <el-checkbox
           :model-value="isAllOn"
@@ -181,7 +186,10 @@
             </div>
           </div>
 
-          <div class="ml-layer-card-details">
+          <div
+            v-if="row.name === selectedLayerName"
+            class="ml-layer-card-details"
+          >
             <div class="ml-layer-card-prop">
               <span class="ml-layer-card-prop-label">{{
                 t('main.toolPalette.layerManager.layerList.linetype')
@@ -658,7 +666,7 @@ import { ElCheckbox, ElInput, ElTable, ElTableColumn } from 'element-plus'
 import { computed, nextTick, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import { useIsMobile } from '../../composable'
+import { useIsMobile, useSettings } from '../../composable'
 import { colorName } from '../../locale'
 import {
   layerLight,
@@ -725,6 +733,7 @@ const emit = defineEmits<{
 
 const { t } = useI18n()
 const { isTabletMode } = useIsMobile()
+const features = useSettings()
 const draftInputRef = ref<InputInstance>()
 const linetypeSelectRef = ref<{ open?: () => void } | null>(null)
 const colorDialogVisible = ref(false)
@@ -1202,36 +1211,47 @@ html.dark
 .ml-layer-cards {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  padding: 8px 12px 14px;
+  gap: 6px;
+  padding: 8px 10px 12px;
+}
+
+.ml-layer-cards.is-compact {
+  gap: 4px;
+  padding: 6px 8px 10px;
 }
 
 .ml-layer-cards-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 2px 4px;
+  padding: 1px 4px;
 }
 
 .ml-layer-cards-all-label {
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 600;
 }
 
 .ml-layer-cards-count {
-  font-size: 12px;
+  font-size: 11px;
   color: var(--el-text-color-secondary);
 }
 
 .ml-layer-card {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  padding: 10px 12px;
-  border-radius: 12px;
+  gap: 6px;
+  padding: 8px 10px;
+  border-radius: 10px;
   border: 1px solid var(--el-border-color-lighter);
   background: var(--el-fill-color-blank, rgba(255, 255, 255, 0.03));
   cursor: pointer;
+}
+
+.ml-layer-cards.is-compact .ml-layer-card {
+  gap: 4px;
+  padding: 5px 8px;
+  border-radius: 9px;
 }
 
 .ml-layer-card.is-selected {
@@ -1276,7 +1296,7 @@ html.dark
 }
 
 .ml-layer-card-name {
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 600;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1285,14 +1305,14 @@ html.dark
 
 .ml-layer-card-set-current {
   align-self: flex-start;
-  height: 26px;
-  padding: 0 10px;
+  height: 22px;
+  padding: 0 8px;
   border: 1px solid var(--el-color-primary);
-  border-radius: 13px;
+  border-radius: 11px;
   background: transparent;
   color: var(--el-color-primary);
   font: inherit;
-  font-size: 12px;
+  font-size: 11px;
   font-weight: 600;
   cursor: pointer;
 }
@@ -1301,21 +1321,28 @@ html.dark
   display: flex;
   flex-shrink: 0;
   align-items: center;
-  gap: 4px;
+  gap: 3px;
 }
 
 .ml-layer-card-icon-btn,
 .ml-layer-card-color-btn {
-  width: 34px;
-  height: 34px;
+  width: 30px;
+  height: 30px;
   padding: 0;
-  border-radius: 9px;
+  border-radius: 8px;
   border: 1px solid var(--el-border-color-lighter);
   background: var(--el-fill-color-light);
   display: inline-flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
+}
+
+.ml-layer-cards.is-compact .ml-layer-card-icon-btn,
+.ml-layer-cards.is-compact .ml-layer-card-color-btn {
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
 }
 
 .ml-layer-card-icon-btn:disabled,
