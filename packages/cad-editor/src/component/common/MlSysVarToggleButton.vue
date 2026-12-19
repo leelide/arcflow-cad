@@ -7,7 +7,7 @@
 </template>
 
 <script lang="ts" setup>
-import { AcApDocManager } from '@mlightcad/cad-simple-viewer'
+import { AcApDocManager, acedSetLiveSysVar } from '@mlightcad/cad-simple-viewer'
 import { AcDbSysVarManager } from '@mlightcad/data-model'
 import { computed, ref, watch } from 'vue'
 
@@ -88,6 +88,6 @@ const toggleSysVar = () => {
     : props.rememberLastEnabled
       ? lastEnabledValue.value
       : props.enabledValue
-  AcDbSysVarManager.instance().setVar(props.sysVarName, nextValue, database)
+  acedSetLiveSysVar(props.sysVarName, nextValue, database)
 }
 </script>

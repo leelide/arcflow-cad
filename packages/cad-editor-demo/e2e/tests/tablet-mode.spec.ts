@@ -588,6 +588,336 @@ test.describe('ArcFlow Landing & Tablet Mode', () => {
     })
     expect(idleRafId).toBeNull()
 
+    // Dock stays always visible and supports free category switching across all modes
+    await page.getByTestId('tablet-tab-measure').click()
+    await expect(page.getByTestId('tablet-dock-measure')).toBeVisible()
+    await page.getByTestId('tablet-tab-view').click()
+    await expect(page.getByTestId('tablet-dock-fit')).toBeVisible()
+    await page.getByTestId('tablet-tab-draw').click()
+    await expect(page.getByTestId('tablet-dock-line')).toBeVisible()
+
+    // Drag handle repositions toolbar freely and scale controls resize it cleanly
+    const dragHandle = page.getByTestId('tablet-dock-drag-handle')
+    const dragBox = await dragHandle.boundingBox()
+    if (!dragBox) throw new Error('Drag handle bounding box unavailable')
+    const dragStartX = dragBox.x + dragBox.width / 2
+    const dragStartY = dragBox.y + dragBox.height / 2
+    await dragHandle.dispatchEvent('pointerdown', {
+      pointerId: 401,
+      pointerType: 'touch',
+      button: 0,
+      clientX: dragStartX,
+      clientY: dragStartY
+    })
+    await page.evaluate(
+      ({ x, y }) => {
+        window.dispatchEvent(
+          new PointerEvent('pointermove', {
+            bubbles: true,
+            pointerId: 401,
+            pointerType: 'touch',
+            clientX: x + 90,
+            clientY: y + 40
+          })
+        )
+        window.dispatchEvent(
+          new PointerEvent('pointerup', {
+            bubbles: true,
+            pointerId: 401,
+            pointerType: 'touch',
+            clientX: x + 90,
+            clientY: y + 40
+          })
+        )
+      },
+      { x: dragStartX, y: dragStartY }
+    )
+    const movedBox = await quickDock.boundingBox()
+    expect(movedBox?.x ?? 0).toBeGreaterThan((dockLeftBox?.x ?? 0) + 50)
+
+    await page.getByTestId('tablet-dock-adjust').click()
+    await page.getByTestId('tablet-adjust-scale-up').click()
+    const scaledBox = await quickDock.boundingBox()
+    expect(scaledBox?.width ?? 0).toBeGreaterThan(dockLeftBox?.width ?? 0)
+    await page.getByTestId('tablet-adjust-dock-reset').click()
+    await page.getByTestId('tablet-dock-adjust').click()
+    const resetBox = await quickDock.boundingBox()
+    expect(resetBox?.x ?? 999).toBeLessThan(30)
+
+    // Drawing in default drag-release mode with LINE base point stages aim safely,
+    // responds live to mid-command ORTHO toggle, and commits exact distance
+    await page.getByTestId('tablet-dock-pen-mode').click() // back to drag-release
+    await expect(page.getByTestId('tablet-dock-pen-mode')).toHaveAttribute(
+      'aria-pressed',
+      'false'
+    )
+    await page.getByTestId('tablet-dock-line').click()
+    await page.evaluate(
+      ({ x, y }) => {
+        const c = document.querySelector('.ml-cad-container canvas')
+        if (!c) return
+        // First point commits immediately in drag-release mode
+        c.dispatchEvent(
+          new PointerEvent('pointerdown', {
+            bubbles: true,
+            cancelable: true,
+            pointerId: 402,
+            pointerType: 'pen',
+            button: 0,
+            buttons: 1,
+            clientX: x,
+            clientY: y
+          })
+        )
+        window.dispatchEvent(
+          new PointerEvent('pointerup', {
+            bubbles: true,
+            cancelable: true,
+            pointerId: 402,
+            pointerType: 'pen',
+            button: 0,
+            buttons: 0,
+            clientX: x,
+            clientY: y
+          })
+        )
+      },
+      { x: emptyX + 20, y: emptyY + 20 }
+    )
+    // Pick direction slightly diagonal after base point -> staged without premature draw
+    await page.evaluate(
+      ({ x, y }) => {
+        const c = document.querySelector('.ml-cad-container canvas')
+        if (!c) return
+        c.dispatchEvent(
+          new PointerEvent('pointerdown', {
+            bubbles: true,
+            cancelable: true,
+            pointerId: 403,
+            pointerType: 'pen',
+            button: 0,
+            buttons: 1,
+            clientX: x + 100,
+            clientY: y + 18
+          })
+        )
+        window.dispatchEvent(
+          new PointerEvent('pointerup', {
+            bubbles: true,
+            cancelable: true,
+            pointerId: 403,
+            pointerType: 'pen',
+            button: 0,
+            buttons: 0,
+            clientX: x + 100,
+            clientY: y + 18
+          })
+        )
+      },
+      { x: emptyX + 20, y: emptyY + 20 }
+    )
+    await expect(page.getByTestId('ml-stylus-staged-target')).toBeVisible()
+    // Toggle ORTHO mid-command and confirm distance 80 along horizontal axis
+    await page.getByTestId('tablet-dock-ortho').click()
+    await expect(page.getByTestId('tablet-dock-ortho')).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    )
+    await page.getByTestId('tablet-dock-distance').click()
+    await page.locator('.ml-mobile-cmd-numpad-key', { hasText: '8' }).click()
+    await page.locator('.ml-mobile-cmd-numpad-key', { hasText: '0' }).click()
+    const orthoBeforeCount = await page.evaluate(() => {
+      const m = (
+        window as Window & { AcApDocManager: typeof AcApDocManager }
+      ).AcApDocManager.instance
+      return Array.from(
+        m.curDocument.database.tables.blockTable.modelSpace.newIterator()
+      ).length
+    })
+    await page.locator('.ml-mobile-cmd-numpad-send').click()
+    const orthoSeg = await page.evaluate(prev => {
+      const m = (
+        window as Window & { AcApDocManager: typeof AcApDocManager }
+      ).AcApDocManager.instance
+      const ents = Array.from(
+        m.curDocument.database.tables.blockTable.modelSpace.newIterator()
+      )
+      if (ents.length <= prev) return null
+      const last = ents[ents.length - 1] as unknown as {
+        startPoint?: { x: number; y: number }
+        endPoint?: { x: number; y: number }
+      }
+      if (!last?.startPoint || !last?.endPoint) return null
+      return {
+        len: Math.hypot(
+          last.endPoint.x - last.startPoint.x,
+          last.endPoint.y - last.startPoint.y
+        ),
+        dy: Math.abs(last.endPoint.y - last.startPoint.y)
+      }
+    }, orthoBeforeCount)
+    expect(orthoSeg?.len ?? 0).toBeCloseTo(80, 2)
+    expect(orthoSeg?.dy ?? 999).toBeLessThan(1e-6)
+    await page.locator('.ml-mobile-cmd-cancel').click()
+
+    // Select last entity then erase cleanly using quick stylus scribble gesture
+    const countWithLast = await page.evaluate(() => {
+      const m = (
+        window as Window & { AcApDocManager: typeof AcApDocManager }
+      ).AcApDocManager.instance
+      const ents = Array.from(
+        m.curDocument.database.tables.blockTable.modelSpace.newIterator()
+      )
+      const last = ents[ents.length - 1]
+      if (last) {
+        m.curView.selectionSet.clear()
+        m.curView.selectionSet.add([last.objectId])
+      }
+      return ents.length
+    })
+    await expect(quickDock).toHaveAttribute('data-context', 'selection')
+    await page.evaluate(
+      ({ x, y }) => {
+        const c = document.querySelector('.ml-cad-container canvas')
+        if (!c) return
+        c.dispatchEvent(
+          new PointerEvent('pointerdown', {
+            bubbles: true,
+            cancelable: true,
+            pointerId: 501,
+            pointerType: 'pen',
+            button: 0,
+            buttons: 1,
+            clientX: x,
+            clientY: y
+          })
+        )
+        for (const nextX of [x + 40, x - 15, x + 45]) {
+          window.dispatchEvent(
+            new PointerEvent('pointermove', {
+              bubbles: true,
+              cancelable: true,
+              pointerId: 501,
+              pointerType: 'pen',
+              button: 0,
+              buttons: 1,
+              clientX: nextX,
+              clientY: y
+            })
+          )
+        }
+        window.dispatchEvent(
+          new PointerEvent('pointerup', {
+            bubbles: true,
+            cancelable: true,
+            pointerId: 501,
+            pointerType: 'pen',
+            button: 0,
+            buttons: 0,
+            clientX: x + 45,
+            clientY: y
+          })
+        )
+      },
+      { x: emptyX + 80, y: emptyY + 80 }
+    )
+    await expect
+      .poll(async () => {
+        return page.evaluate(() => {
+          const m = (
+            window as Window & { AcApDocManager: typeof AcApDocManager }
+          ).AcApDocManager.instance
+          return Array.from(
+            m.curDocument.database.tables.blockTable.modelSpace.newIterator()
+          ).length
+        })
+      })
+      .toBe(countWithLast - 1)
+
+    // Also verify three-finger downward swipe deletes active selection cleanly
+    await page.evaluate(() => {
+      const m = (
+        window as Window & { AcApDocManager: typeof AcApDocManager }
+      ).AcApDocManager.instance
+      const ents = Array.from(
+        m.curDocument.database.tables.blockTable.modelSpace.newIterator()
+      )
+      const last = ents[ents.length - 1]
+      if (last) {
+        m.curView.selectionSet.clear()
+        m.curView.selectionSet.add([last.objectId])
+      }
+    })
+    await expect(quickDock).toHaveAttribute('data-context', 'selection')
+    await page.evaluate(
+      ({ x, y }) => {
+        const c = document.querySelector('.ml-cad-container canvas')
+        if (!c || typeof Touch === 'undefined') return
+        const makeTouches = (dy: number) => [
+          new Touch({
+            identifier: 1,
+            target: c,
+            clientX: x - 20,
+            clientY: y + dy
+          }),
+          new Touch({
+            identifier: 2,
+            target: c,
+            clientX: x,
+            clientY: y + dy
+          }),
+          new Touch({
+            identifier: 3,
+            target: c,
+            clientX: x + 20,
+            clientY: y + dy
+          })
+        ]
+        const startTouches = makeTouches(0)
+        c.dispatchEvent(
+          new TouchEvent('touchstart', {
+            bubbles: true,
+            cancelable: true,
+            touches: startTouches,
+            targetTouches: startTouches,
+            changedTouches: startTouches
+          })
+        )
+        const moveTouches = makeTouches(80)
+        c.dispatchEvent(
+          new TouchEvent('touchmove', {
+            bubbles: true,
+            cancelable: true,
+            touches: moveTouches,
+            targetTouches: moveTouches,
+            changedTouches: moveTouches
+          })
+        )
+        c.dispatchEvent(
+          new TouchEvent('touchend', {
+            bubbles: true,
+            cancelable: true,
+            touches: [],
+            targetTouches: [],
+            changedTouches: moveTouches
+          })
+        )
+      },
+      { x: emptyX + 80, y: emptyY + 80 }
+    )
+    await expect
+      .poll(async () => {
+        return page.evaluate(() => {
+          const m = (
+            window as Window & { AcApDocManager: typeof AcApDocManager }
+          ).AcApDocManager.instance
+          return Array.from(
+            m.curDocument.database.tables.blockTable.modelSpace.newIterator()
+          ).length
+        })
+      })
+      .toBe(countWithLast - 2)
+
     // Backup CLI toggles cleanly in Tablet Mode without disrupting the canvas
     await page.getByRole('button', { name: /^(CLI|指令)$/ }).click()
     await expect(page.locator('.ml-cli-container.ml-cli-tablet')).toBeVisible()

@@ -1478,12 +1478,12 @@ export default {
     guideModeLabel: 'Select & Pan',
     guideModeDesc:
       'Choose Select to tap entities or long-press drag a box; switch to Pan to move with one finger. Two fingers always pan & zoom.',
-    guideDrawLabel: 'Drawing & Dimensions',
+    guideDrawLabel: 'Drawing & Exact Distance',
     guideDrawDesc:
-      'Pick points with Stylus or finger long-press OSNAP. To drag a direction then enter exact length, tap "L:" or "123", drag the ray on canvas, type the distance, and press Apply. Left-to-right drag selects Enclosed only; right-to-left selects Crossing.',
-    guideGestureLabel: 'Gestures & Context Disc',
+      'After picking Start Point in LINE, toggle OSNAP/ORTHO anytime and drag to aim & preview cleanly without premature drawing; tap Dim/L: to enter exact length and Apply, or tap Confirm ✓.',
+    guideGestureLabel: 'Quick Tablet Gestures',
     guideGestureDesc:
-      '2-finger tap = Undo · 3-finger = Redo · Double-tap canvas = Zoom Extents. The compact bar auto-adapts for Draw, Selection, and Active Commands.',
+      '2-finger tap = Undo · 3-finger tap = Redo · After selecting: 3-finger swipe down or stylus zigzag scribble = Quick Delete · Drag dock grip ⋮⋮ to reposition, corner ↘ to resize.',
     guidePwaLabel: 'Add to Home Screen (App)',
     guidePwaDesc:
       'In iPad Safari tap Share → Add to Home Screen; in Chrome / Edge choose Install App / Add to Home Screen for full-screen launch.',
@@ -1518,6 +1518,34 @@ export default {
     confirmShort: 'Confirm',
     inputDistanceShort: 'Dim',
     propertiesShort: 'Props',
+    catDraw: 'Draw',
+    catModify: 'Edit',
+    catMeasure: 'Meas',
+    catView: 'View',
+    orthoShort: 'Ortho',
+    osnapShort: 'Snap',
+    polarShort: 'Polar',
+    gridShort: 'Grid',
+    zoomWinShort: 'WinZm',
+    markupCloudShort: 'Cloud',
+    markupFreeShort: 'Ink',
+    clearMeasShort: 'Clear',
+    dragHandleHint: 'Drag grip to move toolbar anywhere',
+    resizeHandleHint: 'Drag corner to scale toolbar',
+    dockScale: 'Toolbar Size ({pct}%)',
+    dockScaleReset: 'Reset Position & Size',
+    dockDragTip:
+      'Drag top grip ⋮⋮ to reposition anywhere, or corner ↘ to scale.',
+    deleteGesture: 'Quick-Delete Gesture After Selection',
+    deleteGestureBoth: 'Swipe + Scribble',
+    deleteGestureSwipe: '3-Finger Down',
+    deleteGestureScribble: 'Pen Scribble',
+    deleteGestureOff: 'Off',
+    deleteGestureHint:
+      'With objects selected, swipe down with 3 fingers or scribble back-and-forth with your stylus to delete right away (2-finger tap to undo).',
+    lineStageToggle: 'Stage Direction Before Line Commit',
+    lineStageHint:
+      'After base point, canvas drags aim safely so you can toggle OSNAP/ORTHO or enter exact distance before drawing.',
     discSelection: 'Selection',
     discDraw: 'Draw',
     discCommand: 'Command',
@@ -1539,7 +1567,8 @@ export default {
     gesture: {
       undo: '2-Finger Tap · Undo',
       redo: '3-Finger Tap · Redo',
-      zoomExtents: 'Double Tap · Zoom Extents'
+      zoomExtents: 'Double Tap · Zoom Extents',
+      delete: 'Quick Delete · 2-Finger Tap to Undo'
     },
     tabs: {
       file: 'File & Export',

@@ -8,6 +8,67 @@ import { AcEdMTextEditor } from '../editor/input/ui/AcEdMTextEditor.js'
 import { acapToggleGridEnabled } from './AcApGridSysVars.js'
 import type { AcTrView2d } from './AcTrView2d.js'
 
+export type AcEdDeleteKind = 'overlay' | 'erase' | null
+
+function deleteSelectedWithKind(
+  view: AcTrView2d,
+  options?: { requireSelection?: boolean }
+): AcEdDeleteKind {
+  if (view.editor.isActive) return null
+  let removed = false
+  const ht = view.htmlTransientManager
+  if (ht.hasSelection()) {
+    const selected = ht.getSelectedGroups()
+    const measurements = selected.filter(
+      group => group.layer === MEASUREMENT_LAYER
+    )
+    if (measurements.length > 0) {
+      runMeasurementEdit(view, 'Delete Measurement', () => {
+        for (const group of measurements) {
+          if (ht.detach(group.id)) removed = true
+        }
+      })
+    }
+    const hasMarkupSelection =
+      selected.some(group => group.layer !== MEASUREMENT_LAYER) ||
+      (selected.length === 0 && ht.hasSelection())
+    if (hasMarkupSelection) {
+      runMarkupEdit(view, 'Delete Markup', () => {
+        removed = ht.deleteSelected() || removed
+      })
+    }
+  }
+  if (removed) {
+    view.isHtmlDirty = true
+    return 'overlay'
+  }
+  if (options?.requireSelection && view.selectionSet.count === 0) {
+    return null
+  }
+  // lookupGlobalCmd applies the current document's open mode, so it
+  // returns undefined in read/review mode and the keypress is
+  // silently ignored instead of surfacing an error message.
+  if (AcApDocManager.instance.lookupGlobalCmd('erase')) {
+    AcApDocManager.instance.sendStringToExecute('erase')
+    return 'erase'
+  }
+  return null
+}
+
+/**
+ * Deletes currently selected measurements, markups, or CAD entities.
+ *
+ * Returns `true` when selection or an erase dispatch occurred. When
+ * `options.requireSelection` is true, does nothing unless at least one entity,
+ * measurement, or markup is currently selected.
+ */
+export function acapDeleteSelectedObjects(
+  view: AcTrView2d,
+  options?: { requireSelection?: boolean }
+): boolean {
+  return deleteSelectedWithKind(view, options) !== null
+}
+
 /**
  * Document-level undo/redo shortcut resolved from a keyboard event.
  *
@@ -147,41 +208,9 @@ export class AcEdViewKeyHandler {
         // Dispatching erase mid-command (e.g. while LINE awaits the next
         // point) corrupts the active command's input pipeline because
         // sendStringToExecute clears scripted inputs unconditionally.
-        if (!this.view.editor.isActive) {
-          let removed = false
-          const ht = this.view.htmlTransientManager
-          if (ht.hasSelection()) {
-            const selected = ht.getSelectedGroups()
-            const measurements = selected.filter(
-              group => group.layer === MEASUREMENT_LAYER
-            )
-            if (measurements.length > 0) {
-              runMeasurementEdit(this.view, 'Delete Measurement', () => {
-                for (const group of measurements) {
-                  if (ht.detach(group.id)) removed = true
-                }
-              })
-            }
-            const hasMarkupSelection =
-              selected.some(group => group.layer !== MEASUREMENT_LAYER) ||
-              (selected.length === 0 && ht.hasSelection())
-            if (hasMarkupSelection) {
-              runMarkupEdit(this.view, 'Delete Markup', () => {
-                removed = ht.deleteSelected() || removed
-              })
-            }
-          }
-          if (removed) {
-            this.view.isHtmlDirty = true
-            e.preventDefault()
-            return true
-          }
-          // lookupGlobalCmd applies the current document's open mode, so it
-          // returns undefined in read/review mode and the keypress is
-          // silently ignored instead of surfacing an error message.
-          if (AcApDocManager.instance.lookupGlobalCmd('erase')) {
-            AcApDocManager.instance.sendStringToExecute('erase')
-          }
+        if (deleteSelectedWithKind(this.view) === 'overlay') {
+          e.preventDefault()
+          return true
         }
         return false
     }

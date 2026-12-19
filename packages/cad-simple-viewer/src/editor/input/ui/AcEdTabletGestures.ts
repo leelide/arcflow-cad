@@ -1,6 +1,7 @@
 /**
- * Multi-finger tap gesture detector for tablet CAD navigation and editing
- * shortcuts (two-finger tap = Undo, three-finger tap = Redo).
+ * Multi-finger tap and swipe gesture detector for tablet CAD navigation and
+ * editing shortcuts (2-finger tap = Undo, 3-finger tap = Redo,
+ * 3-finger swipe down = Quick Delete selected objects).
  *
  * Uses passive touch listeners so native pinch-to-zoom and two-finger pan
  * remain completely uninterrupted whenever fingers travel past the tap radius.
@@ -18,17 +19,25 @@ export interface AcEdTabletGestureHost {
   onTwoFingerTap?: () => void
   /** Invoked on a clean three-finger tap. */
   onThreeFingerTap?: () => void
+  /** Invoked on a coordinated three-finger downward swipe. */
+  onThreeFingerSwipeDown?: () => void
   /** Maximum gesture duration (ms) counted as a tap. Defaults to 230 ms. */
   maxTapDurationMs?: number
   /** Maximum per-finger travel (CSS px) counted as a tap. Defaults to 10 px. */
   maxMovePx?: number
+  /** Minimum downward average travel (CSS px) for 3-finger swipe-down. Defaults to 52 px. */
+  swipeDownThresholdPx?: number
+  /** Maximum swipe duration (ms) for 3-finger swipe-down. Defaults to 650 ms. */
+  maxSwipeDurationMs?: number
 }
 
 const DEFAULT_MAX_TAP_DURATION_MS = 230
 const DEFAULT_MAX_MOVE_PX = 10
+const DEFAULT_SWIPE_DOWN_THRESHOLD_PX = 52
+const DEFAULT_MAX_SWIPE_DURATION_MS = 650
 
 /**
- * Attaches passive multi-finger tap recognition to `host.element`.
+ * Attaches passive multi-finger tap & swipe recognition to `host.element`.
  *
  * @returns Dispose function removing all attached touch listeners.
  */
@@ -37,15 +46,22 @@ export function acedAttachTabletMultiFingerGestures(
 ): () => void {
   const maxTapDurationMs = host.maxTapDurationMs ?? DEFAULT_MAX_TAP_DURATION_MS
   const maxMovePx = host.maxMovePx ?? DEFAULT_MAX_MOVE_PX
+  const swipeDownThresholdPx =
+    host.swipeDownThresholdPx ?? DEFAULT_SWIPE_DOWN_THRESHOLD_PX
+  const maxSwipeDurationMs =
+    host.maxSwipeDurationMs ?? DEFAULT_MAX_SWIPE_DURATION_MS
 
-  const starts = new Map<number, { x: number; y: number }>()
+  const history = new Map<
+    number,
+    { startX: number; startY: number; endX: number; endY: number }
+  >()
   let startTime = 0
   let maxFingers = 0
   let movedTooFar = false
   let eligible = false
 
   const reset = () => {
-    starts.clear()
+    history.clear()
     startTime = 0
     maxFingers = 0
     movedTooFar = false
@@ -53,7 +69,7 @@ export function acedAttachTabletMultiFingerGestures(
   }
 
   const onTouchStart = (e: TouchEvent) => {
-    if (starts.size === 0) {
+    if (history.size === 0) {
       eligible = !host.shouldTrigger || host.shouldTrigger()
       startTime = Date.now()
       maxFingers = e.touches.length
@@ -64,8 +80,13 @@ export function acedAttachTabletMultiFingerGestures(
 
     for (let i = 0; i < e.changedTouches.length; i++) {
       const touch = e.changedTouches[i]
-      if (!starts.has(touch.identifier)) {
-        starts.set(touch.identifier, { x: touch.clientX, y: touch.clientY })
+      if (!history.has(touch.identifier)) {
+        history.set(touch.identifier, {
+          startX: touch.clientX,
+          startY: touch.clientY,
+          endX: touch.clientX,
+          endY: touch.clientY
+        })
       }
     }
 
@@ -75,41 +96,73 @@ export function acedAttachTabletMultiFingerGestures(
   }
 
   const onTouchMove = (e: TouchEvent) => {
-    if (!eligible || movedTooFar) return
+    if (!eligible) return
     for (let i = 0; i < e.touches.length; i++) {
       const touch = e.touches[i]
-      const origin = starts.get(touch.identifier)
-      if (!origin) continue
+      const record = history.get(touch.identifier)
+      if (!record) continue
+      record.endX = touch.clientX
+      record.endY = touch.clientY
       if (
-        Math.hypot(touch.clientX - origin.x, touch.clientY - origin.y) >
-        maxMovePx
+        !movedTooFar &&
+        Math.hypot(
+          touch.clientX - record.startX,
+          touch.clientY - record.startY
+        ) > maxMovePx
       ) {
         movedTooFar = true
-        return
       }
     }
   }
 
   const onTouchEnd = (e: TouchEvent) => {
     for (let i = 0; i < e.changedTouches.length; i++) {
-      starts.delete(e.changedTouches[i].identifier)
+      const touch = e.changedTouches[i]
+      const record = history.get(touch.identifier)
+      if (record) {
+        record.endX = touch.clientX
+        record.endY = touch.clientY
+      }
     }
     if (e.touches.length > 0) return
 
     const fingers = maxFingers
-    const canFire =
+    const didMoveTooFar = movedTooFar
+    const elapsed = startTime > 0 ? Date.now() - startTime : Infinity
+    const canEval =
       eligible &&
-      !movedTooFar &&
       startTime > 0 &&
-      Date.now() - startTime <= maxTapDurationMs &&
       (!host.shouldTrigger || host.shouldTrigger())
+    const records = Array.from(history.values())
     reset()
 
-    if (!canFire) return
-    if (fingers === 2) {
-      host.onTwoFingerTap?.()
-    } else if (fingers === 3) {
-      host.onThreeFingerTap?.()
+    if (!canEval) return
+    if (!didMoveTooFar && elapsed <= maxTapDurationMs) {
+      if (fingers === 2) {
+        host.onTwoFingerTap?.()
+      } else if (fingers === 3) {
+        host.onThreeFingerTap?.()
+      }
+      return
+    }
+
+    if (
+      fingers === 3 &&
+      records.length === 3 &&
+      elapsed <= maxSwipeDurationMs &&
+      host.onThreeFingerSwipeDown
+    ) {
+      let sumDx = 0
+      let sumDy = 0
+      for (const item of records) {
+        sumDx += item.endX - item.startX
+        sumDy += item.endY - item.startY
+      }
+      const avgDx = sumDx / 3
+      const avgDy = sumDy / 3
+      if (avgDy >= swipeDownThresholdPx && avgDy >= Math.abs(avgDx) * 1.35) {
+        host.onThreeFingerSwipeDown()
+      }
     }
   }
 

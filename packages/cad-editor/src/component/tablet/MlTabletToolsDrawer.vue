@@ -116,14 +116,14 @@ import {
   AcApUiRegistry,
   type AcApUiRibbonItem,
   AcEdOpenMode,
+  acedSetLiveSysVar,
   POLARMODE_POLAR_TRACKING,
   togglePolarTracking
 } from '@mlightcad/cad-simple-viewer'
 import {
   acdbHasOsnapMode,
   AcDbOsnapMode,
-  AcDbSystemVariables,
-  AcDbSysVarManager
+  AcDbSystemVariables
 } from '@mlightcad/data-model'
 import { useFullscreen } from '@vueuse/core'
 import { computed, ref } from 'vue'
@@ -332,7 +332,7 @@ const currentDb = () => AcApDocManager.instance.curDocument?.database
 
 function setSysVar(name: string, value: number) {
   const db = currentDb()
-  if (db) AcDbSysVarManager.instance().setVar(name, value, db)
+  if (db) acedSetLiveSysVar(name, value, db)
 }
 
 const osnapOn = computed(() => {

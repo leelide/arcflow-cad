@@ -20,6 +20,7 @@ import {
 } from '@mlightcad/data-model'
 
 import { AcApUcsService } from '../../service/AcApUcsService.js'
+import { acedSetLiveSysVar } from './AcEdLiveSysVar.js'
 import { constrainToOrtho, isOrthoModeEnabled } from './AcEdOrthoMode.js'
 
 /**
@@ -416,6 +417,6 @@ export function togglePolarTracking(database?: AcDbDatabase): number {
     (current & POLARMODE_POLAR_TRACKING) !== 0
       ? current & ~POLARMODE_POLAR_TRACKING
       : current | POLARMODE_POLAR_TRACKING
-  AcDbSysVarManager.instance().setVar(AcDbSystemVariables.POLARMODE, next, db)
+  acedSetLiveSysVar(AcDbSystemVariables.POLARMODE, next, db)
   return next
 }

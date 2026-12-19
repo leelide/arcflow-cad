@@ -407,15 +407,19 @@ function activateLayout(id: AcDbObjectId) {
   if (db) acapActivateLayoutByBtrId(db, id)
 }
 
-const gestureMessages: Record<'undo' | 'redo' | 'zoomExtents', () => string> = {
+const gestureMessages: Record<
+  'undo' | 'redo' | 'zoomExtents' | 'delete',
+  () => string
+> = {
   undo: () => t('main.tablet.gesture.undo'),
   redo: () => t('main.tablet.gesture.redo'),
-  zoomExtents: () => t('main.tablet.gesture.zoomExtents')
+  zoomExtents: () => t('main.tablet.gesture.zoomExtents'),
+  delete: () => t('main.tablet.gesture.delete')
 }
 
 let toastTimer: ReturnType<typeof setTimeout> | undefined
 function onGestureFeedback(args: {
-  action: 'undo' | 'redo' | 'zoomExtents'
+  action: 'undo' | 'redo' | 'zoomExtents' | 'delete'
 }) {
   gestureToast.value = gestureMessages[args.action]()
   if (toastTimer) clearTimeout(toastTimer)

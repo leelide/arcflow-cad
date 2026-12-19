@@ -42,10 +42,10 @@
 import { ArrowDown, Check } from '@element-plus/icons-vue'
 import {
   AcApDocManager,
+  acedSetLiveSysVar,
   POLARMODE_POLAR_TRACKING,
   togglePolarTracking as togglePolarTrackingSysVar
 } from '@mlightcad/cad-simple-viewer'
-import { AcDbSysVarManager } from '@mlightcad/data-model'
 import {
   ElButton,
   ElButtonGroup,
@@ -96,11 +96,7 @@ const togglePolarTracking = () => {
 
 const setPolarang = (increment: number) => {
   const database = AcApDocManager.instance.curDocument.database
-  AcDbSysVarManager.instance().setVar(
-    POLAR_ANGLE_SYSVAR_NAME,
-    increment,
-    database
-  )
+  acedSetLiveSysVar(POLAR_ANGLE_SYSVAR_NAME, increment, database)
 }
 
 const handleCommand = (command: number) => {

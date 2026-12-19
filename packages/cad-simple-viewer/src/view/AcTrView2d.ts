@@ -157,7 +157,10 @@ import {
   trySelectReviewOverlay,
   trySelectReviewOverlaysByBox
 } from './AcEdReviewOverlayPick.js'
-import { AcEdViewKeyHandler } from './AcEdViewKeyHandler.js'
+import {
+  acapDeleteSelectedObjects,
+  AcEdViewKeyHandler
+} from './AcEdViewKeyHandler.js'
 import {
   absorbConvertQueue,
   adaptConvertSliceSize,
@@ -995,6 +998,12 @@ export class AcTrView2d extends AcEdBaseView {
 
     let penPointerId: number | null = null
     let penStartClient: { x: number; y: number } | null = null
+    let penScribble: {
+      startedAt: number
+      lastX: number
+      dir: -1 | 0 | 1
+      reversals: number
+    } | null = null
     let penGuardUntil = 0
     let lastPenTap: { x: number; y: number; time: number } | null = null
     let suppressEmptyDoubleTapZoom = false
@@ -1231,6 +1240,20 @@ export class AcTrView2d extends AcEdBaseView {
         this.setNavigationEnabled(false)
         penPointerId = e.pointerId
         penStartClient = { x: e.clientX, y: e.clientY }
+        const deleteMode = AcApSettingManager.instance.tabletDeleteGesture
+        const hasAnySelection =
+          this.selectionSet.count > 0 || this.htmlTransientManager.hasSelection()
+        penScribble =
+          acedIsMobileOrPadUi() &&
+          hasAnySelection &&
+          (deleteMode === 'both' || deleteMode === 'pen-scribble')
+            ? {
+                startedAt: performance.now(),
+                lastX: e.clientX,
+                dir: 0,
+                reversals: 0
+              }
+            : null
         try {
           this.canvas.setPointerCapture(e.pointerId)
         } catch {
@@ -1247,6 +1270,40 @@ export class AcTrView2d extends AcEdBaseView {
         if (e.pointerType !== 'pen' || e.pointerId !== penPointerId) return
         penGuardUntil = performance.now() + 800
         acedArmTouchMouseGuard()
+        if (penScribble) {
+          const dx = e.clientX - penScribble.lastX
+          if (Math.abs(dx) >= 18) {
+            const nextDir: -1 | 1 = dx > 0 ? 1 : -1
+            if (penScribble.dir !== 0 && nextDir !== penScribble.dir) {
+              penScribble.reversals += 1
+            }
+            penScribble.dir = nextDir
+            penScribble.lastX = e.clientX
+            if (
+              penScribble.reversals >= 2 &&
+              performance.now() - penScribble.startedAt <= 750
+            ) {
+              const activeId = penPointerId
+              penPointerId = null
+              penStartClient = null
+              penScribble = null
+              acedSinkFollowingClick()
+              this.setNavigationEnabled(true)
+              try {
+                if (activeId != null && this.canvas.hasPointerCapture(activeId)) {
+                  this.canvas.releasePointerCapture(activeId)
+                }
+              } catch {
+                // Ignore when capture already released
+              }
+              resetSelectionDrag()
+              if (acapDeleteSelectedObjects(this, { requireSelection: true })) {
+                eventBus.emit('tablet-gesture-feedback', { action: 'delete' })
+              }
+              return
+            }
+          }
+        }
         updateSelectionPreview(
           e.clientX,
           e.clientY,
@@ -1262,6 +1319,7 @@ export class AcTrView2d extends AcEdBaseView {
       const activeId = penPointerId
       penPointerId = null
       penStartClient = null
+      penScribble = null
       penGuardUntil = performance.now() + 800
       acedArmTouchMouseGuard()
       acedSinkFollowingClick()
@@ -1390,6 +1448,13 @@ export class AcTrView2d extends AcEdBaseView {
         if (AcApDocManager.instance.lookupGlobalCmd('redo')) {
           AcApDocManager.instance.sendStringToExecute('redo')
           eventBus.emit('tablet-gesture-feedback', { action: 'redo' })
+        }
+      },
+      onThreeFingerSwipeDown: () => {
+        const mode = AcApSettingManager.instance.tabletDeleteGesture
+        if (mode !== 'both' && mode !== 'three-finger-swipe-down') return
+        if (acapDeleteSelectedObjects(this, { requireSelection: true })) {
+          eventBus.emit('tablet-gesture-feedback', { action: 'delete' })
         }
       }
     })

@@ -49,6 +49,13 @@ export type AcApTabletDockPosition = 'left' | 'top'
 /** Preferred stylus point-commit workflow in tablet mode. */
 export type AcApTabletPenPickMode = 'drag-release' | 'two-step'
 
+/** Preferred gesture for quick-deleting selected objects on tablet. */
+export type AcApTabletDeleteGesture =
+  | 'both'
+  | 'three-finger-swipe-down'
+  | 'pen-scribble'
+  | 'off'
+
 /**
  * Configuration settings for the CAD application.
  *
@@ -176,6 +183,20 @@ export interface AcApSettings {
    * ultra-compact single-row card layout with narrower drawer width.
    */
   tabletSheetCompact: boolean
+  /**
+   * When true in tablet mode, point picks after a base point (e.g. LINE next
+   * point) stage direction/angle first instead of committing immediately on lift,
+   * so users can toggle OSNAP/ORTHO or type exact distance before drawing.
+   */
+  tabletStageDirectionOnBasePoint: boolean
+  /** Gesture shortcut for quick-deleting selected objects in tablet mode. */
+  tabletDeleteGesture: AcApTabletDeleteGesture
+  /** Free-dragged X offset (CSS px) for the tablet dock, or null for docked anchor. */
+  tabletDockX: number | null
+  /** Free-dragged Y offset (CSS px) for the tablet dock, or null for docked anchor. */
+  tabletDockY: number | null
+  /** Scale multiplier (`0.75`..`1.35`) applied to the tablet quick dock. */
+  tabletDockScale: number
 }
 
 /**
@@ -290,7 +311,12 @@ const DEFAULT_VALUES: AcApSettings = {
   tabletFallbackCommandLine: false,
   tabletDockPosition: 'left',
   tabletPenPickMode: 'drag-release',
-  tabletSheetCompact: true
+  tabletSheetCompact: true,
+  tabletStageDirectionOnBasePoint: true,
+  tabletDeleteGesture: 'both',
+  tabletDockX: null,
+  tabletDockY: null,
+  tabletDockScale: 1
 }
 
 function normalizeGridSpacingValue(value: unknown, fallback = 10): number {
@@ -329,6 +355,32 @@ function normalizeTabletDockPositionValue(
 
 function normalizeTabletPenPickModeValue(value: unknown): AcApTabletPenPickMode {
   return value === 'two-step' ? 'two-step' : 'drag-release'
+}
+
+function normalizeTabletDeleteGestureValue(
+  value: unknown
+): AcApTabletDeleteGesture {
+  if (
+    value === 'three-finger-swipe-down' ||
+    value === 'pen-scribble' ||
+    value === 'off'
+  ) {
+    return value
+  }
+  return 'both'
+}
+
+function normalizeTabletDockCoord(value: unknown): number | null {
+  if (value == null) return null
+  const n = typeof value === 'number' ? value : Number(value)
+  if (!Number.isFinite(n)) return null
+  return Math.max(0, Math.round(n))
+}
+
+function normalizeTabletDockScale(value: unknown): number {
+  const n = typeof value === 'number' ? value : Number(value)
+  if (!Number.isFinite(n)) return 1
+  return Math.min(1.35, Math.max(0.75, Math.round(n * 100) / 100))
 }
 
 /** Default localStorage key for persisting user preferences */
@@ -1201,6 +1253,56 @@ export class AcApSettingManager<T extends AcApSettings = AcApSettings> {
   /** Sets whether tablet floating palettes use ultra-compact sizing. */
   set tabletSheetCompact(value: boolean) {
     this.set('tabletSheetCompact', Boolean(value))
+  }
+
+  /** Gets whether post-base-point picks stage direction/distance before commit on tablet. */
+  get tabletStageDirectionOnBasePoint() {
+    return this.get('tabletStageDirectionOnBasePoint')
+  }
+
+  /** Sets whether post-base-point picks stage direction/distance before commit on tablet. */
+  set tabletStageDirectionOnBasePoint(value: boolean) {
+    this.set('tabletStageDirectionOnBasePoint', Boolean(value))
+  }
+
+  /** Gets the active tablet quick-delete selection gesture mode. */
+  get tabletDeleteGesture() {
+    return this.get('tabletDeleteGesture')
+  }
+
+  /** Sets the active tablet quick-delete selection gesture mode. */
+  set tabletDeleteGesture(value: AcApTabletDeleteGesture) {
+    this.set('tabletDeleteGesture', normalizeTabletDeleteGestureValue(value))
+  }
+
+  /** Gets the custom free-dragged dock X coordinate (`null` = docked). */
+  get tabletDockX() {
+    return this.get('tabletDockX')
+  }
+
+  /** Sets the custom free-dragged dock X coordinate (`null` = docked). */
+  set tabletDockX(value: number | null) {
+    this.set('tabletDockX', normalizeTabletDockCoord(value))
+  }
+
+  /** Gets the custom free-dragged dock Y coordinate (`null` = docked). */
+  get tabletDockY() {
+    return this.get('tabletDockY')
+  }
+
+  /** Sets the custom free-dragged dock Y coordinate (`null` = docked). */
+  set tabletDockY(value: number | null) {
+    this.set('tabletDockY', normalizeTabletDockCoord(value))
+  }
+
+  /** Gets the tablet dock scale (`0.75`..`1.35`). */
+  get tabletDockScale() {
+    return this.get('tabletDockScale')
+  }
+
+  /** Sets the tablet dock scale (`0.75`..`1.35`). */
+  set tabletDockScale(value: number) {
+    this.set('tabletDockScale', normalizeTabletDockScale(value))
   }
 
   /**

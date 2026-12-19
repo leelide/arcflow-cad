@@ -91,6 +91,7 @@ import {
   AcApSettingManager,
   acapToggleGridEnabled,
   AcEdOpenMode,
+  acedSetLiveSysVar,
   POLARMODE_POLAR_TRACKING,
   togglePolarTracking as togglePolarTrackingSysVar
 } from '@mlightcad/cad-simple-viewer'
@@ -98,7 +99,6 @@ import {
   acdbHasOsnapMode,
   AcDbOsnapMode,
   AcDbSystemVariables,
-  AcDbSysVarManager,
   acdbToggleOsnapMode
 } from '@mlightcad/data-model'
 import {
@@ -377,7 +377,7 @@ function toggleOsnap() {
 function toggleSysVarFlag(name: string, currentOn: boolean) {
   const db = AcApDocManager.instance.curDocument?.database
   if (!db) return
-  AcDbSysVarManager.instance().setVar(name, currentOn ? 0 : 1, db)
+  acedSetLiveSysVar(name, currentOn ? 0 : 1, db)
 }
 
 const selectionDiscItems = computed<DiscActionItem[]>(() => {
@@ -568,7 +568,7 @@ const commandDiscItems = computed<DiscActionItem[]>(() => [
     run: () => {
       const db = AcApDocManager.instance.curDocument?.database
       if (!db) return
-      AcDbSysVarManager.instance().setVar(
+      acedSetLiveSysVar(
         AcDbSystemVariables.DYNMODE,
         isDynOn.value ? 0 : 3,
         db

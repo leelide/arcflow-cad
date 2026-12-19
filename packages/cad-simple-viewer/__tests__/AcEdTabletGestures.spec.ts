@@ -132,4 +132,54 @@ describe('acedAttachTabletMultiFingerGestures', () => {
 
     expect(onTwo).not.toHaveBeenCalled()
   })
+
+  it('fires onThreeFingerSwipeDown when 3 fingers swipe downward together', () => {
+    const onThreeTap = jest.fn()
+    const onSwipeDown = jest.fn()
+    dispose = acedAttachTabletMultiFingerGestures({
+      element,
+      onThreeFingerTap: onThreeTap,
+      onThreeFingerSwipeDown: onSwipeDown
+    })
+
+    const t1Start = makeTouch(1, 100, 100)
+    const t2Start = makeTouch(2, 150, 105)
+    const t3Start = makeTouch(3, 200, 100)
+    dispatchTouch(element, 'touchstart', [t1Start, t2Start, t3Start], [t1Start, t2Start, t3Start])
+    jest.advanceTimersByTime(160)
+    const t1End = makeTouch(1, 104, 180)
+    const t2End = makeTouch(2, 152, 185)
+    const t3End = makeTouch(3, 202, 180)
+    dispatchTouch(
+      element,
+      'touchmove',
+      [t1End, t2End, t3End],
+      [t1End, t2End, t3End]
+    )
+    dispatchTouch(element, 'touchend', [], [t1End, t2End, t3End])
+
+    expect(onThreeTap).not.toHaveBeenCalled()
+    expect(onSwipeDown).toHaveBeenCalledTimes(1)
+  })
+
+  it('does not fire onThreeFingerSwipeDown on sideways or upward 3-finger drag', () => {
+    const onSwipeDown = jest.fn()
+    dispose = acedAttachTabletMultiFingerGestures({
+      element,
+      onThreeFingerSwipeDown: onSwipeDown
+    })
+
+    const t1Start = makeTouch(1, 100, 200)
+    const t2Start = makeTouch(2, 150, 200)
+    const t3Start = makeTouch(3, 200, 200)
+    dispatchTouch(element, 'touchstart', [t1Start, t2Start, t3Start], [t1Start, t2Start, t3Start])
+    jest.advanceTimersByTime(160)
+    const t1End = makeTouch(1, 200, 210)
+    const t2End = makeTouch(2, 250, 210)
+    const t3End = makeTouch(3, 300, 210)
+    dispatchTouch(element, 'touchmove', [t1End, t2End, t3End], [t1End, t2End, t3End])
+    dispatchTouch(element, 'touchend', [], [t1End, t2End, t3End])
+
+    expect(onSwipeDown).not.toHaveBeenCalled()
+  })
 })

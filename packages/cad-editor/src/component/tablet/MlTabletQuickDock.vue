@@ -1,8 +1,10 @@
 <template>
   <div
     v-if="!suppressed"
+    ref="wrapRef"
     class="ml-tablet-quick-wrap"
-    :class="`is-${dockPosition}`"
+    :class="[`is-${dockPosition}`, { 'is-free-pos': hasCustomPosition }]"
+    :style="wrapStyle"
     data-tablet-ui="quick-dock"
   >
     <!-- Collapsed compact pill to restore quick CAD toolbar -->
@@ -32,17 +34,45 @@
       <span>{{ t('main.tablet.dockExpand') }}</span>
     </button>
 
-    <!-- Unified compact context-aware action bar (left rail or top strip) -->
+    <!-- Unified always-visible category dock (free drag + scale + live context) -->
     <aside
       v-else
+      ref="dockRef"
       class="ml-tablet-quick-dock"
-      :class="[`is-${dockPosition}`, `is-ctx-${dockContext}`]"
+      :class="[
+        `is-${dockPosition}`,
+        `is-ctx-${dockContext}`,
+        { 'is-dragging': isDraggingDock, 'is-resizing': isResizingDock }
+      ]"
       data-testid="tablet-quick-dock"
       :data-context="dockContext"
       :aria-label="t('main.tablet.dockTitle')"
       @pointerdown.stop
     >
       <div class="ml-tablet-dock-head">
+        <button
+          type="button"
+          class="ml-tablet-dock-drag"
+          data-testid="tablet-dock-drag-handle"
+          :title="t('main.tablet.dragHandleHint')"
+          :aria-label="t('main.tablet.dragHandleHint')"
+          @pointerdown.stop.prevent="onDockDragStart"
+        >
+          <svg
+            viewBox="0 0 24 24"
+            width="12"
+            height="12"
+            fill="currentColor"
+            aria-hidden="true"
+          >
+            <circle cx="9" cy="6" r="1.5" />
+            <circle cx="15" cy="6" r="1.5" />
+            <circle cx="9" cy="12" r="1.5" />
+            <circle cx="15" cy="12" r="1.5" />
+            <circle cx="9" cy="18" r="1.5" />
+            <circle cx="15" cy="18" r="1.5" />
+          </svg>
+        </button>
         <span
           class="ml-tablet-context-badge"
           :class="`is-${dockContext}`"
@@ -76,441 +106,384 @@
       </div>
 
       <div class="ml-tablet-dock-scroll">
-        <!-- Context A: Active command aids (Confirm, Cancel, Precision Toggles) -->
-        <template v-if="dockContext === 'command'">
-          <div class="ml-tablet-dock-group">
-            <button
-              type="button"
-              class="ml-tablet-dock-item is-confirm"
-              :class="{ 'is-staged': hasStagedPoint }"
-              data-testid="tablet-dock-confirm"
-              :title="t('main.tablet.actions.confirm')"
-              @click="confirmCommand"
-            >
-              <span class="ml-tablet-dock-icon" aria-hidden="true">
-                <svg
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="2.2"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                >
-                  <path d="M5 13l4 4L19 7" />
-                </svg>
-              </span>
-              <span class="ml-tablet-dock-label">{{
-                t('main.tablet.confirmShort')
-              }}</span>
-            </button>
+        <!-- Pinned Contextual Quick Controls (always reachable even across category switches) -->
+        <div
+          v-if="dockContext === 'command'"
+          class="ml-tablet-dock-group ml-tablet-dock-pinned"
+        >
+          <button
+            type="button"
+            class="ml-tablet-dock-item is-confirm"
+            :class="{ 'is-staged': hasStagedPoint }"
+            data-testid="tablet-dock-confirm"
+            :title="t('main.tablet.actions.confirm')"
+            @click="confirmCommand"
+          >
+            <span class="ml-tablet-dock-icon" aria-hidden="true">
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2.2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <path d="M5 13l4 4L19 7" />
+              </svg>
+            </span>
+            <span class="ml-tablet-dock-label">{{
+              t('main.tablet.confirmShort')
+            }}</span>
+          </button>
 
-            <button
-              v-if="canOpenDistancePad"
-              type="button"
-              class="ml-tablet-dock-item is-active"
-              data-testid="tablet-dock-distance"
-              :title="t('main.tablet.actions.inputDistance')"
-              @click="openDistancePad"
-            >
-              <span class="ml-tablet-dock-icon" aria-hidden="true">
-                <svg
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="2"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                >
-                  <path d="M4 7h16v10H4z" />
-                  <path d="M8 7v4m4-4v3m4-3v4" />
-                </svg>
-              </span>
-              <span class="ml-tablet-dock-label">{{
-                t('main.tablet.inputDistanceShort')
-              }}</span>
-            </button>
+          <button
+            v-if="canOpenDistancePad"
+            type="button"
+            class="ml-tablet-dock-item is-active"
+            data-testid="tablet-dock-distance"
+            :title="t('main.tablet.actions.inputDistance')"
+            @click="openDistancePad"
+          >
+            <span class="ml-tablet-dock-icon" aria-hidden="true">
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <path d="M4 7h16v10H4z" />
+                <path d="M8 7v4m4-4v3m4-3v4" />
+              </svg>
+            </span>
+            <span class="ml-tablet-dock-label">{{
+              t('main.tablet.inputDistanceShort')
+            }}</span>
+          </button>
 
-            <button
-              type="button"
-              class="ml-tablet-dock-item is-danger"
-              data-testid="tablet-dock-cancel"
-              :title="t('main.tablet.actions.cancel')"
-              @click="cancelCommand"
-            >
-              <span class="ml-tablet-dock-icon" aria-hidden="true">
-                <svg
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="2.2"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                >
-                  <path d="M18 6 6 18M6 6l12 12" />
-                </svg>
-              </span>
-              <span class="ml-tablet-dock-label">{{
-                t('main.tablet.cancelShort')
-              }}</span>
-            </button>
-          </div>
+          <button
+            type="button"
+            class="ml-tablet-dock-item is-danger"
+            data-testid="tablet-dock-cancel"
+            :title="t('main.tablet.actions.cancel')"
+            @click="cancelCommand"
+          >
+            <span class="ml-tablet-dock-icon" aria-hidden="true">
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2.2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <path d="M18 6 6 18M6 6l12 12" />
+              </svg>
+            </span>
+            <span class="ml-tablet-dock-label">{{
+              t('main.tablet.cancelShort')
+            }}</span>
+          </button>
 
-          <span class="ml-tablet-dock-sep" aria-hidden="true" />
+          <button
+            type="button"
+            class="ml-tablet-dock-item"
+            :class="{ 'is-active': hasAnyOsnap }"
+            data-testid="tablet-dock-osnap"
+            :title="t('main.tablet.actions.osnap')"
+            :aria-pressed="hasAnyOsnap"
+            @click="toggleOsnap"
+          >
+            <span class="ml-tablet-dock-icon" aria-hidden="true">
+              <component :is="rawIcons.osnap" />
+            </span>
+            <span class="ml-tablet-dock-label">{{
+              t('main.tablet.osnapShort')
+            }}</span>
+          </button>
 
-          <div class="ml-tablet-dock-group">
-            <button
-              v-for="item in precisionItems"
-              :key="item.id"
-              type="button"
-              class="ml-tablet-dock-item"
-              :class="{ 'is-active': item.active }"
-              :data-testid="`tablet-dock-${item.id}`"
-              :title="item.label"
-              :aria-pressed="item.active"
-              @click="item.run"
-            >
-              <span class="ml-tablet-dock-icon" aria-hidden="true">
-                <component :is="item.svg" v-if="item.svg" />
-              </span>
-              <span class="ml-tablet-dock-label">{{ item.label }}</span>
-            </button>
-          </div>
-        </template>
+          <button
+            type="button"
+            class="ml-tablet-dock-item"
+            :class="{ 'is-active': isOrthoOn }"
+            data-testid="tablet-dock-ortho"
+            :title="t('main.tablet.actions.ortho')"
+            :aria-pressed="isOrthoOn"
+            @click="
+              toggleSysVarFlag(AcDbSystemVariables.ORTHOMODE, isOrthoOn)
+            "
+          >
+            <span class="ml-tablet-dock-icon" aria-hidden="true">
+              <component :is="rawIcons.orthoMode" />
+            </span>
+            <span class="ml-tablet-dock-label">{{
+              t('main.tablet.orthoShort')
+            }}</span>
+          </button>
 
-        <!-- Context B: Entity selected -> direct Modify / Props / Deselect -->
-        <template v-else-if="dockContext === 'selection'">
-          <div v-if="isWriteMode" class="ml-tablet-dock-group">
-            <button
-              v-for="item in selectionModifyItems"
-              :key="item.id"
-              type="button"
-              class="ml-tablet-dock-item"
-              :class="{ 'is-danger': item.danger }"
-              :data-testid="`tablet-dock-${item.id}`"
-              :title="item.label"
-              @click="item.run()"
-            >
-              <span class="ml-tablet-dock-icon" aria-hidden="true">
-                <component :is="item.svg" v-if="item.svg" />
-                <svg
-                  v-else
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="1.9"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                >
-                  <path v-for="(d, idx) in item.paths ?? []" :key="idx" :d="d" />
-                </svg>
-              </span>
-              <span class="ml-tablet-dock-label">{{ item.label }}</span>
-            </button>
-          </div>
+          <button
+            type="button"
+            class="ml-tablet-dock-item"
+            :class="{ 'is-active': isPolarOn }"
+            data-testid="tablet-dock-polar"
+            :title="t('main.tablet.actions.polar')"
+            :aria-pressed="isPolarOn"
+            @click="togglePolar"
+          >
+            <span class="ml-tablet-dock-icon" aria-hidden="true">
+              <component :is="rawIcons.polarTracking" />
+            </span>
+            <span class="ml-tablet-dock-label">{{
+              t('main.tablet.polarShort')
+            }}</span>
+          </button>
 
-          <span v-if="isWriteMode" class="ml-tablet-dock-sep" aria-hidden="true" />
-
-          <div class="ml-tablet-dock-group">
-            <button
-              type="button"
-              class="ml-tablet-dock-item"
-              data-testid="tablet-dock-properties"
-              :title="t('main.tablet.actions.properties')"
-              @click="runCommand('properties')"
-            >
-              <span class="ml-tablet-dock-icon" aria-hidden="true">
-                <component :is="rawIcons.properties" />
-              </span>
-              <span class="ml-tablet-dock-label">{{
-                t('main.tablet.propertiesShort')
-              }}</span>
-            </button>
-
-            <button
-              v-if="canOpenDistancePad"
-              type="button"
-              class="ml-tablet-dock-item is-active"
-              data-testid="tablet-dock-distance"
-              :title="t('main.tablet.actions.inputDistance')"
-              @click="openDistancePad"
-            >
-              <span class="ml-tablet-dock-icon" aria-hidden="true">
-                <svg
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="2"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                >
-                  <path d="M4 7h16v10H4z" />
-                  <path d="M8 7v4m4-4v3m4-3v4" />
-                </svg>
-              </span>
-              <span class="ml-tablet-dock-label">{{
-                t('main.tablet.inputDistanceShort')
-              }}</span>
-            </button>
-
-            <button
-              type="button"
-              class="ml-tablet-dock-item is-danger"
-              data-testid="tablet-dock-deselect"
-              :title="t('main.tablet.actions.deselect')"
-              @click="clearSelection"
-            >
-              <span class="ml-tablet-dock-icon" aria-hidden="true">
-                <svg
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="2"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                >
-                  <path d="M18 6 6 18M6 6l12 12" />
-                </svg>
-              </span>
-              <span class="ml-tablet-dock-label">{{
-                t('main.tablet.deselectShort')
-              }}</span>
-            </button>
-          </div>
-        </template>
-
-        <!-- Context C: Idle -> Mode, Pen Guards, Quick Draw, Layer/Fit -->
-        <template v-else>
-          <div class="ml-tablet-dock-group" role="group">
-            <button
-              type="button"
-              class="ml-tablet-dock-item"
-              :class="{ 'is-active': viewMode === AcEdViewMode.SELECTION }"
-              data-testid="tablet-mode-select"
-              :aria-pressed="viewMode === AcEdViewMode.SELECTION"
-              :title="t('main.tablet.selectMode')"
-              @click="switchMode(AcEdViewMode.SELECTION)"
-            >
-              <span class="ml-tablet-dock-icon" aria-hidden="true">
-                <svg
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="1.9"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                >
-                  <path d="m4 4 7 16 2.5-6.5L20 11 4 4z" />
-                </svg>
-              </span>
-              <span class="ml-tablet-dock-label">{{
-                t('main.tablet.selectMode')
-              }}</span>
-            </button>
-
-            <button
-              type="button"
-              class="ml-tablet-dock-item"
-              :class="{ 'is-active': viewMode === AcEdViewMode.PAN }"
-              data-testid="tablet-mode-pan"
-              :aria-pressed="viewMode === AcEdViewMode.PAN"
-              :title="t('main.tablet.panMode')"
-              @click="switchMode(AcEdViewMode.PAN)"
-            >
-              <span class="ml-tablet-dock-icon" aria-hidden="true">
-                <svg
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="1.9"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                >
-                  <path d="M18 11V6a2 2 0 0 0-4 0" />
-                  <path d="M14 10V4a2 2 0 0 0-4 0v6" />
-                  <path d="M10 10.5V6a2 2 0 0 0-4 0v8" />
-                  <path
-                    d="M6 14v-1a2 2 0 0 0-4 0v2c0 4.4 3.6 8 8 8h2c3.3 0 6-2.7 6-6v-6a2 2 0 0 0-4 0"
-                  />
-                </svg>
-              </span>
-              <span class="ml-tablet-dock-label">{{
-                t('main.tablet.panMode')
-              }}</span>
-            </button>
-          </div>
-
-          <span class="ml-tablet-dock-sep" aria-hidden="true" />
-
-          <!-- Stylus workflow 1-tap controls -->
-          <div class="ml-tablet-dock-group">
-            <button
-              type="button"
-              class="ml-tablet-dock-item"
-              :class="{ 'is-active': features.tabletPenOnlyMode }"
-              data-testid="tablet-dock-pen-only"
-              :aria-pressed="features.tabletPenOnlyMode"
-              :title="t('main.tablet.actions.penOnly')"
-              @click="togglePenOnlyMode"
-            >
-              <span class="ml-tablet-dock-icon" aria-hidden="true">
-                <svg
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="1.9"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                >
-                  <path d="M12 20h9" />
-                  <path
-                    d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"
-                  />
-                </svg>
-              </span>
-              <span class="ml-tablet-dock-label">{{
-                t('main.tablet.penOnlyShort')
-              }}</span>
-            </button>
-
-            <button
-              v-if="isWriteMode"
-              type="button"
-              class="ml-tablet-dock-item"
-              :class="{ 'is-active': penPickMode === 'two-step' }"
-              data-testid="tablet-dock-pen-mode"
-              :aria-pressed="penPickMode === 'two-step'"
-              :title="t('main.tablet.penPickMode')"
-              @click="togglePenPickMode"
-            >
-              <span class="ml-tablet-dock-icon" aria-hidden="true">
-                <svg
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="1.9"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                >
-                  <circle cx="12" cy="12" r="8" />
-                  <circle cx="12" cy="12" r="2.5" />
-                  <path d="M12 2v3M12 19v3M2 12h3M19 12h3" />
-                </svg>
-              </span>
-              <span class="ml-tablet-dock-label">{{
-                penPickMode === 'two-step'
-                  ? t('main.tablet.penTwoStepShort')
-                  : t('main.tablet.penDragReleaseShort')
-              }}</span>
-            </button>
-          </div>
-
-          <span
+          <button
             v-if="isWriteMode"
-            class="ml-tablet-dock-sep"
-            aria-hidden="true"
-          />
+            type="button"
+            class="ml-tablet-dock-item"
+            :class="{ 'is-active': penPickMode === 'two-step' }"
+            data-testid="tablet-dock-pen-mode"
+            :aria-pressed="penPickMode === 'two-step'"
+            :title="t('main.tablet.penPickMode')"
+            @click="togglePenPickMode"
+          >
+            <span class="ml-tablet-dock-icon" aria-hidden="true">
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.9"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <circle cx="12" cy="12" r="8" />
+                <circle cx="12" cy="12" r="2.5" />
+                <path d="M12 2v3M12 19v3M2 12h3M19 12h3" />
+              </svg>
+            </span>
+            <span class="ml-tablet-dock-label">{{
+              penPickMode === 'two-step'
+                ? t('main.tablet.penTwoStepShort')
+                : t('main.tablet.penDragReleaseShort')
+            }}</span>
+          </button>
+        </div>
 
-          <!-- Common Draw commands (Write mode) -->
-          <div v-if="isWriteMode" class="ml-tablet-dock-group">
-            <button
-              v-for="item in drawItems"
-              :key="item.id"
-              type="button"
-              class="ml-tablet-dock-item"
-              :class="{ 'is-active': isCommandRunning(item.command) }"
-              :data-testid="`tablet-dock-${item.id}`"
-              :title="item.label"
-              @click="runCommand(item.command)"
-            >
-              <span class="ml-tablet-dock-icon" aria-hidden="true">
-                <component :is="item.svg" v-if="item.svg" />
-              </span>
-              <span class="ml-tablet-dock-label">{{ item.label }}</span>
-            </button>
-          </div>
+        <div
+          v-else-if="dockContext === 'selection'"
+          class="ml-tablet-dock-group ml-tablet-dock-pinned"
+        >
+          <button
+            type="button"
+            class="ml-tablet-dock-item"
+            data-testid="tablet-dock-properties"
+            :title="t('main.tablet.actions.properties')"
+            @click="runCommand('properties')"
+          >
+            <span class="ml-tablet-dock-icon" aria-hidden="true">
+              <component :is="rawIcons.properties" />
+            </span>
+            <span class="ml-tablet-dock-label">{{
+              t('main.tablet.propertiesShort')
+            }}</span>
+          </button>
 
-          <span class="ml-tablet-dock-sep" aria-hidden="true" />
+          <button
+            type="button"
+            class="ml-tablet-dock-item is-danger"
+            data-testid="tablet-dock-deselect"
+            :title="t('main.tablet.actions.deselect')"
+            @click="clearSelection"
+          >
+            <span class="ml-tablet-dock-icon" aria-hidden="true">
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <path d="M18 6 6 18M6 6l12 12" />
+              </svg>
+            </span>
+            <span class="ml-tablet-dock-label">{{
+              t('main.tablet.deselectShort')
+            }}</span>
+          </button>
+        </div>
 
-          <!-- View / Measure / Layer -->
-          <div class="ml-tablet-dock-group">
-            <button
-              type="button"
-              class="ml-tablet-dock-item"
-              :class="{ 'is-active': isCommandRunning('measure') }"
-              data-testid="tablet-dock-measure"
-              :title="t('main.tablet.actions.measureDist')"
-              @click="runCommand('measure distance')"
-            >
-              <span class="ml-tablet-dock-icon" aria-hidden="true">
-                <svg
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="1.9"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                >
-                  <path d="M21 7 7 21 3 17 17 3z" />
-                  <path d="m14 6 2 2M11 9l2 2M8 12l2 2" />
-                </svg>
-              </span>
-              <span class="ml-tablet-dock-label">{{
-                t('main.tablet.measureShort')
-              }}</span>
-            </button>
+        <div v-else class="ml-tablet-dock-group ml-tablet-dock-pinned">
+          <button
+            type="button"
+            class="ml-tablet-dock-item"
+            :class="{ 'is-active': viewMode === AcEdViewMode.SELECTION }"
+            data-testid="tablet-mode-select"
+            :aria-pressed="viewMode === AcEdViewMode.SELECTION"
+            :title="t('main.tablet.selectMode')"
+            @click="switchMode(AcEdViewMode.SELECTION)"
+          >
+            <span class="ml-tablet-dock-icon" aria-hidden="true">
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.9"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <path d="m4 4 7 16 2.5-6.5L20 11 4 4z" />
+              </svg>
+            </span>
+            <span class="ml-tablet-dock-label">{{
+              t('main.tablet.selectMode')
+            }}</span>
+          </button>
 
-            <button
-              type="button"
-              class="ml-tablet-dock-item"
-              data-testid="tablet-dock-layer"
-              :title="t('main.tablet.actions.layer')"
-              @click="runCommand('layer')"
-            >
-              <span class="ml-tablet-dock-icon" aria-hidden="true">
-                <svg
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="1.9"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                >
-                  <path d="m12 3 9 4.5-9 4.5-9-4.5Z" />
-                  <path d="m3 12 9 4.5 9-4.5" />
-                  <path d="m3 16.5 9 4.5 9-4.5" />
-                </svg>
-              </span>
-              <span class="ml-tablet-dock-label">{{
-                t('main.tablet.layerShort')
-              }}</span>
-            </button>
+          <button
+            type="button"
+            class="ml-tablet-dock-item"
+            :class="{ 'is-active': viewMode === AcEdViewMode.PAN }"
+            data-testid="tablet-mode-pan"
+            :aria-pressed="viewMode === AcEdViewMode.PAN"
+            :title="t('main.tablet.panMode')"
+            @click="switchMode(AcEdViewMode.PAN)"
+          >
+            <span class="ml-tablet-dock-icon" aria-hidden="true">
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.9"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <path d="M18 11V6a2 2 0 0 0-4 0" />
+                <path d="M14 10V4a2 2 0 0 0-4 0v6" />
+                <path d="M10 10.5V6a2 2 0 0 0-4 0v8" />
+                <path
+                  d="M6 14v-1a2 2 0 0 0-4 0v2c0 4.4 3.6 8 8 8h2c3.3 0 6-2.7 6-6v-6a2 2 0 0 0-4 0"
+                />
+              </svg>
+            </span>
+            <span class="ml-tablet-dock-label">{{
+              t('main.tablet.panMode')
+            }}</span>
+          </button>
 
-            <button
-              type="button"
-              class="ml-tablet-dock-item"
-              data-testid="tablet-dock-fit"
-              :title="t('main.tablet.actions.zoomExtents')"
-              @click="runCommand('zoom\nall')"
-            >
-              <span class="ml-tablet-dock-icon" aria-hidden="true">
-                <svg
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="1.9"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                >
-                  <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />
-                  <rect x="9" y="9" width="6" height="6" rx="1" />
-                </svg>
-              </span>
-              <span class="ml-tablet-dock-label">{{
-                t('main.tablet.actions.zoomExtents')
-              }}</span>
-            </button>
-          </div>
-        </template>
+          <button
+            type="button"
+            class="ml-tablet-dock-item"
+            :class="{ 'is-active': features.tabletPenOnlyMode }"
+            data-testid="tablet-dock-pen-only"
+            :aria-pressed="features.tabletPenOnlyMode"
+            :title="t('main.tablet.actions.penOnly')"
+            @click="togglePenOnlyMode"
+          >
+            <span class="ml-tablet-dock-icon" aria-hidden="true">
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.9"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <path d="M12 20h9" />
+                <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" />
+              </svg>
+            </span>
+            <span class="ml-tablet-dock-label">{{
+              t('main.tablet.penOnlyShort')
+            }}</span>
+          </button>
+
+          <button
+            v-if="isWriteMode"
+            type="button"
+            class="ml-tablet-dock-item"
+            :class="{ 'is-active': penPickMode === 'two-step' }"
+            data-testid="tablet-dock-pen-mode"
+            :aria-pressed="penPickMode === 'two-step'"
+            :title="t('main.tablet.penPickMode')"
+            @click="togglePenPickMode"
+          >
+            <span class="ml-tablet-dock-icon" aria-hidden="true">
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.9"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <circle cx="12" cy="12" r="8" />
+                <circle cx="12" cy="12" r="2.5" />
+                <path d="M12 2v3M12 19v3M2 12h3M19 12h3" />
+              </svg>
+            </span>
+            <span class="ml-tablet-dock-label">{{
+              penPickMode === 'two-step'
+                ? t('main.tablet.penTwoStepShort')
+                : t('main.tablet.penDragReleaseShort')
+            }}</span>
+          </button>
+        </div>
+
+        <span class="ml-tablet-dock-sep" aria-hidden="true" />
+
+        <!-- Persistent Category Switcher: Toolbar stays complete via 1-tap category switching -->
+        <div class="ml-tablet-dock-tabs" role="tablist">
+          <button
+            v-for="tab in categoryTabs"
+            :key="tab.id"
+            type="button"
+            role="tab"
+            class="ml-tablet-dock-tab"
+            :class="{ 'is-active': activeCategory === tab.id }"
+            :data-testid="`tablet-tab-${tab.id}`"
+            :aria-selected="activeCategory === tab.id"
+            @click="activeCategory = tab.id"
+          >
+            {{ tab.label }}
+          </button>
+        </div>
+
+        <!-- Active Category Tool Buttons -->
+        <div class="ml-tablet-dock-group">
+          <button
+            v-for="item in activeCategoryItems"
+            :key="item.id"
+            type="button"
+            class="ml-tablet-dock-item"
+            :class="{
+              'is-active': item.active ?? (item.command ? isCommandRunning(item.command) : false),
+              'is-danger': item.danger
+            }"
+            :data-testid="item.testId ?? `tablet-dock-${item.id}`"
+            :title="item.label"
+            :aria-pressed="item.active"
+            @click="item.run()"
+          >
+            <span class="ml-tablet-dock-icon" aria-hidden="true">
+              <component :is="item.svg" v-if="item.svg" />
+              <svg
+                v-else
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.9"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <path v-for="(d, idx) in item.paths ?? []" :key="idx" :d="d" />
+              </svg>
+            </span>
+            <span class="ml-tablet-dock-label">{{ item.shortLabel ?? item.label }}</span>
+          </button>
+        </div>
 
         <!-- Bar customization & Guide (always accessible at bar end) -->
         <span class="ml-tablet-dock-sep" aria-hidden="true" />
@@ -576,12 +549,32 @@
           </button>
         </div>
       </div>
+
+      <!-- Bottom-right corner resize grip -->
+      <button
+        type="button"
+        class="ml-tablet-dock-resizer"
+        data-testid="tablet-dock-resize-handle"
+        :title="t('main.tablet.resizeHandleHint')"
+        :aria-label="t('main.tablet.resizeHandleHint')"
+        @pointerdown.stop.prevent="onDockResizeStart"
+      >
+        <svg viewBox="0 0 12 12" width="10" height="10" aria-hidden="true">
+          <path
+            d="M11 3L3 11M11 7L7 11"
+            stroke="currentColor"
+            stroke-width="1.5"
+            stroke-linecap="round"
+          />
+        </svg>
+      </button>
     </aside>
 
-    <!-- Live Adjust Popover (position, pen pick workflow, palm rejection, sheet density, radial disc) -->
+    <!-- Live Adjust Popover (dock drag/scale, delete gesture, line staging, pen pick, sheet density) -->
     <section
       v-if="adjustOpen && !collapsed"
       class="ml-tablet-adjust-popover"
+      :style="popoverStyle"
       data-testid="tablet-adjust-popover"
       role="dialog"
       :aria-label="t('main.tablet.adjustTitle')"
@@ -613,8 +606,18 @@
 
       <div class="ml-tablet-adjust-body">
         <div class="ml-tablet-adjust-row">
-          <div class="ml-tablet-adjust-label">
-            {{ t('main.tablet.dockPosition') }}
+          <div class="ml-tablet-adjust-head-inline">
+            <span class="ml-tablet-adjust-label">
+              {{ t('main.tablet.dockPosition') }}
+            </span>
+            <button
+              type="button"
+              class="ml-tablet-mini-reset"
+              data-testid="tablet-adjust-dock-reset"
+              @click="resetDockLayout"
+            >
+              {{ t('main.tablet.dockScaleReset') }}
+            </button>
           </div>
           <div class="ml-tablet-segmented">
             <button
@@ -636,7 +639,99 @@
               {{ t('main.tablet.dockTop') }}
             </button>
           </div>
+          <p class="ml-tablet-adjust-hint">
+            {{ t('main.tablet.dockDragTip') }}
+          </p>
         </div>
+
+        <div class="ml-tablet-adjust-row">
+          <div class="ml-tablet-adjust-head-inline">
+            <span class="ml-tablet-adjust-label">
+              {{
+                t('main.tablet.dockScale', {
+                  pct: Math.round(dockScale * 100)
+                })
+              }}
+            </span>
+            <div class="ml-tablet-scale-btns">
+              <button
+                type="button"
+                class="ml-tablet-scale-step"
+                data-testid="tablet-adjust-scale-down"
+                :aria-label="t('main.tablet.resizeHandleHint')"
+                @click="nudgeScale(-0.1)"
+              >
+                <svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true">
+                  <path d="M3 8h10" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+                </svg>
+              </button>
+              <button
+                type="button"
+                class="ml-tablet-scale-step"
+                data-testid="tablet-adjust-scale-up"
+                :aria-label="t('main.tablet.resizeHandleHint')"
+                @click="nudgeScale(0.1)"
+              >
+                <svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true">
+                  <path d="M8 3v10M3 8h10" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+                </svg>
+              </button>
+            </div>
+          </div>
+          <input
+            type="range"
+            min="0.75"
+            max="1.35"
+            step="0.05"
+            :value="dockScale"
+            class="ml-tablet-scale-slider"
+            data-testid="tablet-adjust-scale-slider"
+            @input="onScaleSliderInput"
+          />
+        </div>
+
+        <div class="ml-tablet-adjust-row">
+          <div class="ml-tablet-adjust-label">
+            {{ t('main.tablet.deleteGesture') }}
+          </div>
+          <div class="ml-tablet-segmented ml-tablet-segmented-quad">
+            <button
+              v-for="opt in deleteGestureOptions"
+              :key="opt.value"
+              type="button"
+              class="ml-tablet-seg-btn"
+              :class="{ 'is-active': features.tabletDeleteGesture === opt.value }"
+              :data-testid="`tablet-adjust-delete-${opt.value}`"
+              @click="setDeleteGesture(opt.value)"
+            >
+              {{ opt.label }}
+            </button>
+          </div>
+          <p class="ml-tablet-adjust-hint">
+            {{ t('main.tablet.deleteGestureHint') }}
+          </p>
+        </div>
+
+        <button
+          type="button"
+          class="ml-tablet-adjust-toggle"
+          :class="{ 'is-active': features.tabletStageDirectionOnBasePoint }"
+          data-testid="tablet-adjust-line-stage"
+          :aria-pressed="features.tabletStageDirectionOnBasePoint"
+          @click="toggleLineStage"
+        >
+          <div class="ml-tablet-adjust-toggle-text">
+            <span class="ml-tablet-adjust-toggle-title">{{
+              t('main.tablet.lineStageToggle')
+            }}</span>
+            <span class="ml-tablet-adjust-toggle-sub">{{
+              t('main.tablet.lineStageHint')
+            }}</span>
+          </div>
+          <span class="ml-tablet-switch-pill" aria-hidden="true">
+            <span class="ml-tablet-switch-knob" />
+          </span>
+        </button>
 
         <div class="ml-tablet-adjust-row">
           <div class="ml-tablet-adjust-label">
@@ -742,6 +837,7 @@
     <section
       v-if="guideOpen && !collapsed"
       class="ml-tablet-guide-card"
+      :style="popoverStyle"
       data-testid="tablet-guide-card"
       role="dialog"
       :aria-label="t('main.tablet.guideTitle')"
@@ -812,10 +908,12 @@
 import {
   AcApDocManager,
   AcApSettingManager,
+  type AcApTabletDeleteGesture,
   type AcApTabletDockPosition,
   type AcApTabletPenPickMode,
   acapToggleGridEnabled,
   AcEdOpenMode,
+  acedSetLiveSysVar,
   AcEdViewMode,
   POLARMODE_POLAR_TRACKING,
   togglePolarTracking as togglePolarTrackingSysVar
@@ -824,7 +922,6 @@ import {
   acdbHasOsnapMode,
   AcDbOsnapMode,
   AcDbSystemVariables,
-  AcDbSysVarManager,
   acdbToggleOsnapMode
 } from '@mlightcad/data-model'
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
@@ -833,11 +930,15 @@ import { useI18n } from 'vue-i18n'
 import { useSettings, useSystemVars } from '../../composable'
 import { markComponentConfigRaw } from '../../composable/markComponentConfigRaw'
 import {
+  arc,
   circle,
+  dimLinear,
   grid,
   line,
   mirror,
   move,
+  mtext,
+  offset,
   orthoMode,
   osnap,
   polarTracking,
@@ -848,13 +949,18 @@ import {
   trim
 } from '../../svg'
 
+type DockCategory = 'draw' | 'modify' | 'measure' | 'view'
+
 interface DockItem {
   id: string
-  command: string
+  command?: string
+  testId?: string
   label: string
+  shortLabel?: string
   svg?: ReturnType<typeof markComponentConfigRaw>
   paths?: string[]
   danger?: boolean
+  active?: boolean
   run: () => void
 }
 
@@ -881,10 +987,14 @@ const features = useSettings()
 const systemVars = useSystemVars(AcApDocManager.instance)
 
 const rawIcons = {
+  arc: markComponentConfigRaw(arc),
   line: markComponentConfigRaw(line),
   polyline: markComponentConfigRaw(polyline),
   rect: markComponentConfigRaw(rect),
   circle: markComponentConfigRaw(circle),
+  dimLinear: markComponentConfigRaw(dimLinear),
+  mtext: markComponentConfigRaw(mtext),
+  offset: markComponentConfigRaw(offset),
   move: markComponentConfigRaw(move),
   scale: markComponentConfigRaw(scale),
   mirror: markComponentConfigRaw(mirror),
@@ -896,6 +1006,8 @@ const rawIcons = {
   grid: markComponentConfigRaw(grid)
 }
 
+const wrapRef = ref<HTMLElement | null>(null)
+const dockRef = ref<HTMLElement | null>(null)
 const collapsed = ref(
   typeof window !== 'undefined' ? window.innerWidth <= 520 : false
 )
@@ -908,6 +1020,17 @@ const selectionCount = ref(0)
 const hasTransientSelection = ref(false)
 const hasStagedPoint = ref(false)
 const canOpenDistancePad = ref(false)
+const activeCategory = ref<DockCategory>('draw')
+const viewportW = ref(
+  typeof window !== 'undefined' ? window.innerWidth : 1280
+)
+const viewportH = ref(
+  typeof window !== 'undefined' ? window.innerHeight : 720
+)
+const liveDockPos = ref<{ x: number; y: number } | null>(null)
+const liveDockScale = ref<number | null>(null)
+const isDraggingDock = ref(false)
+const isResizingDock = ref(false)
 
 const isWriteMode = computed(() => props.openMode >= AcEdOpenMode.Write)
 const dockPosition = computed<AcApTabletDockPosition>(
@@ -916,6 +1039,73 @@ const dockPosition = computed<AcApTabletDockPosition>(
 const penPickMode = computed<AcApTabletPenPickMode>(
   () => features.tabletPenPickMode
 )
+const dockScale = computed(() => liveDockScale.value ?? features.tabletDockScale)
+const effectiveDockPos = computed<{ x: number; y: number } | null>(() => {
+  if (liveDockPos.value) return liveDockPos.value
+  if (features.tabletDockX != null && features.tabletDockY != null) {
+    return { x: features.tabletDockX, y: features.tabletDockY }
+  }
+  return null
+})
+const hasCustomPosition = computed(() => effectiveDockPos.value !== null)
+
+function clampDockCoords(x: number, y: number): { x: number; y: number } {
+  const dockEl = dockRef.value
+  const w = dockEl?.offsetWidth ?? (dockPosition.value === 'top' ? 360 : 58)
+  const h = dockEl?.offsetHeight ?? (dockPosition.value === 'top' ? 44 : 260)
+  const maxX = Math.max(8, viewportW.value - Math.min(w, viewportW.value - 16) - 8)
+  const maxY = Math.max(50, viewportH.value - Math.min(h, viewportH.value - 24) - 8)
+  return {
+    x: Math.round(Math.min(maxX, Math.max(6, x))),
+    y: Math.round(Math.min(maxY, Math.max(50, y)))
+  }
+}
+
+const wrapStyle = computed<Record<string, string>>(() => {
+  const styles: Record<string, string> = {
+    '--ml-dock-scale': String(dockScale.value)
+  }
+  const pos = effectiveDockPos.value
+  if (pos) {
+    const clamped = clampDockCoords(pos.x, pos.y)
+    styles.left = `${clamped.x}px`
+    styles.top = `${clamped.y}px`
+    styles.right = 'auto'
+    styles.bottom = 'auto'
+    if (dockPosition.value === 'top') {
+      styles.maxWidth = `calc(100vw - ${clamped.x + 8}px)`
+    } else {
+      styles.maxHeight = `calc(100vh - ${clamped.y + 8}px)`
+    }
+  }
+  return styles
+})
+
+const popoverStyle = computed<Record<string, string>>(() => {
+  const pos = effectiveDockPos.value
+  if (!pos) return {}
+  const clamped = clampDockCoords(pos.x, pos.y)
+  const nearRight = clamped.x > viewportW.value * 0.52
+  const nearBottom = clamped.y > viewportH.value * 0.62
+  const style: Record<string, string> = { position: 'fixed', zIndex: '44' }
+  if (dockPosition.value === 'top') {
+    style.left = `${Math.max(10, Math.min(viewportW.value - 340, clamped.x))}px`
+    if (nearBottom) {
+      style.bottom = `${Math.max(12, viewportH.value - clamped.y + 8)}px`
+    } else {
+      style.top = `${Math.min(viewportH.value - 180, clamped.y + 52 * dockScale.value)}px`
+    }
+  } else {
+    const dockW = dockRef.value?.offsetWidth ?? Math.round(56 * dockScale.value)
+    if (nearRight) {
+      style.right = `${Math.max(10, viewportW.value - clamped.x + 8)}px`
+    } else {
+      style.left = `${Math.min(viewportW.value - 260, clamped.x + dockW + 8)}px`
+    }
+    style.top = `${Math.max(54, Math.min(viewportH.value - 320, clamped.y))}px`
+  }
+  return style
+})
 
 const dockContext = computed<'command' | 'selection' | 'idle'>(() => {
   if (activeCommandCount.value > 0 || Boolean(activeCommand.value)) {
@@ -948,6 +1138,18 @@ const isPolarOn = computed(
   () => (Number(systemVars.polarmode ?? 0) & POLARMODE_POLAR_TRACKING) !== 0
 )
 
+const deleteGestureOptions = computed<
+  Array<{ value: AcApTabletDeleteGesture; label: string }>
+>(() => [
+  { value: 'both', label: t('main.tablet.deleteGestureBoth') },
+  {
+    value: 'three-finger-swipe-down',
+    label: t('main.tablet.deleteGestureSwipe')
+  },
+  { value: 'pen-scribble', label: t('main.tablet.deleteGestureScribble') },
+  { value: 'off', label: t('main.tablet.deleteGestureOff') }
+])
+
 const drawItems = computed<DockItem[]>(() => [
   {
     id: 'line',
@@ -976,10 +1178,31 @@ const drawItems = computed<DockItem[]>(() => [
     label: t('main.tablet.actions.circle'),
     svg: rawIcons.circle,
     run: () => runCommand('circle')
+  },
+  {
+    id: 'arc',
+    command: 'arc',
+    label: t('main.tablet.actions.arc'),
+    svg: rawIcons.arc,
+    run: () => runCommand('arc')
+  },
+  {
+    id: 'dimlinear',
+    command: 'dimlinear',
+    label: t('main.tablet.actions.dimlinear'),
+    svg: rawIcons.dimLinear,
+    run: () => runCommand('dimlinear')
+  },
+  {
+    id: 'mtext',
+    command: 'mtext',
+    label: t('main.tablet.actions.mtext'),
+    svg: rawIcons.mtext,
+    run: () => runCommand('mtext')
   }
 ])
 
-const selectionModifyItems = computed<DockItem[]>(() => [
+const modifyItems = computed<DockItem[]>(() => [
   {
     id: 'move',
     command: 'move',
@@ -1029,6 +1252,13 @@ const selectionModifyItems = computed<DockItem[]>(() => [
     run: () => runCommand('trim')
   },
   {
+    id: 'offset',
+    command: 'offset',
+    label: t('main.tablet.actions.offset'),
+    svg: rawIcons.offset,
+    run: () => runCommand('offset')
+  },
+  {
     id: 'erase',
     command: 'erase',
     label: t('main.tablet.actions.erase'),
@@ -1044,35 +1274,126 @@ const selectionModifyItems = computed<DockItem[]>(() => [
   }
 ])
 
-const precisionItems = computed(() => [
+const measureItems = computed<DockItem[]>(() => [
   {
-    id: 'osnap',
+    id: 'measure',
+    command: 'measure distance',
+    label: t('main.tablet.actions.measureDist'),
+    shortLabel: t('main.tablet.measureShort'),
+    paths: [
+      'M21 7 7 21 3 17 17 3z',
+      'M14 6 16 8',
+      'M11 9 13 11',
+      'M8 12 10 14'
+    ],
+    run: () => runCommand('measure distance')
+  },
+  {
+    id: 'measure-area',
+    command: 'measure area',
+    label: t('main.tablet.actions.measureArea'),
+    paths: ['M4 6h16v12H4z', 'M4 12h16M12 6v12'],
+    run: () => runCommand('measure area')
+  },
+  {
+    id: 'measure-angle',
+    command: 'measure angle',
+    label: t('main.tablet.actions.measureAngle'),
+    paths: ['M4 19h16', 'M4 19 16 5', 'M10 19a7 7 0 0 0-2.5-5.3'],
+    run: () => runCommand('measure angle')
+  },
+  {
+    id: 'markup-cloud',
+    command: 'markupcloud',
+    label: t('main.tablet.actions.markupCloud'),
+    shortLabel: t('main.tablet.markupCloudShort'),
+    paths: [
+      'M6 16a3 3 0 0 1-.5-5.9A4.5 4.5 0 0 1 14 7a4 4 0 0 1 4 4 3 3 0 0 1-.5 5.9Z'
+    ],
+    run: () => runCommand('markupcloud')
+  },
+  {
+    id: 'markup-freehand',
+    command: 'markupfreehand',
+    label: t('main.tablet.actions.markupFreehand'),
+    shortLabel: t('main.tablet.markupFreeShort'),
+    paths: ['M3 17c3-6 6 2 9-4s5 2 9-4'],
+    run: () => runCommand('markupfreehand')
+  },
+  {
+    id: 'clear-measures',
+    command: 'measure clear',
+    label: t('main.tablet.actions.clearMeasures'),
+    shortLabel: t('main.tablet.clearMeasShort'),
+    danger: true,
+    paths: ['M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14'],
+    run: () => runCommand('measure clear')
+  }
+])
+
+const viewAssistItems = computed<DockItem[]>(() => [
+  {
+    id: 'fit',
+    command: 'zoom\nall',
+    label: t('main.tablet.actions.zoomExtents'),
+    paths: [
+      'M4 9V4h5',
+      'M20 9V4h-5',
+      'M4 15v5h5',
+      'M20 15v5h-5',
+      'M9 9h6v6H9z'
+    ],
+    run: () => runCommand('zoom\nall')
+  },
+  {
+    id: 'zoom-window',
+    command: 'zoom\nwindow',
+    label: t('main.tablet.actions.zoomWindow'),
+    shortLabel: t('main.tablet.zoomWinShort'),
+    paths: ['M4 4h11v11H4z', 'm15 15 5 5'],
+    run: () => runCommand('zoom\nwindow')
+  },
+  {
+    id: 'layer',
+    command: 'layer',
+    label: t('main.tablet.actions.layer'),
+    shortLabel: t('main.tablet.layerShort'),
+    paths: ['m12 3 9 4.5-9 4.5-9-4.5Z', 'm3 12 9 4.5 9-4.5', 'm3 16.5 9 4.5 9-4.5'],
+    run: () => runCommand('layer')
+  },
+  {
+    id: 'osnap-tab',
+    testId: 'tablet-cat-osnap',
     label: t('main.tablet.actions.osnap'),
+    shortLabel: t('main.tablet.osnapShort'),
     svg: rawIcons.osnap,
     active: hasAnyOsnap.value,
     run: toggleOsnap
   },
   {
-    id: 'ortho',
+    id: 'ortho-tab',
+    testId: 'tablet-cat-ortho',
     label: t('main.tablet.actions.ortho'),
+    shortLabel: t('main.tablet.orthoShort'),
     svg: rawIcons.orthoMode,
     active: isOrthoOn.value,
     run: () =>
       toggleSysVarFlag(AcDbSystemVariables.ORTHOMODE, isOrthoOn.value)
   },
   {
-    id: 'polar',
+    id: 'polar-tab',
+    testId: 'tablet-cat-polar',
     label: t('main.tablet.actions.polar'),
+    shortLabel: t('main.tablet.polarShort'),
     svg: rawIcons.polarTracking,
     active: isPolarOn.value,
-    run: () => {
-      const db = AcApDocManager.instance.curDocument?.database
-      if (db) togglePolarTrackingSysVar(db)
-    }
+    run: togglePolar
   },
   {
-    id: 'grid',
+    id: 'grid-tab',
+    testId: 'tablet-cat-grid',
     label: t('main.tablet.actions.grid'),
+    shortLabel: t('main.tablet.gridShort'),
     svg: rawIcons.grid,
     active: features.gridEnabled,
     run: () => {
@@ -1081,6 +1402,38 @@ const precisionItems = computed(() => [
     }
   }
 ])
+
+const categoryTabs = computed<Array<{ id: DockCategory; label: string }>>(() => {
+  const list: Array<{ id: DockCategory; label: string }> = []
+  if (isWriteMode.value) {
+    list.push({ id: 'draw', label: t('main.tablet.catDraw') })
+    list.push({ id: 'modify', label: t('main.tablet.catModify') })
+  }
+  list.push({ id: 'measure', label: t('main.tablet.catMeasure') })
+  list.push({ id: 'view', label: t('main.tablet.catView') })
+  return list
+})
+
+const activeCategoryItems = computed<DockItem[]>(() => {
+  if (!isWriteMode.value && (activeCategory.value === 'draw' || activeCategory.value === 'modify')) {
+    return measureItems.value
+  }
+  switch (activeCategory.value) {
+    case 'modify':
+      return modifyItems.value
+    case 'measure':
+      return measureItems.value
+    case 'view':
+      return viewAssistItems.value
+    default:
+      return drawItems.value
+  }
+})
+
+function togglePolar() {
+  const db = AcApDocManager.instance.curDocument?.database
+  if (db) togglePolarTrackingSysVar(db)
+}
 
 function toggleOsnap() {
   if (hasAnyOsnap.value) {
@@ -1099,7 +1452,7 @@ function toggleOsnap() {
 function toggleSysVarFlag(name: string, currentlyOn: boolean) {
   const db = AcApDocManager.instance.curDocument?.database
   if (!db) return
-  AcDbSysVarManager.instance().setVar(name, currentlyOn ? 0 : 1, db)
+  acedSetLiveSysVar(name, currentlyOn ? 0 : 1, db)
 }
 
 function isCommandRunning(command: string): boolean {
@@ -1129,6 +1482,97 @@ function toggleAdjust() {
 
 function setDockPosition(pos: AcApTabletDockPosition) {
   AcApSettingManager.instance.tabletDockPosition = pos
+}
+
+function resetDockLayout() {
+  liveDockPos.value = null
+  liveDockScale.value = null
+  AcApSettingManager.instance.tabletDockX = null
+  AcApSettingManager.instance.tabletDockY = null
+  AcApSettingManager.instance.tabletDockScale = 1
+}
+
+function setDockScale(next: number) {
+  const clamped = Math.min(1.35, Math.max(0.75, Math.round(next * 100) / 100))
+  liveDockScale.value = null
+  AcApSettingManager.instance.tabletDockScale = clamped
+}
+
+function nudgeScale(delta: number) {
+  setDockScale(dockScale.value + delta)
+}
+
+function onScaleSliderInput(e: Event) {
+  const value = Number((e.target as HTMLInputElement).value)
+  if (Number.isFinite(value)) setDockScale(value)
+}
+
+function setDeleteGesture(mode: AcApTabletDeleteGesture) {
+  AcApSettingManager.instance.tabletDeleteGesture = mode
+}
+
+function toggleLineStage() {
+  AcApSettingManager.instance.tabletStageDirectionOnBasePoint =
+    !features.tabletStageDirectionOnBasePoint
+}
+
+function onDockDragStart(e: PointerEvent) {
+  const wrap = wrapRef.value
+  if (!wrap) return
+  const rect = wrap.getBoundingClientRect()
+  const offsetX = e.clientX - rect.left
+  const offsetY = e.clientY - rect.top
+  const pointerId = e.pointerId
+  isDraggingDock.value = true
+
+  const onMove = (ev: PointerEvent) => {
+    if (ev.pointerId !== pointerId) return
+    liveDockPos.value = clampDockCoords(ev.clientX - offsetX, ev.clientY - offsetY)
+  }
+  const onEnd = (ev: PointerEvent) => {
+    if (ev.pointerId !== pointerId) return
+    window.removeEventListener('pointermove', onMove)
+    window.removeEventListener('pointerup', onEnd)
+    window.removeEventListener('pointercancel', onEnd)
+    isDraggingDock.value = false
+    const finalPos = clampDockCoords(ev.clientX - offsetX, ev.clientY - offsetY)
+    liveDockPos.value = null
+    AcApSettingManager.instance.tabletDockX = finalPos.x
+    AcApSettingManager.instance.tabletDockY = finalPos.y
+  }
+  window.addEventListener('pointermove', onMove)
+  window.addEventListener('pointerup', onEnd)
+  window.addEventListener('pointercancel', onEnd)
+}
+
+function onDockResizeStart(e: PointerEvent) {
+  const startX = e.clientX
+  const startY = e.clientY
+  const startScale = dockScale.value
+  const pointerId = e.pointerId
+  isResizingDock.value = true
+
+  const computeNextScale = (clientX: number, clientY: number) => {
+    const delta = (clientX - startX + (clientY - startY)) / 240
+    return Math.min(1.35, Math.max(0.75, Math.round((startScale + delta) * 100) / 100))
+  }
+  const onMove = (ev: PointerEvent) => {
+    if (ev.pointerId !== pointerId) return
+    liveDockScale.value = computeNextScale(ev.clientX, ev.clientY)
+  }
+  const onEnd = (ev: PointerEvent) => {
+    if (ev.pointerId !== pointerId) return
+    window.removeEventListener('pointermove', onMove)
+    window.removeEventListener('pointerup', onEnd)
+    window.removeEventListener('pointercancel', onEnd)
+    isResizingDock.value = false
+    const next = computeNextScale(ev.clientX, ev.clientY)
+    liveDockScale.value = null
+    AcApSettingManager.instance.tabletDockScale = next
+  }
+  window.addEventListener('pointermove', onMove)
+  window.addEventListener('pointerup', onEnd)
+  window.addEventListener('pointercancel', onEnd)
 }
 
 function setPenPickMode(mode: AcApTabletPenPickMode) {
@@ -1209,6 +1653,7 @@ function syncViewMode() {
 }
 
 function syncSelection() {
+  const hadSelection = selectionCount.value > 0 || hasTransientSelection.value
   try {
     const view = AcApDocManager.instance.curView
     selectionCount.value = view.selectionSet.count
@@ -1218,6 +1663,13 @@ function syncSelection() {
   } catch {
     selectionCount.value = 0
     hasTransientSelection.value = false
+  }
+  const hasSelectionNow =
+    selectionCount.value > 0 || hasTransientSelection.value
+  if (!hadSelection && hasSelectionNow && isWriteMode.value) {
+    activeCategory.value = 'modify'
+  } else if (hadSelection && !hasSelectionNow && activeCategory.value === 'modify') {
+    activeCategory.value = isWriteMode.value ? 'draw' : 'measure'
   }
 }
 
@@ -1292,10 +1744,18 @@ function bindViewEvents() {
   }
 }
 
+function syncViewportBounds() {
+  if (typeof window === 'undefined') return
+  viewportW.value = window.innerWidth
+  viewportH.value = window.innerHeight
+}
+
 onMounted(() => {
   AcApDocManager.instance.events.documentActivated.addEventListener(
     bindViewEvents
   )
+  window.addEventListener('resize', syncViewportBounds)
+  syncViewportBounds()
   bindViewEvents()
 })
 
@@ -1321,6 +1781,7 @@ onUnmounted(() => {
   AcApDocManager.instance.events.documentActivated.removeEventListener(
     bindViewEvents
   )
+  window.removeEventListener('resize', syncViewportBounds)
   unbindViewEvents()
 })
 </script>
@@ -1366,10 +1827,11 @@ onUnmounted(() => {
 }
 
 .ml-tablet-quick-dock {
+  position: relative;
   pointer-events: auto;
   display: flex;
   flex-direction: column;
-  width: 54px;
+  width: calc(56px * var(--ml-dock-scale, 1));
   max-height: 100%;
   border-radius: 15px;
   background: var(--ml-tablet-glass, rgba(22, 26, 36, 0.95));
@@ -1384,8 +1846,8 @@ onUnmounted(() => {
   align-items: center;
   width: auto;
   max-width: 100%;
-  height: 40px;
-  border-radius: 20px;
+  height: calc(42px * var(--ml-dock-scale, 1));
+  border-radius: 21px;
 }
 
 .ml-tablet-dock-head {
@@ -1393,27 +1855,53 @@ onUnmounted(() => {
   align-items: center;
   justify-content: space-between;
   gap: 2px;
-  padding: 4px 4px 3px 6px;
+  padding: 4px 3px 3px 3px;
   border-bottom: 1px solid rgba(148, 163, 184, 0.16);
 }
 
 .ml-tablet-quick-dock.is-top .ml-tablet-dock-head {
   flex: 0 0 auto;
   height: 100%;
-  padding: 0 4px 0 8px;
+  padding: 0 4px 0 6px;
   border-bottom: 0;
   border-right: 1px solid rgba(148, 163, 184, 0.16);
 }
 
+.ml-tablet-dock-drag {
+  width: 16px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: #94a3b8;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: grab;
+  touch-action: none;
+  flex-shrink: 0;
+}
+
+.ml-tablet-dock-drag:hover,
+.ml-tablet-quick-dock.is-dragging .ml-tablet-dock-drag {
+  background: rgba(148, 163, 184, 0.2);
+  color: #f1f5f9;
+  cursor: grabbing;
+}
+
 .ml-tablet-context-badge {
-  font-size: 9.5px;
+  font-size: calc(9px * var(--ml-dock-scale, 1));
   font-weight: 700;
   line-height: 1.1;
-  padding: 2px 4px;
-  border-radius: 6px;
+  padding: 2px 3px;
+  border-radius: 5px;
   color: #7dd3fc;
   background: rgba(56, 189, 248, 0.16);
   white-space: nowrap;
+  max-width: calc(28px * var(--ml-dock-scale, 1));
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .ml-tablet-context-badge.is-selection {
@@ -1499,7 +1987,7 @@ onUnmounted(() => {
   justify-content: center;
   gap: 1px;
   width: 100%;
-  min-height: 36px;
+  min-height: calc(36px * var(--ml-dock-scale, 1));
   padding: 3px 2px;
   border: 1px solid transparent;
   border-radius: 10px;
@@ -1515,12 +2003,88 @@ onUnmounted(() => {
 .ml-tablet-quick-dock.is-top .ml-tablet-dock-item {
   flex-direction: row;
   width: auto;
-  min-height: 30px;
-  height: 30px;
-  padding: 0 8px;
+  min-height: calc(30px * var(--ml-dock-scale, 1));
+  height: calc(30px * var(--ml-dock-scale, 1));
+  padding: 0 calc(8px * var(--ml-dock-scale, 1));
   gap: 4px;
   border-radius: 15px;
   white-space: nowrap;
+}
+
+.ml-tablet-dock-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1px;
+  padding: 1px;
+  border-radius: 8px;
+  background: rgba(15, 23, 42, 0.65);
+  border: 1px solid rgba(148, 163, 184, 0.18);
+  flex-shrink: 0;
+}
+
+.ml-tablet-quick-dock.is-top .ml-tablet-dock-tabs {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 14px;
+}
+
+.ml-tablet-dock-tab {
+  min-height: calc(20px * var(--ml-dock-scale, 1));
+  padding: 2px 1px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: #94a3b8;
+  font: inherit;
+  font-size: calc(7.5px * var(--ml-dock-scale, 1));
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+  cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: clip;
+  text-align: center;
+}
+
+.ml-tablet-quick-dock.is-top .ml-tablet-dock-tab {
+  min-height: calc(24px * var(--ml-dock-scale, 1));
+  padding: 0 calc(7px * var(--ml-dock-scale, 1));
+  border-radius: 11px;
+  font-size: calc(10.5px * var(--ml-dock-scale, 1));
+}
+
+.ml-tablet-dock-tab.is-active {
+  background: rgba(8, 165, 222, 0.28);
+  color: #f8fafc;
+  box-shadow: inset 0 0 0 1px rgba(56, 189, 248, 0.45);
+}
+
+.ml-tablet-dock-resizer {
+  position: absolute;
+  right: 1px;
+  bottom: 1px;
+  width: 14px;
+  height: 14px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: #64748b;
+  display: inline-flex;
+  align-items: flex-end;
+  justify-content: flex-end;
+  cursor: nwse-resize;
+  touch-action: none;
+  z-index: 2;
+}
+
+.ml-tablet-dock-resizer:hover,
+.ml-tablet-quick-dock.is-resizing .ml-tablet-dock-resizer {
+  color: #38bdf8;
 }
 
 .ml-tablet-dock-item:active {
@@ -1554,17 +2118,17 @@ onUnmounted(() => {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 17px;
-  height: 17px;
+  width: calc(17px * var(--ml-dock-scale, 1));
+  height: calc(17px * var(--ml-dock-scale, 1));
 }
 
 .ml-tablet-dock-icon svg {
-  width: 16px;
-  height: 16px;
+  width: calc(16px * var(--ml-dock-scale, 1));
+  height: calc(16px * var(--ml-dock-scale, 1));
 }
 
 .ml-tablet-dock-label {
-  font-size: 9.5px;
+  font-size: calc(9.5px * var(--ml-dock-scale, 1));
   font-weight: 600;
   line-height: 1.1;
   max-width: 100%;
@@ -1574,7 +2138,7 @@ onUnmounted(() => {
 }
 
 .ml-tablet-quick-dock.is-top .ml-tablet-dock-label {
-  font-size: 11px;
+  font-size: calc(11px * var(--ml-dock-scale, 1));
 }
 
 .ml-tablet-guide-card,
@@ -1633,6 +2197,51 @@ onUnmounted(() => {
   font-size: 11.5px;
   font-weight: 600;
   color: #94a3b8;
+}
+
+.ml-tablet-adjust-head-inline {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.ml-tablet-mini-reset,
+.ml-tablet-scale-step {
+  height: 24px;
+  padding: 0 8px;
+  border-radius: 7px;
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  background: rgba(30, 41, 59, 0.8);
+  color: #cbd5e1;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.ml-tablet-mini-reset:hover,
+.ml-tablet-scale-step:hover {
+  border-color: rgba(56, 189, 248, 0.6);
+  color: #f8fafc;
+}
+
+.ml-tablet-scale-btns {
+  display: inline-flex;
+  gap: 4px;
+}
+
+.ml-tablet-scale-slider {
+  width: 100%;
+  accent-color: #08a5de;
+  cursor: pointer;
+}
+
+.ml-tablet-segmented-quad {
+  grid-template-columns: 1fr 1fr;
 }
 
 .ml-tablet-segmented {

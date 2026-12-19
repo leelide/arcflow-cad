@@ -9,6 +9,7 @@ import {
   type AcApGridStyle,
   AcApSettingManager
 } from '../app/AcApSettingManager.js'
+import { acedSetLiveSysVar } from '../editor/input/AcEdLiveSysVar.js'
 
 /**
  * AutoCAD-compatible system variable names driving drawing grid visibility
@@ -152,7 +153,7 @@ export function acapSetGridEnabled(
   const manager = AcDbSysVarManager.instance()
   const target = enabled ? 1 : 0
   if (manager.getVar(AcApGridSysVars.GRIDMODE, targetDb) !== target) {
-    manager.setVar(AcApGridSysVars.GRIDMODE, target, targetDb)
+    acedSetLiveSysVar(AcApGridSysVars.GRIDMODE, target, targetDb)
   }
 }
 
@@ -186,7 +187,7 @@ export function acapSetGridSpacing(
   const manager = AcDbSysVarManager.instance()
   const formatted = acapFormatGridUnitString(x, y)
   if (manager.getVar(AcApGridSysVars.GRIDUNIT, targetDb) !== formatted) {
-    manager.setVar(AcApGridSysVars.GRIDUNIT, formatted, targetDb)
+    acedSetLiveSysVar(AcApGridSysVars.GRIDUNIT, formatted, targetDb)
   }
 }
 
@@ -202,10 +203,10 @@ export function acapSyncGridSysVarsFromSettings(db?: AcDbDatabase): void {
   const manager = AcDbSysVarManager.instance()
   const expectedMode = cfg.enabled ? 1 : 0
   if (manager.getVar(AcApGridSysVars.GRIDMODE, targetDb) !== expectedMode) {
-    manager.setVar(AcApGridSysVars.GRIDMODE, expectedMode, targetDb)
+    acedSetLiveSysVar(AcApGridSysVars.GRIDMODE, expectedMode, targetDb)
   }
   const expectedUnit = acapFormatGridUnitString(cfg.spacingX, cfg.spacingY)
   if (manager.getVar(AcApGridSysVars.GRIDUNIT, targetDb) !== expectedUnit) {
-    manager.setVar(AcApGridSysVars.GRIDUNIT, expectedUnit, targetDb)
+    acedSetLiveSysVar(AcApGridSysVars.GRIDUNIT, expectedUnit, targetDb)
   }
 }

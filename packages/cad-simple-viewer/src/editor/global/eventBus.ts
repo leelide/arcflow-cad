@@ -123,7 +123,7 @@ export type AcEdEvents = {
   'busy-indicator': AcEdBusyIndicatorEventArgs
   /** Emitted when a tablet touch gesture triggers a shortcut action */
   'tablet-gesture-feedback': {
-    action: 'undo' | 'redo' | 'zoomExtents'
+    action: 'undo' | 'redo' | 'zoomExtents' | 'delete'
   }
 }
 

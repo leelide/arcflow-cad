@@ -93,6 +93,8 @@ export class AcEdFloatingInput<T> extends AcEdFloatingMessage {
   private lastOsnapPoint?: AcEdOsnapPoint
   /** Stores last dynamic WCS point used for preview updates */
   private lastDynamicPoint?: AcGePoint2dLike
+  /** Raw client sample corresponding to {@link lastDynamicPoint} for ORTHO/OSNAP refresh. */
+  private lastRawClientPoint: AcGePoint2dLike | null = null
 
   /** Reference point for ORTHOMODE cursor locking */
   private orthoReferencePoint?: AcGePoint2dLike
@@ -183,6 +185,11 @@ export class AcEdFloatingInput<T> extends AcEdFloatingMessage {
   }) => void
   /** Cached view change handler */
   private boundOnViewChanged: () => void
+  /** Cached settings handler (re-evaluates live OSNAP toggles mid-command). */
+  private boundOnSettingsModified: (args: {
+    key: string
+    value: unknown
+  }) => void
 
   // ---------------------------------------------------------------------------
   // CONSTRUCTOR
@@ -323,9 +330,17 @@ export class AcEdFloatingInput<T> extends AcEdFloatingMessage {
     AcDbSysVarManager.instance().events.sysVarChanged.addEventListener(
       this.boundOnInputSysVarChanged
     )
+    this.boundOnSettingsModified = args => {
+      if (args.key === 'osnapModes') {
+        this.requestPreviewRefresh(true)
+      }
+    }
+    AcApSettingManager.instance.events.modified.addEventListener(
+      this.boundOnSettingsModified
+    )
     this.boundOnViewChanged = () => {
       this.repositionStagedPenTarget()
-      this.requestPreviewRefresh()
+      this.requestPreviewRefresh(false)
     }
     this.onStageChanged = options.onStageChanged
     this.onAimChanged = options.onAimChanged
@@ -426,6 +441,9 @@ export class AcEdFloatingInput<T> extends AcEdFloatingMessage {
     AcDbSysVarManager.instance().events.sysVarChanged.removeEventListener(
       this.boundOnInputSysVarChanged
     )
+    AcApSettingManager.instance.events.modified.removeEventListener(
+      this.boundOnSettingsModified
+    )
     this.view.events.viewChanged.removeEventListener(this.boundOnViewChanged)
     this.view.events.viewResize.removeEventListener(this.boundOnViewChanged)
     this.parent.removeEventListener('pointerleave', this.boundOnPointerLeave)
@@ -457,10 +475,23 @@ export class AcEdFloatingInput<T> extends AcEdFloatingMessage {
 
   /**
    * Re-render the current preview using the most recent cursor position.
-   * Useful when modifier keys change without mouse movement.
+   * Useful when modifier keys or OSNAP/ORTHO toggles change without pointer movement.
    */
-  requestPreviewRefresh() {
-    if (!this.visible || !this.lastDynamicPoint) return
+  requestPreviewRefresh(recomputeFromRaw = true) {
+    if (!this.visible) return
+    if (recomputeFromRaw && this.lastRawClientPoint) {
+      const hadStaged = this.stagedPenPoint !== null
+      const wcsPos = this.getPosition(this.lastRawClientPoint)
+      this.updateDynamicPreview(wcsPos)
+      if (hadStaged) {
+        this.setStagedPenPoint(new AcGePoint2d(wcsPos.x, wcsPos.y))
+      }
+      if (!this.suppressDisplay && this.view.curMousePos) {
+        this.setPosition(this.view.canvasToViewport(this.view.curMousePos))
+      }
+      return
+    }
+    if (!this.lastDynamicPoint) return
     this.updateDynamicPreview(this.lastDynamicPoint)
 
     if (this.osnapMarkerManager && this.lastOsnapPoint) {
@@ -471,6 +502,20 @@ export class AcEdFloatingInput<T> extends AcEdFloatingMessage {
     if (!this.suppressDisplay && this.view.curMousePos) {
       this.setPosition(this.view.canvasToViewport(this.view.curMousePos))
     }
+  }
+
+  private shouldStageCurrentPick(): boolean {
+    if (AcApSettingManager.instance.tabletPenPickMode === 'two-step') {
+      return true
+    }
+    if (this.isAimDirectionOnly?.()) {
+      return true
+    }
+    return (
+      Boolean(this.rubberBand) &&
+      acedInteractionStrategy().point.usesSessionChrome &&
+      AcApSettingManager.instance.tabletStageDirectionOnBasePoint
+    )
   }
 
   // ---------------------------------------------------------------------------
@@ -630,10 +675,7 @@ export class AcEdFloatingInput<T> extends AcEdFloatingMessage {
         acedHidePenCrosshair(this.view)
         return
       }
-      if (
-        AcApSettingManager.instance.tabletPenPickMode === 'two-step' ||
-        this.isAimDirectionOnly?.()
-      ) {
+      if (this.shouldStageCurrentPick()) {
         const dragDist = downClient
           ? Math.hypot(e.clientX - downClient.x, e.clientY - downClient.y)
           : 0
@@ -794,7 +836,17 @@ export class AcEdFloatingInput<T> extends AcEdFloatingMessage {
     const wcsPos = this.lastDynamicPoint
       ? new AcGePoint2d(this.lastDynamicPoint.x, this.lastDynamicPoint.y)
       : this.getPosition({ x: clientX, y: clientY })
-    if (this.isAimDirectionOnly?.()) {
+    if (this.shouldStageCurrentPick()) {
+      if (this.stagedPenPoint && !this.isAimDirectionOnly?.()) {
+        const canvasPt = this.view.worldToScreen(this.stagedPenPoint)
+        const stagedClient = this.view.canvasToViewport(canvasPt)
+        if (
+          Math.hypot(clientX - stagedClient.x, clientY - stagedClient.y) <= 28
+        ) {
+          this.commitStagedPoint()
+          return
+        }
+      }
       this.setStagedPenPoint(new AcGePoint2d(wcsPos.x, wcsPos.y))
       return
     }
@@ -1092,6 +1144,7 @@ export class AcEdFloatingInput<T> extends AcEdFloatingMessage {
    * Gets the current cursor position in WCS, considering OSNAP.
    */
   private getPosition(e: AcGePoint2dLike) {
+    this.lastRawClientPoint = { x: e.x, y: e.y }
     // Update floating UI position (screen space)
     const mousePos = super.setPosition(e)
 

@@ -351,6 +351,11 @@ describe('AcApSettingManager layers', () => {
     expect(settings.tabletDockPosition).toBe('left')
     expect(settings.tabletPenPickMode).toBe('drag-release')
     expect(settings.tabletSheetCompact).toBe(true)
+    expect(settings.tabletStageDirectionOnBasePoint).toBe(true)
+    expect(settings.tabletDeleteGesture).toBe('both')
+    expect(settings.tabletDockX).toBeNull()
+    expect(settings.tabletDockY).toBeNull()
+    expect(settings.tabletDockScale).toBe(1)
 
     settings.uiMode = 'tablet'
     settings.tabletRadialDiscEnabled = true
@@ -358,6 +363,11 @@ describe('AcApSettingManager layers', () => {
     settings.tabletDockPosition = 'top'
     settings.tabletPenPickMode = 'two-step'
     settings.tabletSheetCompact = false
+    settings.tabletStageDirectionOnBasePoint = false
+    settings.tabletDeleteGesture = 'pen-scribble'
+    settings.tabletDockX = 120
+    settings.tabletDockY = 180
+    settings.tabletDockScale = 1.25
     AcApSettingManager.resetInstanceForTesting()
 
     const reloaded = AcApSettingManager.instance
@@ -367,5 +377,10 @@ describe('AcApSettingManager layers', () => {
     expect(reloaded.tabletDockPosition).toBe('top')
     expect(reloaded.tabletPenPickMode).toBe('two-step')
     expect(reloaded.tabletSheetCompact).toBe(false)
+    expect(reloaded.tabletStageDirectionOnBasePoint).toBe(false)
+    expect(reloaded.tabletDeleteGesture).toBe('pen-scribble')
+    expect(reloaded.tabletDockX).toBe(120)
+    expect(reloaded.tabletDockY).toBe(180)
+    expect(reloaded.tabletDockScale).toBe(1.25)
   })
 })

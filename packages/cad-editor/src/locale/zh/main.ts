@@ -1408,12 +1408,12 @@ export default {
     guideModeLabel: '選取與平移',
     guideModeDesc:
       '切換「選取」可輕點選物件或長按拖曳框選；切換「平移」可用單指滑動畫面；雙指拖曳隨時可縮放與平移。',
-    guideDrawLabel: '繪圖與精準尺寸',
+    guideDrawLabel: '繪圖與精準距離',
     guideDrawDesc:
-      '起畫後點「L:」或「123」可先在畫布拖拉對準方向，再直接輸入距離數字按「套用」，就能沿該方向精準畫線且不會跳出系統鍵盤；左往右為「框選包含」，右往左為「碰觸即選」。',
-    guideGestureLabel: '手勢與情境圓盤',
+      '畫線點第 1 點後，可隨時開關「鎖點／正交」再往方向滑選預覽（先不誤畫）；想控制精準長度點「尺寸」或「L:」輸入數字按套用，或點靶心／「確定」直接畫出。',
+    guideGestureLabel: '手勢快速操作',
     guideGestureDesc:
-      '雙指輕點＝復原 · 三指輕點＝重做 · 雙擊空白＝全圖縮放。快捷工具列會依繪圖、已選取、指令執行三種情境自動切換功能，點「調整」可自訂位置與筆觸操作。',
+      '雙指輕點＝復原 · 三指輕點＝重做 · 選取後「三指下滑」或「觸控筆快速左右劃除」可直接刪除 · 雙擊空白＝全圖縮放。工具列頂部 ⋮⋮ 可自由拖曳位置，右下角 ↘ 可自由縮放。',
     guidePwaLabel: '加到主畫面 (像 App 使用)',
     guidePwaDesc:
       'iPad Safari 點「分享 → 加入主畫面」；Android Chrome / Edge 點右上角選單「安裝應用程式 / 加到主畫面」，即可全螢幕啟動。',
@@ -1448,6 +1448,33 @@ export default {
     confirmShort: '確定',
     inputDistanceShort: '尺寸',
     propertiesShort: '屬性',
+    catDraw: '繪圖',
+    catModify: '修改',
+    catMeasure: '量測',
+    catView: '輔助',
+    orthoShort: '正交',
+    osnapShort: '鎖點',
+    polarShort: '極座',
+    gridShort: '格線',
+    zoomWinShort: '窗縮',
+    markupCloudShort: '雲批',
+    markupFreeShort: '手寫',
+    clearMeasShort: '清測',
+    dragHandleHint: '按住拖曳可任意移動工具列位置',
+    resizeHandleHint: '按住拖曳可縮放工具列大小',
+    dockScale: '工具列縮放比例 ({pct}%)',
+    dockScaleReset: '重設位置與大小',
+    dockDragTip: '按住頂部 ⋮⋮ 可任意移動位置，拖曳右下角 ↘ 可縮放大小。',
+    deleteGesture: '選取後快速刪除手勢',
+    deleteGestureBoth: '三指下滑＋筆劃除',
+    deleteGestureSwipe: '三指下滑',
+    deleteGestureScribble: '觸控筆劃除',
+    deleteGestureOff: '關閉',
+    deleteGestureHint:
+      '選取物件後，三指同時向下滑動，或用觸控筆在畫布左右快速來回劃除（2 次轉折）即可快速刪除；雙指輕點可立刻復原。',
+    lineStageToggle: '畫線先選方向再控距離／落點',
+    lineStageHint:
+      '點下起點後，在畫布滑選方向會先預覽靶心（不急著畫出），可隨時開關鎖點/正交，點「尺寸」輸入長度按套用，或按「確定」畫出。',
     discSelection: '選取編輯',
     discDraw: '繪圖常用',
     discCommand: '指令輔助',
@@ -1469,7 +1496,8 @@ export default {
     gesture: {
       undo: '雙指輕點 · 復原',
       redo: '三指輕點 · 重做',
-      zoomExtents: '雙擊空白 · 全圖縮放'
+      zoomExtents: '雙擊空白 · 全圖縮放',
+      delete: '手勢刪除 · 雙指輕點可復原'
     },
     tabs: {
       file: '檔案與匯出',
