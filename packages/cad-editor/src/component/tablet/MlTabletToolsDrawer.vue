@@ -9,6 +9,7 @@
         class="ml-tablet-drawer"
         role="dialog"
         :aria-label="t('main.tablet.drawerTitle')"
+        @pointerdown.stop
       >
         <header class="ml-tablet-drawer-head">
           <div class="ml-tablet-drawer-titles">
@@ -23,6 +24,53 @@
               }}
             </div>
           </div>
+
+          <div class="ml-tablet-search-wrap">
+            <svg
+              class="ml-tablet-search-icon"
+              viewBox="0 0 24 24"
+              width="15"
+              height="15"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <circle cx="11" cy="11" r="7" />
+              <path d="m20 20-3.5-3.5" />
+            </svg>
+            <input
+              v-model="searchQuery"
+              type="search"
+              class="ml-tablet-search-input"
+              data-testid="tablet-hub-search"
+              :placeholder="t('main.tablet.hubSearchPlaceholder')"
+            />
+            <button
+              v-if="searchQuery"
+              type="button"
+              class="ml-tablet-search-clear"
+              :aria-label="t('main.tablet.close')"
+              @click="searchQuery = ''"
+            >
+              <svg
+                viewBox="0 0 16 16"
+                width="11"
+                height="11"
+                aria-hidden="true"
+              >
+                <path
+                  d="M4 4l8 8M12 4l-8 8"
+                  stroke="currentColor"
+                  stroke-width="1.8"
+                  stroke-linecap="round"
+                />
+              </svg>
+            </button>
+          </div>
+
           <button
             type="button"
             class="ml-tablet-drawer-close"
@@ -44,7 +92,58 @@
           </button>
         </header>
 
-        <nav class="ml-tablet-drawer-tabs" role="tablist">
+        <!-- Quick Live Precision Strip (Always Visible) -->
+        <div class="ml-tablet-hub-status-bar">
+          <span class="ml-tablet-hub-status-label">{{
+            t('main.tablet.hubStatusSummary')
+          }}</span>
+          <div class="ml-tablet-hub-status-chips">
+            <button
+              type="button"
+              class="ml-tablet-hub-pill"
+              :class="{ 'is-on': osnapOn }"
+              @click="toggleOsnap"
+            >
+              {{ a('osnap') }}
+            </button>
+            <button
+              type="button"
+              class="ml-tablet-hub-pill"
+              :class="{ 'is-on': isOrthoOn }"
+              @click="
+                setSysVar(AcDbSystemVariables.ORTHOMODE, isOrthoOn ? 0 : 1)
+              "
+            >
+              {{ a('ortho') }}
+            </button>
+            <button
+              type="button"
+              class="ml-tablet-hub-pill"
+              :class="{ 'is-on': isPolarOn }"
+              @click="togglePolar"
+            >
+              {{ a('polar') }}
+            </button>
+            <button
+              type="button"
+              class="ml-tablet-hub-pill"
+              :class="{ 'is-on': features.gridEnabled }"
+              @click="acapToggleGridEnabled(currentDb())"
+            >
+              {{ a('grid') }}
+            </button>
+            <button
+              type="button"
+              class="ml-tablet-hub-pill"
+              :class="{ 'is-on': features.tabletPenOnlyMode }"
+              @click="togglePenOnly"
+            >
+              {{ a('penOnly') }}
+            </button>
+          </div>
+        </div>
+
+        <nav v-if="!trimmedQuery" class="ml-tablet-drawer-tabs" role="tablist">
           <button
             v-for="tab in visibleTabs"
             :key="tab.id"
@@ -52,6 +151,7 @@
             role="tab"
             class="ml-tablet-drawer-tab"
             :class="{ 'is-active': activeTab === tab.id }"
+            :data-testid="`tablet-hub-tab-${tab.id}`"
             :aria-selected="activeTab === tab.id"
             @click="activeTab = tab.id"
           >
@@ -60,47 +160,511 @@
         </nav>
 
         <div class="ml-tablet-drawer-body">
-          <section
-            v-for="group in activeGroups"
-            :key="group.id"
-            class="ml-tablet-drawer-group"
-          >
-            <div v-if="group.title" class="ml-tablet-drawer-group-title">
-              {{ group.title }}
+          <!-- Filtered Search Results Across All Categories & Settings -->
+          <template v-if="trimmedQuery">
+            <div
+              v-if="filteredCommandGroups.length === 0 && filteredSettingMatches.length === 0"
+              class="ml-tablet-hub-empty"
+            >
+              {{ t('main.tablet.hubSearchEmpty', { query: searchQuery }) }}
             </div>
-            <div class="ml-tablet-drawer-grid">
-              <button
-                v-for="item in group.items"
-                :key="item.id"
-                type="button"
-                class="ml-tablet-drawer-item"
-                :class="{
-                  'is-on': item.active === true,
-                  'is-toggle': item.active !== undefined
-                }"
-                :disabled="item.disabled"
-                :data-tool-id="item.id"
-                @click="runItem(item)"
-              >
-                <span class="ml-tablet-drawer-item-label">{{ item.label }}</span>
-                <span
-                  v-if="item.active !== undefined"
-                  class="ml-tablet-drawer-item-dot"
-                  aria-hidden="true"
-                />
-              </button>
-            </div>
-          </section>
 
-          <section
-            v-if="activeTab === 'settings'"
-            class="ml-tablet-drawer-guide"
-          >
-            <div class="ml-tablet-drawer-group-title">
-              {{ t('main.tablet.gestureGuideTitle') }}
+            <section
+              v-for="group in filteredCommandGroups"
+              :key="group.id"
+              class="ml-tablet-drawer-group"
+            >
+              <div v-if="group.title" class="ml-tablet-drawer-group-title">
+                {{ group.title }}
+              </div>
+              <div class="ml-tablet-drawer-grid">
+                <button
+                  v-for="item in group.items"
+                  :key="item.id"
+                  type="button"
+                  class="ml-tablet-drawer-item"
+                  :class="{
+                    'is-on': item.active === true,
+                    'is-toggle': item.active !== undefined
+                  }"
+                  :disabled="item.disabled"
+                  :data-tool-id="item.id"
+                  @click="runItem(item)"
+                >
+                  <span class="ml-tablet-drawer-item-icon" aria-hidden="true">
+                    <component :is="item.svg" v-if="item.svg" />
+                    <svg
+                      v-else
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="1.8"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                    >
+                      <path
+                        v-for="(d, idx) in item.paths ?? defaultToolPaths(item)"
+                        :key="idx"
+                        :d="d"
+                      />
+                    </svg>
+                  </span>
+                  <span class="ml-tablet-drawer-item-meta">
+                    <span class="ml-tablet-drawer-item-label">{{
+                      item.label
+                    }}</span>
+                    <span v-if="item.command" class="ml-tablet-drawer-item-cmd">{{
+                      formatCmdBadge(item.command)
+                    }}</span>
+                  </span>
+                </button>
+              </div>
+            </section>
+
+            <section
+              v-if="filteredSettingMatches.length > 0"
+              class="ml-tablet-drawer-group"
+            >
+              <div class="ml-tablet-drawer-group-title">
+                {{ t('main.tablet.tabs.settings') }}
+              </div>
+              <div class="ml-tablet-drawer-grid">
+                <button
+                  v-for="item in filteredSettingMatches"
+                  :key="item.id"
+                  type="button"
+                  class="ml-tablet-drawer-item"
+                  :class="{
+                    'is-on': item.active === true,
+                    'is-toggle': item.active !== undefined
+                  }"
+                  :disabled="item.disabled"
+                  :data-tool-id="item.id"
+                  @click="runItem(item)"
+                >
+                  <span class="ml-tablet-drawer-item-meta">
+                    <span class="ml-tablet-drawer-item-label">{{
+                      item.label
+                    }}</span>
+                  </span>
+                  <span
+                    v-if="item.active !== undefined"
+                    class="ml-tablet-drawer-item-dot"
+                    aria-hidden="true"
+                  />
+                </button>
+              </div>
+            </section>
+          </template>
+
+          <!-- Unified Detailed Settings & Workspace Hub -->
+          <template v-else-if="activeTab === 'settings'">
+            <div class="ml-tablet-settings-cards">
+              <!-- Card 1: Layout, Toolbar & Movable Select/Pan/Drop Pod -->
+              <section
+                class="ml-tablet-setting-card"
+                data-testid="tablet-settings-layout"
+              >
+                <div class="ml-tablet-setting-card-title">
+                  {{ t('main.tablet.settingsLayoutTitle') }}
+                </div>
+
+                <div class="ml-tablet-setting-row">
+                  <div class="ml-tablet-setting-row-head">
+                    <span class="ml-tablet-setting-label">{{
+                      t('main.tablet.dockPosition')
+                    }}</span>
+                    <button
+                      type="button"
+                      class="ml-tablet-mini-btn"
+                      @click="resetDockLayout"
+                    >
+                      {{ t('main.tablet.dockScaleReset') }}
+                    </button>
+                  </div>
+                  <div class="ml-tablet-segmented">
+                    <button
+                      type="button"
+                      class="ml-tablet-seg-btn"
+                      :class="{ 'is-active': features.tabletDockPosition === 'left' }"
+                      @click="setDockPosition('left')"
+                    >
+                      {{ t('main.tablet.dockLeft') }}
+                    </button>
+                    <button
+                      type="button"
+                      class="ml-tablet-seg-btn"
+                      :class="{ 'is-active': features.tabletDockPosition === 'top' }"
+                      @click="setDockPosition('top')"
+                    >
+                      {{ t('main.tablet.dockTop') }}
+                    </button>
+                  </div>
+                </div>
+
+                <div class="ml-tablet-setting-row">
+                  <div class="ml-tablet-setting-row-head">
+                    <span class="ml-tablet-setting-label">
+                      {{
+                        t('main.tablet.dockScale', {
+                          pct: Math.round(features.tabletDockScale * 100)
+                        })
+                      }}
+                    </span>
+                    <div class="ml-tablet-inline-btns">
+                      <button
+                        type="button"
+                        class="ml-tablet-mini-btn"
+                        :aria-label="t('main.tablet.resizeHandleHint')"
+                        @click="setDockScale(features.tabletDockScale - 0.1)"
+                      >
+                        <svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true">
+                          <path d="M3 8h10" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+                        </svg>
+                      </button>
+                      <button
+                        type="button"
+                        class="ml-tablet-mini-btn"
+                        :aria-label="t('main.tablet.resizeHandleHint')"
+                        @click="setDockScale(features.tabletDockScale + 0.1)"
+                      >
+                        <svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true">
+                          <path d="M8 3v10M3 8h10" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+                        </svg>
+                      </button>
+                    </div>
+                  </div>
+                  <input
+                    type="range"
+                    min="0.75"
+                    max="1.35"
+                    step="0.05"
+                    :value="features.tabletDockScale"
+                    class="ml-tablet-range"
+                    @input="onDockScaleInput"
+                  />
+                </div>
+
+                <div class="ml-tablet-setting-row">
+                  <div class="ml-tablet-setting-row-head">
+                    <span class="ml-tablet-setting-label">{{
+                      t('main.tablet.navPlacementLabel')
+                    }}</span>
+                    <button
+                      v-if="features.tabletNavPlacement === 'floating'"
+                      type="button"
+                      class="ml-tablet-mini-btn"
+                      @click="resetNavPodLayout"
+                    >
+                      {{ t('main.tablet.navReset') }}
+                    </button>
+                  </div>
+                  <div class="ml-tablet-segmented">
+                    <button
+                      type="button"
+                      class="ml-tablet-seg-btn"
+                      :class="{ 'is-active': features.tabletNavPlacement === 'floating' }"
+                      @click="setNavPlacement('floating')"
+                    >
+                      {{ t('main.tablet.navPlacementFloating') }}
+                    </button>
+                    <button
+                      type="button"
+                      class="ml-tablet-seg-btn"
+                      :class="{ 'is-active': features.tabletNavPlacement === 'docked' }"
+                      @click="setNavPlacement('docked')"
+                    >
+                      {{ t('main.tablet.navPlacementDocked') }}
+                    </button>
+                  </div>
+                  <div
+                    v-if="features.tabletNavPlacement === 'floating'"
+                    class="ml-tablet-segmented"
+                  >
+                    <button
+                      type="button"
+                      class="ml-tablet-seg-btn"
+                      :class="{ 'is-active': features.tabletNavOrientation === 'horizontal' }"
+                      @click="setNavOrientation('horizontal')"
+                    >
+                      {{ t('main.tablet.navOrientHorizontal') }}
+                    </button>
+                    <button
+                      type="button"
+                      class="ml-tablet-seg-btn"
+                      :class="{ 'is-active': features.tabletNavOrientation === 'vertical' }"
+                      @click="setNavOrientation('vertical')"
+                    >
+                      {{ t('main.tablet.navOrientVertical') }}
+                    </button>
+                  </div>
+                </div>
+
+                <div class="ml-tablet-setting-row">
+                  <span class="ml-tablet-setting-label">{{
+                    t('main.tablet.sheetSize')
+                  }}</span>
+                  <div class="ml-tablet-segmented">
+                    <button
+                      type="button"
+                      class="ml-tablet-seg-btn"
+                      :class="{ 'is-active': features.tabletSheetCompact }"
+                      @click="setSheetCompact(true)"
+                    >
+                      {{ t('main.tablet.sheetCompact') }}
+                    </button>
+                    <button
+                      type="button"
+                      class="ml-tablet-seg-btn"
+                      :class="{ 'is-active': !features.tabletSheetCompact }"
+                      @click="setSheetCompact(false)"
+                    >
+                      {{ t('main.tablet.sheetStandard') }}
+                    </button>
+                  </div>
+                </div>
+
+                <div class="ml-tablet-drawer-grid">
+                  <button
+                    v-for="item in layoutSettingToggles"
+                    :key="item.id"
+                    type="button"
+                    class="ml-tablet-drawer-item"
+                    :class="{
+                      'is-on': item.active === true,
+                      'is-toggle': item.active !== undefined
+                    }"
+                    :data-tool-id="item.id"
+                    @click="runItem(item)"
+                  >
+                    <span class="ml-tablet-drawer-item-label">{{
+                      item.label
+                    }}</span>
+                    <span
+                      v-if="item.active !== undefined"
+                      class="ml-tablet-drawer-item-dot"
+                      aria-hidden="true"
+                    />
+                  </button>
+                </div>
+              </section>
+
+              <!-- Card 2: Precision, Object Snaps & Stylus Controls -->
+              <section
+                class="ml-tablet-setting-card"
+                data-testid="tablet-settings-precision"
+              >
+                <div class="ml-tablet-setting-card-title">
+                  {{ t('main.tablet.settingsPrecisionTitle') }}
+                </div>
+
+                <div class="ml-tablet-drawer-grid">
+                  <button
+                    v-for="item in precisionAidItems"
+                    :key="item.id"
+                    type="button"
+                    class="ml-tablet-drawer-item"
+                    :class="{ 'is-on': item.active === true, 'is-toggle': true }"
+                    :data-tool-id="item.id"
+                    @click="runItem(item)"
+                  >
+                    <span class="ml-tablet-drawer-item-label">{{
+                      item.label
+                    }}</span>
+                    <span class="ml-tablet-drawer-item-dot" aria-hidden="true" />
+                  </button>
+                </div>
+
+                <div class="ml-tablet-setting-row">
+                  <span class="ml-tablet-setting-label">{{
+                    t('main.tablet.osnapModesTitle')
+                  }}</span>
+                  <div class="ml-tablet-osnap-chips">
+                    <button
+                      v-for="mode in osnapModeOptions"
+                      :key="mode.bit"
+                      type="button"
+                      class="ml-tablet-osnap-chip"
+                      :class="{
+                        'is-active': acdbHasOsnapMode(features.osnapModes, mode.bit)
+                      }"
+                      :aria-pressed="acdbHasOsnapMode(features.osnapModes, mode.bit)"
+                      :data-testid="`tablet-osnap-mode-${mode.key}`"
+                      @click="toggleOsnapModeBit(mode.bit)"
+                    >
+                      {{ mode.label }}
+                    </button>
+                  </div>
+                </div>
+
+                <div class="ml-tablet-setting-row">
+                  <span class="ml-tablet-setting-label">{{
+                    t('main.tablet.penPickMode')
+                  }}</span>
+                  <div class="ml-tablet-segmented">
+                    <button
+                      type="button"
+                      class="ml-tablet-seg-btn"
+                      :class="{ 'is-active': features.tabletPenPickMode === 'drag-release' }"
+                      @click="setPenPickMode('drag-release')"
+                    >
+                      {{ t('main.tablet.penDragRelease') }}
+                    </button>
+                    <button
+                      type="button"
+                      class="ml-tablet-seg-btn"
+                      :class="{ 'is-active': features.tabletPenPickMode === 'two-step' }"
+                      @click="setPenPickMode('two-step')"
+                    >
+                      {{ t('main.tablet.penTwoStep') }}
+                    </button>
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  class="ml-tablet-switch-row"
+                  :class="{ 'is-active': features.tabletStageDirectionOnBasePoint }"
+                  @click="toggleLineStage"
+                >
+                  <span class="ml-tablet-switch-text">{{
+                    t('main.tablet.lineStageToggle')
+                  }}</span>
+                  <span class="ml-tablet-switch-pill" aria-hidden="true">
+                    <span class="ml-tablet-switch-knob" />
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  class="ml-tablet-switch-row"
+                  :class="{ 'is-active': features.tabletPenOnlyMode }"
+                  @click="togglePenOnly"
+                >
+                  <span class="ml-tablet-switch-text">{{
+                    t('main.tablet.actions.penOnly')
+                  }}</span>
+                  <span class="ml-tablet-switch-pill" aria-hidden="true">
+                    <span class="ml-tablet-switch-knob" />
+                  </span>
+                </button>
+              </section>
+
+              <!-- Card 3: Gestures & Shortcuts -->
+              <section
+                class="ml-tablet-setting-card"
+                data-testid="tablet-settings-gestures"
+              >
+                <div class="ml-tablet-setting-card-title">
+                  {{ t('main.tablet.settingsGesturesTitle') }}
+                </div>
+
+                <div class="ml-tablet-setting-row">
+                  <span class="ml-tablet-setting-label">{{
+                    t('main.tablet.deleteGesture')
+                  }}</span>
+                  <div class="ml-tablet-segmented">
+                    <button
+                      v-for="opt in deleteGestureOptions"
+                      :key="opt.value"
+                      type="button"
+                      class="ml-tablet-seg-btn"
+                      :class="{
+                        'is-active': features.tabletDeleteGesture === opt.value
+                      }"
+                      @click="setDeleteGesture(opt.value)"
+                    >
+                      {{ opt.label }}
+                    </button>
+                  </div>
+                  <p class="ml-tablet-setting-note">
+                    {{ t('main.tablet.deleteGestureHint') }}
+                  </p>
+                </div>
+
+                <button
+                  type="button"
+                  class="ml-tablet-switch-row"
+                  :class="{ 'is-active': features.tabletGestureShortcuts }"
+                  @click="toggleGestureShortcuts"
+                >
+                  <span class="ml-tablet-switch-text">{{
+                    a('gestureShortcuts')
+                  }}</span>
+                  <span class="ml-tablet-switch-pill" aria-hidden="true">
+                    <span class="ml-tablet-switch-knob" />
+                  </span>
+                </button>
+
+                <div class="ml-tablet-drawer-guide">
+                  <div class="ml-tablet-drawer-group-title">
+                    {{ t('main.tablet.gestureGuideTitle') }}
+                  </div>
+                  <p>{{ t('main.tablet.guideGestureDesc') }}</p>
+                </div>
+              </section>
             </div>
-            <p>{{ t('main.tablet.gestureGuideBody') }}</p>
-          </section>
+          </template>
+
+          <!-- Standard Category Tool Grid -->
+          <template v-else>
+            <section
+              v-for="group in activeGroups"
+              :key="group.id"
+              class="ml-tablet-drawer-group"
+            >
+              <div v-if="group.title" class="ml-tablet-drawer-group-title">
+                {{ group.title }}
+              </div>
+              <div class="ml-tablet-drawer-grid">
+                <button
+                  v-for="item in group.items"
+                  :key="item.id"
+                  type="button"
+                  class="ml-tablet-drawer-item"
+                  :class="{
+                    'is-on': item.active === true,
+                    'is-toggle': item.active !== undefined
+                  }"
+                  :disabled="item.disabled"
+                  :data-tool-id="item.id"
+                  @click="runItem(item)"
+                >
+                  <span class="ml-tablet-drawer-item-icon" aria-hidden="true">
+                    <component :is="item.svg" v-if="item.svg" />
+                    <svg
+                      v-else
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="1.8"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                    >
+                      <path
+                        v-for="(d, idx) in item.paths ?? defaultToolPaths(item)"
+                        :key="idx"
+                        :d="d"
+                      />
+                    </svg>
+                  </span>
+                  <span class="ml-tablet-drawer-item-meta">
+                    <span class="ml-tablet-drawer-item-label">{{
+                      item.label
+                    }}</span>
+                    <span v-if="item.command" class="ml-tablet-drawer-item-cmd">{{
+                      formatCmdBadge(item.command)
+                    }}</span>
+                  </span>
+                  <span
+                    v-if="item.active !== undefined"
+                    class="ml-tablet-drawer-item-dot"
+                    aria-hidden="true"
+                  />
+                </button>
+              </div>
+            </section>
+          </template>
         </div>
       </aside>
     </div>
@@ -112,6 +676,11 @@ import {
   AcApConvertToDxfCmd,
   AcApDocManager,
   AcApSettingManager,
+  type AcApTabletDeleteGesture,
+  type AcApTabletDockPosition,
+  type AcApTabletNavOrientation,
+  type AcApTabletNavPlacement,
+  type AcApTabletPenPickMode,
   acapToggleGridEnabled,
   AcApUiRegistry,
   type AcApUiRibbonItem,
@@ -123,10 +692,11 @@ import {
 import {
   acdbHasOsnapMode,
   AcDbOsnapMode,
-  AcDbSystemVariables
+  AcDbSystemVariables,
+  acdbToggleOsnapMode
 } from '@mlightcad/data-model'
 import { useFullscreen } from '@vueuse/core'
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import { mlTranslatePluginText } from '../../app/pluginRibbon'
@@ -139,6 +709,22 @@ import {
   useSettings,
   useSystemVars
 } from '../../composable'
+import { markComponentConfigRaw } from '../../composable/markComponentConfigRaw'
+import {
+  arc,
+  circle,
+  dimLinear,
+  line,
+  mirror,
+  move,
+  mtext,
+  offset,
+  polyline,
+  properties,
+  rect,
+  scale,
+  trim
+} from '../../svg'
 
 type TabId =
   | 'file'
@@ -152,19 +738,15 @@ type TabId =
 interface DrawerItem {
   id: string
   label: string
-  /** Command string sent to {@link AcApDocManager.sendStringToExecute}. */
   command?: string
-  /** Custom handler; takes precedence over {@link command}. */
   action?: () => void
-  /** Requires Write open mode. */
   write?: boolean
-  /** Hidden/disabled when export is disabled. */
   export?: boolean
-  /** Toggle state; `undefined` means a normal action button. */
   active?: boolean
-  /** Keep the drawer open after running (used by toggles). */
   keepOpen?: boolean
   disabled?: boolean
+  svg?: ReturnType<typeof markComponentConfigRaw>
+  paths?: string[]
 }
 
 interface DrawerGroup {
@@ -177,8 +759,14 @@ const props = withDefaults(
   defineProps<{
     modelValue: boolean
     openMode?: AcEdOpenMode
+    initialTab?: TabId
+    openTick?: number
   }>(),
-  { openMode: AcEdOpenMode.Write }
+  {
+    openMode: AcEdOpenMode.Write,
+    initialTab: 'draw',
+    openTick: 0
+  }
 )
 
 const emit = defineEmits<{
@@ -192,9 +780,54 @@ const { setUiMode } = useIsMobile()
 const { currentLocale, setLocale } = useLocale()
 const { isFullscreen, toggle: toggleFullscreen } = useFullscreen()
 
-const activeTab = ref<TabId>('draw')
+const activeTab = ref<TabId>(props.initialTab)
+const searchQuery = ref('')
+const trimmedQuery = computed(() => searchQuery.value.trim().toLowerCase())
 const isWriteMode = computed(() => props.openMode === AcEdOpenMode.Write)
 const exportDisabled = computed(() => AcApDocManager.instance.disableExport)
+
+watch(
+  () => [props.modelValue, props.openTick, props.initialTab] as const,
+  ([open, , nextTab]) => {
+    if (open) {
+      activeTab.value = nextTab
+      searchQuery.value = ''
+    }
+  }
+)
+
+const rawIcons = {
+  arc: markComponentConfigRaw(arc),
+  line: markComponentConfigRaw(line),
+  polyline: markComponentConfigRaw(polyline),
+  rect: markComponentConfigRaw(rect),
+  circle: markComponentConfigRaw(circle),
+  dimLinear: markComponentConfigRaw(dimLinear),
+  mtext: markComponentConfigRaw(mtext),
+  offset: markComponentConfigRaw(offset),
+  move: markComponentConfigRaw(move),
+  scale: markComponentConfigRaw(scale),
+  mirror: markComponentConfigRaw(mirror),
+  trim: markComponentConfigRaw(trim),
+  properties: markComponentConfigRaw(properties)
+}
+
+const iconById: Partial<Record<string, ReturnType<typeof markComponentConfigRaw>>> = {
+  arc: rawIcons.arc,
+  line: rawIcons.line,
+  pline: rawIcons.polyline,
+  rectang: rawIcons.rect,
+  circle: rawIcons.circle,
+  dimlinear: rawIcons.dimLinear,
+  dimaligned: rawIcons.dimLinear,
+  mtext: rawIcons.mtext,
+  offset: rawIcons.offset,
+  move: rawIcons.move,
+  scale: rawIcons.scale,
+  mirror: rawIcons.mirror,
+  trim: rawIcons.trim,
+  properties: rawIcons.properties
+}
 
 const DEFAULT_OSNAP_MASK =
   AcDbOsnapMode.EndPoint |
@@ -324,7 +957,13 @@ const cmd = (
   id: string,
   command: string,
   extra: Partial<DrawerItem> = {}
-): DrawerItem => ({ id, label: a(id), command, ...extra })
+): DrawerItem => ({
+  id,
+  label: a(id),
+  command,
+  svg: iconById[id],
+  ...extra
+})
 
 const close = () => emit('update:modelValue', false)
 
@@ -337,17 +976,46 @@ function setSysVar(name: string, value: number) {
 
 const osnapOn = computed(() => {
   const mask = features.osnapModes
-  return [
-    AcDbOsnapMode.EndPoint,
-    AcDbOsnapMode.MidPoint,
-    AcDbOsnapMode.Center,
-    AcDbOsnapMode.Node,
-    AcDbOsnapMode.Quadrant,
-    AcDbOsnapMode.Intersection,
-    AcDbOsnapMode.Insertion,
-    AcDbOsnapMode.Nearest
-  ].some(mode => acdbHasOsnapMode(mask, mode))
+  return (
+    acdbHasOsnapMode(mask, AcDbOsnapMode.EndPoint) ||
+    acdbHasOsnapMode(mask, AcDbOsnapMode.MidPoint) ||
+    acdbHasOsnapMode(mask, AcDbOsnapMode.Center) ||
+    acdbHasOsnapMode(mask, AcDbOsnapMode.Node) ||
+    acdbHasOsnapMode(mask, AcDbOsnapMode.Quadrant) ||
+    acdbHasOsnapMode(mask, AcDbOsnapMode.Intersection) ||
+    acdbHasOsnapMode(mask, AcDbOsnapMode.Perpendicular) ||
+    acdbHasOsnapMode(mask, AcDbOsnapMode.Tangent)
+  )
 })
+const isOrthoOn = computed(() => Number(systemVars.orthomode ?? 0) !== 0)
+const isPolarOn = computed(
+  () => (Number(systemVars.polarmode ?? 0) & POLARMODE_POLAR_TRACKING) !== 0
+)
+
+const osnapModeOptions = computed(() => [
+  { key: 'end', bit: AcDbOsnapMode.EndPoint, label: t('main.tablet.osnapEnd') },
+  { key: 'mid', bit: AcDbOsnapMode.MidPoint, label: t('main.tablet.osnapMid') },
+  { key: 'cen', bit: AcDbOsnapMode.Center, label: t('main.tablet.osnapCen') },
+  { key: 'nod', bit: AcDbOsnapMode.Node, label: t('main.tablet.osnapNod') },
+  { key: 'qua', bit: AcDbOsnapMode.Quadrant, label: t('main.tablet.osnapQua') },
+  {
+    key: 'int',
+    bit: AcDbOsnapMode.Intersection,
+    label: t('main.tablet.osnapInt')
+  },
+  {
+    key: 'per',
+    bit: AcDbOsnapMode.Perpendicular,
+    label: t('main.tablet.osnapPer')
+  },
+  { key: 'tan', bit: AcDbOsnapMode.Tangent, label: t('main.tablet.osnapTan') }
+])
+
+function toggleOsnapModeBit(bit: AcDbOsnapMode) {
+  const next = acdbToggleOsnapMode(features.osnapModes, bit)
+  AcApSettingManager.instance.osnapModes = next
+  features.osnapModes = next
+}
 
 let lastOsnapMask = DEFAULT_OSNAP_MASK
 function toggleOsnap() {
@@ -358,6 +1026,83 @@ function toggleOsnap() {
     AcApSettingManager.instance.osnapModes = lastOsnapMask || DEFAULT_OSNAP_MASK
   }
 }
+
+function togglePolar() {
+  const db = currentDb()
+  if (db) togglePolarTracking(db)
+}
+
+function togglePenOnly() {
+  AcApSettingManager.instance.tabletPenOnlyMode = !features.tabletPenOnlyMode
+}
+
+function toggleLineStage() {
+  AcApSettingManager.instance.tabletStageDirectionOnBasePoint =
+    !features.tabletStageDirectionOnBasePoint
+}
+
+function toggleGestureShortcuts() {
+  AcApSettingManager.instance.tabletGestureShortcuts =
+    !features.tabletGestureShortcuts
+}
+
+function setDockPosition(pos: AcApTabletDockPosition) {
+  AcApSettingManager.instance.tabletDockPosition = pos
+}
+
+function setDockScale(next: number) {
+  const clamped = Math.min(1.35, Math.max(0.75, Math.round(next * 100) / 100))
+  AcApSettingManager.instance.tabletDockScale = clamped
+}
+
+function onDockScaleInput(e: Event) {
+  const value = Number((e.target as HTMLInputElement).value)
+  if (Number.isFinite(value)) setDockScale(value)
+}
+
+function resetDockLayout() {
+  AcApSettingManager.instance.tabletDockX = null
+  AcApSettingManager.instance.tabletDockY = null
+  AcApSettingManager.instance.tabletDockScale = 1
+}
+
+function setNavPlacement(mode: AcApTabletNavPlacement) {
+  AcApSettingManager.instance.tabletNavPlacement = mode
+}
+
+function setNavOrientation(mode: AcApTabletNavOrientation) {
+  AcApSettingManager.instance.tabletNavOrientation = mode
+}
+
+function resetNavPodLayout() {
+  AcApSettingManager.instance.tabletNavX = null
+  AcApSettingManager.instance.tabletNavY = null
+  AcApSettingManager.instance.tabletNavOrientation = 'horizontal'
+}
+
+function setSheetCompact(compact: boolean) {
+  AcApSettingManager.instance.tabletSheetCompact = compact
+}
+
+function setPenPickMode(mode: AcApTabletPenPickMode) {
+  AcApSettingManager.instance.tabletPenPickMode = mode
+}
+
+function setDeleteGesture(mode: AcApTabletDeleteGesture) {
+  AcApSettingManager.instance.tabletDeleteGesture = mode
+}
+
+const deleteGestureOptions = computed<
+  Array<{ value: AcApTabletDeleteGesture; label: string }>
+>(() => [
+  { value: 'both', label: t('main.tablet.deleteGestureBoth') },
+  {
+    value: 'three-finger-swipe-down',
+    label: t('main.tablet.deleteGestureSwipe')
+  },
+  { value: 'pen-scribble', label: t('main.tablet.deleteGestureScribble') },
+  { value: 'off', label: t('main.tablet.deleteGestureOff') }
+])
 
 const fileGroups = computed<DrawerGroup[]>(() => [
   {
@@ -524,176 +1269,137 @@ const viewMeasureGroups = computed<DrawerGroup[]>(() => [
   }
 ])
 
-const settingsGroups = computed<DrawerGroup[]>(() => [
+const precisionAidItems = computed<DrawerItem[]>(() => [
   {
-    id: 'aids',
-    title: t('main.tablet.sectionPrecision'),
-    items: [
-      {
-        id: 'osnap',
-        label: a('osnap'),
-        active: osnapOn.value,
-        keepOpen: true,
-        action: toggleOsnap
-      },
-      {
-        id: 'ortho',
-        label: a('ortho'),
-        active: Number(systemVars.orthomode ?? 0) !== 0,
-        keepOpen: true,
-        action: () =>
-          setSysVar(
-            AcDbSystemVariables.ORTHOMODE,
-            Number(systemVars.orthomode ?? 0) !== 0 ? 0 : 1
-          )
-      },
-      {
-        id: 'polar',
-        label: a('polar'),
-        active:
-          (Number(systemVars.polarmode ?? 0) & POLARMODE_POLAR_TRACKING) !== 0,
-        keepOpen: true,
-        action: () => {
-          const db = currentDb()
-          if (db) togglePolarTracking(db)
-        }
-      },
-      {
-        id: 'grid',
-        label: a('grid'),
-        active: features.gridEnabled,
-        keepOpen: true,
-        action: () => acapToggleGridEnabled(currentDb())
-      },
-      {
-        id: 'lineWidth',
-        label: a('lineWidth'),
-        active: Number(systemVars.lwdisplay ?? 0) !== 0,
-        keepOpen: true,
-        action: () =>
-          setSysVar(
-            AcDbSystemVariables.LWDISPLAY,
-            Number(systemVars.lwdisplay ?? 0) !== 0 ? 0 : 1
-          )
-      },
-      {
-        id: 'dynInput',
-        label: a('dynInput'),
-        active: Number(systemVars.dynmode ?? 0) > 0,
-        keepOpen: true,
-        action: () =>
-          setSysVar(
-            AcDbSystemVariables.DYNMODE,
-            Number(systemVars.dynmode ?? 0) > 0 ? 0 : 3
-          )
-      }
-    ]
+    id: 'osnap',
+    label: a('osnap'),
+    active: osnapOn.value,
+    keepOpen: true,
+    action: toggleOsnap
   },
   {
-    id: 'tablet',
-    title: t('main.tablet.sectionQuickToggles'),
-    items: [
-      {
-        id: 'radialDisc',
-        label: a('radialDisc'),
-        active: features.tabletRadialDiscEnabled,
-        keepOpen: true,
-        action: () => {
-          AcApSettingManager.instance.tabletRadialDiscEnabled =
-            !features.tabletRadialDiscEnabled
-        }
-      },
-      {
-        id: 'gestureShortcuts',
-        label: a('gestureShortcuts'),
-        active: features.tabletGestureShortcuts,
-        keepOpen: true,
-        action: () => {
-          AcApSettingManager.instance.tabletGestureShortcuts =
-            !features.tabletGestureShortcuts
-        }
-      },
-      {
-        id: 'penOnly',
-        label: a('penOnly'),
-        active: features.tabletPenOnlyMode,
-        keepOpen: true,
-        action: () => {
-          AcApSettingManager.instance.tabletPenOnlyMode =
-            !features.tabletPenOnlyMode
-        }
-      },
-      {
-        id: 'twoStepPick',
-        label: a('twoStepPick'),
-        active: features.tabletPenPickMode === 'two-step',
-        keepOpen: true,
-        action: () => {
-          AcApSettingManager.instance.tabletPenPickMode =
-            features.tabletPenPickMode === 'two-step'
-              ? 'drag-release'
-              : 'two-step'
-        }
-      },
-      {
-        id: 'topDockBar',
-        label: a('topDockBar'),
-        active: features.tabletDockPosition === 'top',
-        keepOpen: true,
-        action: () => {
-          AcApSettingManager.instance.tabletDockPosition =
-            features.tabletDockPosition === 'top' ? 'left' : 'top'
-        }
-      },
-      {
-        id: 'compactSheets',
-        label: a('compactSheets'),
-        active: features.tabletSheetCompact,
-        keepOpen: true,
-        action: () => {
-          AcApSettingManager.instance.tabletSheetCompact =
-            !features.tabletSheetCompact
-        }
-      },
-      {
-        id: 'commandLine',
-        label: a('commandLine'),
-        active: features.tabletFallbackCommandLine,
-        action: () => {
-          AcApSettingManager.instance.tabletFallbackCommandLine =
-            !features.tabletFallbackCommandLine
-        }
-      },
-      {
-        id: 'darkTheme',
-        label: a('darkTheme'),
-        active: isDark.value,
-        keepOpen: true,
-        action: () => toggleDark()
-      },
-      {
-        id: 'fullscreen',
-        label: a('fullscreen'),
-        active: isFullscreen.value,
-        keepOpen: true,
-        action: () => void toggleFullscreen()
-      },
-      ...LOCALE_OPTIONS.map(option => ({
-        id: `locale-${option.locale}`,
-        label: option.label,
-        active: currentLocale.value === option.locale,
-        keepOpen: true,
-        action: () => setLocale(option.locale)
-      })),
-      cmd('options', 'options'),
-      {
-        id: 'desktopMode',
-        label: t('main.tablet.desktopMode'),
-        action: () => setUiMode('desktop')
-      }
-    ]
+    id: 'ortho',
+    label: a('ortho'),
+    active: isOrthoOn.value,
+    keepOpen: true,
+    action: () => setSysVar(AcDbSystemVariables.ORTHOMODE, isOrthoOn.value ? 0 : 1)
+  },
+  {
+    id: 'polar',
+    label: a('polar'),
+    active: isPolarOn.value,
+    keepOpen: true,
+    action: togglePolar
+  },
+  {
+    id: 'grid',
+    label: a('grid'),
+    active: features.gridEnabled,
+    keepOpen: true,
+    action: () => acapToggleGridEnabled(currentDb())
+  },
+  {
+    id: 'lineWidth',
+    label: a('lineWidth'),
+    active: Number(systemVars.lwdisplay ?? 0) !== 0,
+    keepOpen: true,
+    action: () =>
+      setSysVar(
+        AcDbSystemVariables.LWDISPLAY,
+        Number(systemVars.lwdisplay ?? 0) !== 0 ? 0 : 1
+      )
+  },
+  {
+    id: 'dynInput',
+    label: a('dynInput'),
+    active: Number(systemVars.dynmode ?? 0) > 0,
+    keepOpen: true,
+    action: () =>
+      setSysVar(
+        AcDbSystemVariables.DYNMODE,
+        Number(systemVars.dynmode ?? 0) > 0 ? 0 : 3
+      )
   }
 ])
+
+const layoutSettingToggles = computed<DrawerItem[]>(() => [
+  {
+    id: 'radialDisc',
+    label: a('radialDisc'),
+    active: features.tabletRadialDiscEnabled,
+    keepOpen: true,
+    action: () => {
+      AcApSettingManager.instance.tabletRadialDiscEnabled =
+        !features.tabletRadialDiscEnabled
+    }
+  },
+  {
+    id: 'commandLine',
+    label: a('commandLine'),
+    active: features.tabletFallbackCommandLine,
+    action: () => {
+      AcApSettingManager.instance.tabletFallbackCommandLine =
+        !features.tabletFallbackCommandLine
+    }
+  },
+  {
+    id: 'darkTheme',
+    label: a('darkTheme'),
+    active: isDark.value,
+    keepOpen: true,
+    action: () => toggleDark()
+  },
+  {
+    id: 'fullscreen',
+    label: a('fullscreen'),
+    active: isFullscreen.value,
+    keepOpen: true,
+    action: () => void toggleFullscreen()
+  },
+  ...LOCALE_OPTIONS.map(option => ({
+    id: `locale-${option.locale}`,
+    label: option.label,
+    active: currentLocale.value === option.locale,
+    keepOpen: true,
+    action: () => setLocale(option.locale)
+  })),
+  cmd('options', 'options'),
+  {
+    id: 'desktopMode',
+    label: t('main.tablet.desktopMode'),
+    action: () => setUiMode('desktop')
+  }
+])
+
+const searchableSettingItems = computed<DrawerItem[]>(() => [
+  ...precisionAidItems.value,
+  ...layoutSettingToggles.value,
+  {
+    id: 'penOnly',
+    label: a('penOnly'),
+    active: features.tabletPenOnlyMode,
+    keepOpen: true,
+    action: togglePenOnly
+  },
+  {
+    id: 'gestureShortcuts',
+    label: a('gestureShortcuts'),
+    active: features.tabletGestureShortcuts,
+    keepOpen: true,
+    action: toggleGestureShortcuts
+  }
+])
+
+const filteredSettingMatches = computed(() => {
+  const q = trimmedQuery.value
+  if (!q) return []
+  return searchableSettingItems.value.filter(
+    item =>
+      item.label.toLowerCase().includes(q) ||
+      item.id.toLowerCase().includes(q) ||
+      (item.command?.toLowerCase().includes(q) ?? false)
+  )
+})
 
 function pluginItemLabel(item: AcApUiRibbonItem): string {
   if (item.label) return item.label
@@ -702,7 +1408,6 @@ function pluginItemLabel(item: AcApUiRibbonItem): string {
 }
 
 const pluginGroups = computed<DrawerGroup[]>(() => {
-  // Re-evaluate when the locale changes so labels stay translated.
   void currentLocale.value
   const groups: DrawerGroup[] = []
   for (const group of AcApUiRegistry.ribbonGroups()) {
@@ -773,14 +1478,65 @@ const activeGroups = computed<DrawerGroup[]>(() => {
       return decorate(blocksLayerGroups.value)
     case 'viewMeasure':
       return decorate(viewMeasureGroups.value)
-    case 'settings':
-      return decorate(settingsGroups.value)
     case 'plugins':
       return decorate(pluginGroups.value)
     default:
       return decorate(drawGroups.value)
   }
 })
+
+const allCommandGroups = computed<DrawerGroup[]>(() =>
+  decorate([
+    ...drawGroups.value,
+    ...modifyGroups.value,
+    ...blocksLayerGroups.value,
+    ...viewMeasureGroups.value,
+    ...fileGroups.value,
+    ...pluginGroups.value
+  ])
+)
+
+const filteredCommandGroups = computed<DrawerGroup[]>(() => {
+  const q = trimmedQuery.value
+  if (!q) return []
+  return allCommandGroups.value
+    .map(group => ({
+      ...group,
+      items: group.items.filter(
+        item =>
+          item.label.toLowerCase().includes(q) ||
+          item.id.toLowerCase().includes(q) ||
+          (item.command?.toLowerCase().includes(q) ?? false)
+      )
+    }))
+    .filter(group => group.items.length > 0)
+})
+
+function defaultToolPaths(item: DrawerItem): string[] {
+  if (item.id.startsWith('dim')) {
+    return ['M4 17h16', 'M7 13v4M17 13v4', 'm4 8 16 0']
+  }
+  if (item.id.startsWith('measure')) {
+    return ['M21 7 7 21 3 17 17 3z', 'M14 6 16 8', 'M11 9 13 11']
+  }
+  if (item.id.startsWith('markup')) {
+    return ['M12 20h9', 'M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z']
+  }
+  if (item.id === 'erase' || item.id.startsWith('clear')) {
+    return ['M4 7h16', 'M9 7V5h6v2', 'M6 7l1 12h10l1-12']
+  }
+  if (item.id === 'layer' || item.id.includes('block') || item.id === 'insert') {
+    return ['m12 3 9 4.5-9 4.5-9-4.5Z', 'm3 12 9 4.5 9-4.5', 'm3 16.5 9 4.5 9-4.5']
+  }
+  if (item.id === 'zoomExtents' || item.id === 'zoomWindow' || item.id === 'view') {
+    return ['M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5']
+  }
+  return ['M5 12h14', 'M12 5v14']
+}
+
+function formatCmdBadge(command: string): string {
+  return command.replace(/\s+/g, ' ').toUpperCase()
+}
 
 function runItem(item: DrawerItem) {
   if (item.disabled) return
@@ -800,34 +1556,38 @@ function runItem(item: DrawerItem) {
   position: absolute;
   inset: 0;
   z-index: 60;
-  background: rgba(6, 10, 18, 0.38);
+  background: rgba(6, 10, 18, 0.52);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
   pointer-events: auto;
 }
 
 .ml-tablet-drawer {
-  position: absolute;
-  top: 0;
-  left: 0;
-  bottom: 0;
-  width: min(420px, 92vw);
+  width: min(820px, 94vw);
+  height: min(640px, 88vh);
   display: flex;
   flex-direction: column;
-  background: var(--el-bg-color-overlay, rgba(22, 26, 36, 0.98));
+  border-radius: 20px;
+  background: var(--el-bg-color-overlay, rgba(20, 25, 36, 0.98));
   color: var(--el-text-color-primary, #e5e7eb);
-  border-right: 1px solid var(--el-border-color-light, rgba(148, 163, 184, 0.2));
-  box-shadow: 12px 0 32px rgba(0, 0, 0, 0.34);
-  padding-top: env(safe-area-inset-top, 0px);
+  border: 1px solid var(--el-border-color-light, rgba(148, 163, 184, 0.24));
+  box-shadow: 0 24px 56px rgba(0, 0, 0, 0.5);
+  overflow: hidden;
 }
 
 .ml-tablet-drawer-head {
   display: flex;
-  align-items: flex-start;
+  flex-wrap: wrap;
+  align-items: center;
   gap: 12px;
-  padding: 18px 18px 10px;
+  padding: 14px 18px 10px;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.14);
 }
 
 .ml-tablet-drawer-titles {
-  flex: 1;
+  flex: 1 1 200px;
   min-width: 0;
 }
 
@@ -838,14 +1598,59 @@ function runItem(item: DrawerItem) {
 }
 
 .ml-tablet-drawer-subtitle {
-  margin-top: 4px;
+  margin-top: 2px;
   font-size: 12px;
   color: var(--el-text-color-secondary, #94a3b8);
 }
 
-.ml-tablet-drawer-close {
-  width: 36px;
+.ml-tablet-search-wrap {
+  position: relative;
+  flex: 1 1 240px;
+  min-width: 180px;
+  display: flex;
+  align-items: center;
+}
+
+.ml-tablet-search-icon {
+  position: absolute;
+  left: 11px;
+  color: #94a3b8;
+  pointer-events: none;
+}
+
+.ml-tablet-search-input {
+  width: 100%;
   height: 36px;
+  padding: 0 30px 0 34px;
+  border-radius: 18px;
+  border: 1px solid rgba(148, 163, 184, 0.26);
+  background: rgba(15, 23, 42, 0.65);
+  color: #f8fafc;
+  font: inherit;
+  font-size: 13px;
+  outline: none;
+}
+
+.ml-tablet-search-input:focus {
+  border-color: var(--el-color-primary, #08a5de);
+}
+
+.ml-tablet-search-clear {
+  position: absolute;
+  right: 8px;
+  width: 22px;
+  height: 22px;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(148, 163, 184, 0.2);
+  color: #e2e8f0;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.ml-tablet-drawer-close {
+  width: 34px;
+  height: 34px;
   border-radius: 50%;
   border: 1px solid var(--el-border-color, rgba(148, 163, 184, 0.3));
   background: transparent;
@@ -856,12 +1661,54 @@ function runItem(item: DrawerItem) {
   cursor: pointer;
 }
 
+.ml-tablet-hub-status-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 18px;
+  background: rgba(15, 23, 42, 0.45);
+  border-bottom: 1px solid rgba(148, 163, 184, 0.12);
+}
+
+.ml-tablet-hub-status-label {
+  font-size: 11px;
+  font-weight: 700;
+  color: #94a3b8;
+}
+
+.ml-tablet-hub-status-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.ml-tablet-hub-pill {
+  height: 26px;
+  padding: 0 10px;
+  border-radius: 13px;
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  background: rgba(30, 41, 59, 0.6);
+  color: #cbd5e1;
+  font: inherit;
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.ml-tablet-hub-pill.is-on {
+  border-color: rgba(56, 189, 248, 0.7);
+  background: rgba(8, 165, 222, 0.22);
+  color: #7dd3fc;
+}
+
 .ml-tablet-drawer-tabs {
   display: flex;
   gap: 6px;
-  padding: 4px 18px 12px;
+  padding: 10px 18px 8px;
   overflow-x: auto;
   scrollbar-width: none;
+  flex-shrink: 0;
 }
 
 .ml-tablet-drawer-tabs::-webkit-scrollbar {
@@ -889,10 +1736,18 @@ function runItem(item: DrawerItem) {
 }
 
 .ml-tablet-drawer-body {
-  flex: 1;
+  flex: 1 1 auto;
+  min-height: 0;
   overflow-y: auto;
-  padding: 0 18px calc(24px + env(safe-area-inset-bottom, 0px));
+  padding: 8px 18px calc(22px + env(safe-area-inset-bottom, 0px));
   -webkit-overflow-scrolling: touch;
+}
+
+.ml-tablet-hub-empty {
+  padding: 36px 16px;
+  text-align: center;
+  color: #94a3b8;
+  font-size: 13.5px;
 }
 
 .ml-tablet-drawer-group + .ml-tablet-drawer-group {
@@ -910,13 +1765,13 @@ function runItem(item: DrawerItem) {
 
 .ml-tablet-drawer-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(144px, 1fr));
   gap: 8px;
 }
 
 .ml-tablet-drawer-item {
   position: relative;
-  min-height: 46px;
+  min-height: 48px;
   padding: 8px 10px;
   border-radius: 12px;
   border: 1px solid var(--el-border-color-lighter, rgba(148, 163, 184, 0.2));
@@ -928,10 +1783,41 @@ function runItem(item: DrawerItem) {
   cursor: pointer;
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 9px;
   transition:
     background-color 0.14s ease,
     border-color 0.14s ease;
+}
+
+.ml-tablet-drawer-item-icon {
+  flex: 0 0 auto;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  background: rgba(56, 189, 248, 0.12);
+  color: #7dd3fc;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.ml-tablet-drawer-item-icon svg {
+  width: 17px;
+  height: 17px;
+}
+
+.ml-tablet-drawer-item-meta {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.ml-tablet-drawer-item-cmd {
+  font-size: 9.5px;
+  color: #94a3b8;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 
 .ml-tablet-drawer-item:active:not(:disabled) {
@@ -967,13 +1853,187 @@ function runItem(item: DrawerItem) {
   box-shadow: 0 0 0 3px rgba(8, 165, 222, 0.22);
 }
 
-.ml-tablet-drawer-guide {
-  margin-top: 18px;
-  padding: 12px 14px;
-  border-radius: 12px;
-  background: var(--el-fill-color-light, rgba(255, 255, 255, 0.04));
+.ml-tablet-settings-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+  gap: 12px;
+}
+
+.ml-tablet-setting-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  border-radius: 14px;
+  background: rgba(15, 23, 42, 0.56);
+  border: 1px solid rgba(148, 163, 184, 0.2);
+}
+
+.ml-tablet-setting-card-title {
+  font-size: 13px;
+  font-weight: 700;
+  color: #38bdf8;
+}
+
+.ml-tablet-setting-row {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.ml-tablet-setting-row-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.ml-tablet-setting-label {
   font-size: 12px;
-  line-height: 1.6;
+  font-weight: 600;
+  color: #cbd5e1;
+}
+
+.ml-tablet-setting-note {
+  margin: 2px 0 0;
+  font-size: 11px;
+  line-height: 1.4;
+  color: #94a3b8;
+}
+
+.ml-tablet-inline-btns {
+  display: inline-flex;
+  gap: 4px;
+}
+
+.ml-tablet-mini-btn {
+  height: 24px;
+  padding: 0 8px;
+  border-radius: 7px;
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  background: rgba(30, 41, 59, 0.8);
+  color: #cbd5e1;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.ml-tablet-range {
+  width: 100%;
+  accent-color: #08a5de;
+}
+
+.ml-tablet-segmented {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  padding: 3px;
+  border-radius: 10px;
+  background: rgba(30, 41, 59, 0.78);
+  border: 1px solid rgba(148, 163, 184, 0.18);
+}
+
+.ml-tablet-seg-btn {
+  min-height: 30px;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: #cbd5e1;
+  font: inherit;
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.ml-tablet-seg-btn.is-active {
+  background: var(--el-color-primary, #08a5de);
+  color: #fff;
+}
+
+.ml-tablet-osnap-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.ml-tablet-osnap-chip {
+  height: 28px;
+  padding: 0 10px;
+  border-radius: 14px;
+  border: 1px solid rgba(148, 163, 184, 0.26);
+  background: rgba(30, 41, 59, 0.65);
+  color: #cbd5e1;
+  font: inherit;
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.ml-tablet-osnap-chip.is-active {
+  border-color: rgba(56, 189, 248, 0.7);
+  background: rgba(8, 165, 222, 0.24);
+  color: #7dd3fc;
+}
+
+.ml-tablet-switch-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1px solid rgba(148, 163, 184, 0.2);
+  background: rgba(30, 41, 59, 0.56);
+  color: #e2e8f0;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+
+.ml-tablet-switch-row.is-active {
+  border-color: rgba(8, 165, 222, 0.55);
+  background: rgba(8, 165, 222, 0.14);
+}
+
+.ml-tablet-switch-pill {
+  flex: 0 0 auto;
+  position: relative;
+  width: 34px;
+  height: 20px;
+  border-radius: 10px;
+  background: rgba(148, 163, 184, 0.35);
+}
+
+.ml-tablet-switch-row.is-active .ml-tablet-switch-pill {
+  background: var(--el-color-primary, #08a5de);
+}
+
+.ml-tablet-switch-knob {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #fff;
+  transition: transform 0.15s ease;
+}
+
+.ml-tablet-switch-row.is-active .ml-tablet-switch-knob {
+  transform: translateX(14px);
+}
+
+.ml-tablet-drawer-guide {
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--el-fill-color-light, rgba(255, 255, 255, 0.04));
+  font-size: 11.5px;
+  line-height: 1.55;
   color: var(--el-text-color-regular, #cbd5e1);
 }
 
@@ -983,12 +2043,12 @@ function runItem(item: DrawerItem) {
 
 .ml-tablet-drawer-fade-enter-active,
 .ml-tablet-drawer-fade-leave-active {
-  transition: opacity 0.18s ease;
+  transition: opacity 0.16s ease;
 }
 
 .ml-tablet-drawer-fade-enter-active .ml-tablet-drawer,
 .ml-tablet-drawer-fade-leave-active .ml-tablet-drawer {
-  transition: transform 0.22s ease;
+  transition: transform 0.2s ease;
 }
 
 .ml-tablet-drawer-fade-enter-from,
@@ -998,6 +2058,6 @@ function runItem(item: DrawerItem) {
 
 .ml-tablet-drawer-fade-enter-from .ml-tablet-drawer,
 .ml-tablet-drawer-fade-leave-to .ml-tablet-drawer {
-  transform: translateX(-100%);
+  transform: scale(0.96);
 }
 </style>

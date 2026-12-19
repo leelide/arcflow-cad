@@ -864,4 +864,108 @@ describe('AcEdMobileCommandChrome', () => {
     expect(onSubmitInput).toHaveBeenCalledWith('5')
     media.restore()
   })
+
+  it('composes @d<a in Len+Ang mode and [@]x,y in Coords mode', () => {
+    const media = installMatchMedia(
+      query =>
+        query === ML_UI_MOBILE_MEDIA_QUERY ||
+        query === ML_UI_COMPACT_MEDIA_QUERY
+    )
+    const onSubmitInput = jest.fn(() => true)
+
+    chrome.show(
+      {
+        prompt: 'Specify next point:',
+        keywords: [],
+        allowNone: false,
+        showMetrics: true,
+        allowNumericPad: true
+      },
+      {
+        onConfirm: jest.fn(),
+        onCancel: jest.fn(),
+        onKeyword: jest.fn(),
+        onSubmitInput
+      }
+    )
+    chrome.setMetrics(
+      {
+        hasBasePoint: true,
+        length: 40,
+        angleDeg: 35,
+        dx: 32.77,
+        dy: 22.94,
+        x: 32.77,
+        y: 22.94
+      },
+      {
+        length: '40',
+        angle: '35°',
+        dx: '32.77',
+        dy: '22.94',
+        x: '32.77',
+        y: '22.94'
+      }
+    )
+
+    // Open numpad via length metric, switch to Len+Ang ('polar') mode
+    ;(host.querySelector('[data-metric="length"]') as HTMLButtonElement).click()
+    const polarModeBtn = host.querySelector(
+      '[data-numpad-mode="polar"]'
+    ) as HTMLButtonElement
+    polarModeBtn.click()
+
+    const pressKey = (label: string) => {
+      const btn = Array.from(
+        host.querySelectorAll('.ml-mobile-cmd-numpad-key')
+      ).find(el => el.textContent === label) as HTMLButtonElement
+      expect(btn).toBeTruthy()
+      btn.click()
+    }
+
+    pressKey('2')
+    pressKey('5')
+    const chip45 = Array.from(
+      host.querySelectorAll('.ml-mobile-cmd-numpad-chip')
+    ).find(el => el.textContent === '45°') as HTMLButtonElement
+    expect(chip45).toBeTruthy()
+    chip45.click()
+
+    const preview = host.querySelector('.ml-mobile-cmd-numpad-preview') as HTMLElement
+    expect(preview.hidden).toBe(false)
+    expect(preview.textContent).toContain('main.mobileCommand.numpadPolarPreview')
+
+    ;(host.querySelector('.ml-mobile-cmd-numpad-send') as HTMLButtonElement).click()
+    expect(onSubmitInput).toHaveBeenLastCalledWith('@25<45')
+
+    // Switch to Coords X,Y mode (relative starts enabled because hasBasePoint=true)
+    ;(
+      host.querySelector('[data-numpad-mode="coords"]') as HTMLButtonElement
+    ).click()
+    const relBtn = host.querySelector(
+      '.ml-mobile-cmd-numpad-fn.is-rel'
+    ) as HTMLButtonElement
+    expect(relBtn.getAttribute('aria-pressed')).toBe('true')
+
+    pressKey('1')
+    pressKey('2')
+    pressKey('main.mobileCommand.numpadSwapField')
+    pressKey('3')
+    pressKey('4')
+    ;(host.querySelector('.ml-mobile-cmd-numpad-send') as HTMLButtonElement).click()
+    expect(onSubmitInput).toHaveBeenLastCalledWith('@12,34')
+
+    // Toggle Relative off -> sends absolute '12,34'
+    relBtn.click()
+    expect(relBtn.getAttribute('aria-pressed')).toBe('false')
+    pressKey('1')
+    pressKey('2')
+    pressKey('main.mobileCommand.numpadSwapField')
+    pressKey('3')
+    pressKey('4')
+    ;(host.querySelector('.ml-mobile-cmd-numpad-send') as HTMLButtonElement).click()
+    expect(onSubmitInput).toHaveBeenLastCalledWith('12,34')
+
+    media.restore()
+  })
 })

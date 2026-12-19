@@ -265,6 +265,18 @@ function chromeLabels(): AcUiMobileSessionPanelLabels {
     numpadPlaceholder: t('main.mobileCommand.numpadPlaceholder'),
     numpadDirectionHint: t('main.mobileCommand.numpadDirectionHint'),
     numpadPointHint: t('main.mobileCommand.numpadPointHint'),
+    numpadModeDist: t('main.mobileCommand.numpadModeDist'),
+    numpadModePolar: t('main.mobileCommand.numpadModePolar'),
+    numpadModeCoords: t('main.mobileCommand.numpadModeCoords'),
+    numpadDistLabel: t('main.mobileCommand.numpadDistLabel'),
+    numpadAngleLabel: t('main.mobileCommand.numpadAngleLabel'),
+    numpadXLabel: t('main.mobileCommand.numpadXLabel'),
+    numpadYLabel: t('main.mobileCommand.numpadYLabel'),
+    numpadRelative: t('main.mobileCommand.numpadRelative'),
+    numpadDistPreview: t('main.mobileCommand.numpadDistPreview'),
+    numpadPolarPreview: t('main.mobileCommand.numpadPolarPreview'),
+    numpadCoordsPreview: t('main.mobileCommand.numpadCoordsPreview'),
+    numpadSwapField: t('main.mobileCommand.numpadSwapField'),
     send: t('main.mobileCommand.send')
   }
 }

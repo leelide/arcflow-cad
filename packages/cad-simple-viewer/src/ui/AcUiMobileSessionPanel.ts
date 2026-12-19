@@ -43,6 +43,18 @@ export interface AcUiMobileSessionPanelLabels {
   numpadPlaceholder?: string
   numpadDirectionHint?: string
   numpadPointHint?: string
+  numpadModeDist?: string
+  numpadModePolar?: string
+  numpadModeCoords?: string
+  numpadDistLabel?: string
+  numpadAngleLabel?: string
+  numpadXLabel?: string
+  numpadYLabel?: string
+  numpadRelative?: string
+  numpadDistPreview?: string
+  numpadPolarPreview?: string
+  numpadCoordsPreview?: string
+  numpadSwapField?: string
   send?: string
 }
 
@@ -138,6 +150,23 @@ export class AcUiMobileSessionPanel {
   private readonly numpadInput: HTMLInputElement
   private readonly numpadSendBtn: HTMLButtonElement
   private numpadHintEl!: HTMLDivElement
+  private numpadModeTabs: Record<'dist' | 'polar' | 'coords', HTMLButtonElement> =
+    {} as Record<'dist' | 'polar' | 'coords', HTMLButtonElement>
+  private numpadMode: 'dist' | 'polar' | 'coords' = 'dist'
+  private numpadDistWrap!: HTMLDivElement
+  private numpadPolarWrap!: HTMLDivElement
+  private numpadCoordsWrap!: HTMLDivElement
+  private numpadPolarDistInput!: HTMLInputElement
+  private numpadPolarAngleInput!: HTMLInputElement
+  private numpadPolarPresetsRow!: HTMLDivElement
+  private numpadDistPresetsRow!: HTMLDivElement
+  private numpadXInput!: HTMLInputElement
+  private numpadYInput!: HTMLInputElement
+  private numpadRelBtn!: HTMLButtonElement
+  private numpadRelCoords = false
+  private numpadSwapBtn!: HTMLButtonElement
+  private numpadPreviewEl!: HTMLDivElement
+  private activeFieldInput!: HTMLInputElement
   private readonly promptEl: HTMLDivElement
   private readonly promptRow: HTMLDivElement
   private readonly compactActions: HTMLDivElement
@@ -446,7 +475,7 @@ export class AcUiMobileSessionPanel {
     this.open = true
     this.showStringInput = state.showStringInput === true
     this.allowNumericPad = !this.showStringInput && state.allowNumericPad === true
-    this.numpadInput.value = ''
+    this.resetNumpadInputs()
     this.setNumpadOpen(false)
     this.showMetrics = this.showStringInput ? false : state.showMetrics
     this.root.hidden = false
@@ -586,11 +615,18 @@ export class AcUiMobileSessionPanel {
    */
   setMetrics(hasBasePoint: boolean, texts: AcUiMobileSessionMetricTexts): void {
     if (!this.open) return
+    const prevBase = this.hasBasePoint
     this.hasBasePoint = hasBasePoint
     this.frozenTexts = { ...texts }
     this.frozenHasBasePoint = hasBasePoint
     this.setMetricTexts(texts, hasBasePoint)
     this.refreshNumpadHint()
+    if (hasBasePoint !== prevBase) {
+      this.numpadRelCoords = hasBasePoint
+      this.refreshNumpadModeUI()
+    } else if (this.numpadOpen) {
+      this.refreshNumpadPreview()
+    }
     this.applyMetricVisibility()
   }
 
@@ -631,7 +667,8 @@ export class AcUiMobileSessionPanel {
     this.callbacks = null
     this.showStringInput = false
     this.allowNumericPad = false
-    this.numpadInput.value = ''
+    this.hasBasePoint = false
+    this.resetNumpadInputs()
     this.setNumpadOpen(false)
     this.stringInput.value = ''
     this.stringInput.placeholder = ''
@@ -677,9 +714,19 @@ export class AcUiMobileSessionPanel {
     const numpadLabel = t.numpad ?? '123'
     this.numpadBtn.setAttribute('aria-label', numpadLabel)
     this.numpadBtn.title = numpadLabel
-    this.numpadInput.placeholder = t.numpadPlaceholder ?? '100 or @50<45'
-    this.numpadSendBtn.textContent = t.send ?? 'Send'
+    this.numpadInput.placeholder = t.numpadPlaceholder ?? 'Length'
+    this.numpadSendBtn.textContent = t.send ?? 'Apply'
+    this.numpadModeTabs.dist.textContent = t.numpadModeDist ?? 'Distance'
+    this.numpadModeTabs.polar.textContent = t.numpadModePolar ?? 'Len + Ang'
+    this.numpadModeTabs.coords.textContent = t.numpadModeCoords ?? 'Coords X,Y'
+    this.numpadPolarDistInput.placeholder = t.numpadDistLabel ?? 'Length'
+    this.numpadPolarAngleInput.placeholder = t.numpadAngleLabel ?? 'Angle (°)'
+    this.numpadXInput.placeholder = t.numpadXLabel ?? 'X'
+    this.numpadYInput.placeholder = t.numpadYLabel ?? 'Y'
+    this.numpadRelBtn.textContent = t.numpadRelative ?? 'Rel Δ'
+    this.numpadSwapBtn.textContent = t.numpadSwapField ?? '⇄'
     this.refreshNumpadHint()
+    this.refreshNumpadPreview()
     this.refreshCollapseLabel()
     this.helpPanel?.setLabels({ title: t.help, back: t.back })
   }
@@ -897,16 +944,29 @@ export class AcUiMobileSessionPanel {
       e.stopPropagation()
       if (btn.disabled || !this.allowNumericPad) return
       if (id === 'length') {
-        if (this.numpadInput.value === '<' || this.numpadInput.value === '@') {
-          this.numpadInput.value = ''
-        }
+        this.setNumpadMode('dist', this.numpadInput)
       } else if (id === 'angle') {
-        const cur = this.numpadInput.value.trim()
-        if (!cur) {
-          this.numpadInput.value = '@'
-        } else if (!cur.includes('<')) {
-          this.numpadInput.value = cur.startsWith('@') ? `${cur}<` : `@${cur}<`
+        const curAng = this.frozenTexts?.angle?.replace(/[^\d.-]/g, '') ?? ''
+        const curDist = this.numpadInput.value.trim()
+        if (curDist && !this.numpadPolarDistInput.value) {
+          this.numpadPolarDistInput.value = curDist
         }
+        if (!this.numpadPolarAngleInput.value && curAng) {
+          this.numpadPolarAngleInput.value = curAng
+        }
+        this.setNumpadMode('polar', this.numpadPolarAngleInput)
+      } else if (id === 'dx' || id === 'dy') {
+        this.numpadRelCoords = true
+        this.setNumpadMode(
+          'coords',
+          id === 'dx' ? this.numpadXInput : this.numpadYInput
+        )
+      } else {
+        this.numpadRelCoords = false
+        this.setNumpadMode(
+          'coords',
+          id === 'x' ? this.numpadXInput : this.numpadYInput
+        )
       }
       this.setNumpadOpen(true)
     })
@@ -933,17 +993,181 @@ export class AcUiMobileSessionPanel {
 
   private setNumpadOpen(open: boolean): void {
     const next = open && this.allowNumericPad && !this.showStringInput
+    const wasOpen = this.numpadOpen
     this.numpadOpen = next
     this.numpadBtn.setAttribute('aria-expanded', String(next))
     this.numpadBtn.classList.toggle('is-active', next)
+    if (next && !wasOpen) {
+      if (!this.hasBasePoint && this.numpadMode === 'dist') {
+        this.numpadRelCoords = false
+        this.setNumpadMode('coords', this.numpadXInput)
+      } else if (this.hasBasePoint && this.numpadMode === 'coords' && !this.numpadXInput.value && !this.numpadYInput.value) {
+        this.setNumpadMode('dist', this.numpadInput)
+      }
+    }
     if (this.numpadSection) {
       this.numpadSection.hidden = this.collapsed || !next
     }
     this.refreshNumpadHint()
+    this.refreshNumpadModeUI()
+  }
+
+  private resetNumpadInputs(preserveMode = false): void {
+    this.numpadInput.value = ''
+    this.numpadPolarDistInput.value = ''
+    this.numpadPolarAngleInput.value = ''
+    this.numpadXInput.value = ''
+    this.numpadYInput.value = ''
+    if (!preserveMode) {
+      this.numpadRelCoords = this.hasBasePoint
+      this.numpadMode = this.hasBasePoint ? 'dist' : 'coords'
+      this.activeFieldInput = this.hasBasePoint
+        ? this.numpadInput
+        : this.numpadXInput
+      return
+    }
+    this.setNumpadMode(this.numpadMode)
+  }
+
+  private setNumpadMode(
+    mode: 'dist' | 'polar' | 'coords',
+    focusField?: HTMLInputElement
+  ): void {
+    this.numpadMode = mode
+    if (focusField) {
+      this.activeFieldInput = focusField
+    } else if (mode === 'dist') {
+      this.activeFieldInput = this.numpadInput
+    } else if (mode === 'polar') {
+      this.activeFieldInput = this.numpadPolarDistInput
+    } else {
+      this.activeFieldInput = this.numpadXInput
+    }
+    this.refreshNumpadModeUI()
+  }
+
+  private setActiveField(input: HTMLInputElement): void {
+    this.activeFieldInput = input
+    for (const el of [
+      this.numpadInput,
+      this.numpadPolarDistInput,
+      this.numpadPolarAngleInput,
+      this.numpadXInput,
+      this.numpadYInput
+    ]) {
+      el.classList.toggle('is-focused-field', el === input)
+    }
+  }
+
+  private swapActiveField(): void {
+    if (this.numpadMode === 'polar') {
+      this.setActiveField(
+        this.activeFieldInput === this.numpadPolarDistInput
+          ? this.numpadPolarAngleInput
+          : this.numpadPolarDistInput
+      )
+    } else if (this.numpadMode === 'coords') {
+      this.setActiveField(
+        this.activeFieldInput === this.numpadXInput
+          ? this.numpadYInput
+          : this.numpadXInput
+      )
+    } else {
+      this.setNumpadMode('polar', this.numpadPolarAngleInput)
+    }
+  }
+
+  private refreshNumpadModeUI(): void {
+    if (!this.numpadDistWrap) return
+    this.numpadModeTabs.dist.hidden = !this.hasBasePoint
+    this.numpadModeTabs.polar.hidden = !this.hasBasePoint
+    if (!this.hasBasePoint && this.numpadMode !== 'coords') {
+      this.numpadMode = 'coords'
+      this.activeFieldInput = this.numpadXInput
+    }
+    for (const id of ['dist', 'polar', 'coords'] as const) {
+      const btn = this.numpadModeTabs[id]
+      const active = this.numpadMode === id
+      btn.classList.toggle('is-active', active)
+      btn.setAttribute('aria-pressed', String(active))
+    }
+    this.numpadDistWrap.hidden = this.numpadMode !== 'dist'
+    this.numpadPolarWrap.hidden = this.numpadMode !== 'polar'
+    this.numpadCoordsWrap.hidden = this.numpadMode !== 'coords'
+    this.numpadDistPresetsRow.hidden = this.numpadMode !== 'dist'
+    this.numpadPolarPresetsRow.hidden = this.numpadMode !== 'polar'
+    this.numpadRelBtn.hidden = !this.hasBasePoint
+    this.numpadRelBtn.classList.toggle('is-active', this.numpadRelCoords)
+    this.numpadRelBtn.setAttribute('aria-pressed', String(this.numpadRelCoords))
+    this.setActiveField(this.activeFieldInput ?? this.numpadInput)
+    this.refreshNumpadPreview()
+  }
+
+  private composeNumpadSubmission(): string {
+    if (this.numpadMode === 'dist') {
+      return this.numpadInput.value.trim()
+    }
+    if (this.numpadMode === 'polar') {
+      const d = this.numpadPolarDistInput.value.trim()
+      const a = this.numpadPolarAngleInput.value.trim()
+      if (!d && !a) return ''
+      if (d && !a) return d
+      const effectiveD = d || this.frozenTexts?.length?.trim() || ''
+      if (!effectiveD) return ''
+      return `@${effectiveD}<${a}`
+    }
+    const xRaw = this.numpadXInput.value.trim()
+    const yRaw = this.numpadYInput.value.trim()
+    if (!xRaw && !yRaw) return ''
+    const x = xRaw || '0'
+    const y = yRaw || '0'
+    const prefix = this.numpadRelCoords && this.hasBasePoint ? '@' : ''
+    return `${prefix}${x},${y}`
+  }
+
+  private refreshNumpadPreview(): void {
+    if (!this.numpadPreviewEl) return
+    const t = this.labelsFn()
+    if (this.numpadMode === 'dist') {
+      const d = this.numpadInput.value.trim()
+      if (!d) {
+        this.numpadPreviewEl.hidden = true
+        return
+      }
+      const angle = this.frozenTexts?.angle ?? '0°'
+      const tpl = t.numpadDistPreview ?? 'Along {angle} · Length {dist}'
+      this.numpadPreviewEl.textContent = tpl
+        .replace('{angle}', angle)
+        .replace('{dist}', d)
+      this.numpadPreviewEl.hidden = false
+      return
+    }
+    if (this.numpadMode === 'polar') {
+      const d = this.numpadPolarDistInput.value.trim()
+      const a = this.numpadPolarAngleInput.value.trim()
+      if (!d && !a) {
+        this.numpadPreviewEl.hidden = true
+        return
+      }
+      const tpl = t.numpadPolarPreview ?? 'At {angle}° · Length {dist}'
+      this.numpadPreviewEl.textContent = tpl
+        .replace('{angle}', a || '?')
+        .replace('{dist}', d || this.frozenTexts?.length || '?')
+      this.numpadPreviewEl.hidden = false
+      return
+    }
+    const composed = this.composeNumpadSubmission()
+    if (!composed) {
+      this.numpadPreviewEl.hidden = true
+      return
+    }
+    const tpl = t.numpadCoordsPreview ?? 'Target: {coords}'
+    this.numpadPreviewEl.textContent = tpl.replace('{coords}', composed)
+    this.numpadPreviewEl.hidden = false
   }
 
   private submitNumpadValue(): void {
-    const raw = this.numpadInput.value.trim()
+    const raw = this.composeNumpadSubmission()
     if (!raw) {
       if (!this.confirmBtn.disabled) {
         this.callbacks?.onConfirm()
@@ -952,22 +1176,25 @@ export class AcUiMobileSessionPanel {
     }
     const accepted = this.callbacks?.onSubmitInput?.(raw) ?? false
     if (accepted) {
-      this.numpadInput.value = ''
+      this.resetNumpadInputs(true)
     }
   }
 
   private appendNumpadToken(token: string): void {
+    const target = this.activeFieldInput ?? this.numpadInput
     if (token.startsWith('<')) {
-      const current = this.numpadInput.value
+      const current = target.value
       const idx = current.lastIndexOf('<')
       if (idx >= 0) {
-        this.numpadInput.value = current.slice(0, idx) + token
+        target.value = current.slice(0, idx) + token
       } else {
-        this.numpadInput.value = current + token
+        target.value = current + token
       }
+      this.refreshNumpadPreview()
       return
     }
-    this.numpadInput.value += token
+    target.value += token
+    this.refreshNumpadPreview()
   }
 
   private createNumpadSection(): {
@@ -979,35 +1206,88 @@ export class AcUiMobileSessionPanel {
     section.className = 'ml-mobile-cmd-numpad'
     section.hidden = true
 
-    const bar = document.createElement('div')
-    bar.className = 'ml-mobile-cmd-numpad-bar'
+    const modeTabsRow = document.createElement('div')
+    modeTabsRow.className = 'ml-mobile-cmd-numpad-modes'
+    for (const modeId of ['dist', 'polar', 'coords'] as const) {
+      const tab = document.createElement('button')
+      tab.type = 'button'
+      tab.className = 'ml-mobile-cmd-numpad-mode'
+      tab.dataset.numpadMode = modeId
+      tab.addEventListener('click', e => {
+        e.preventDefault()
+        e.stopPropagation()
+        this.setNumpadMode(modeId)
+      })
+      this.sinkPointer(tab)
+      this.numpadModeTabs[modeId] = tab
+      modeTabsRow.appendChild(tab)
+    }
 
-    const input = document.createElement('input')
-    input.type = 'text'
-    input.readOnly = true
-    input.inputMode = 'none'
-    input.className = 'ml-mobile-cmd-numpad-display'
-    input.setAttribute('aria-label', 'Numeric pad value')
+    const hintEl = document.createElement('div')
+    hintEl.className = 'ml-mobile-cmd-numpad-hint'
+    this.numpadHintEl = hintEl
 
-    const backspaceBtn = document.createElement('button')
-    backspaceBtn.type = 'button'
-    backspaceBtn.className = 'ml-mobile-cmd-numpad-fn'
-    backspaceBtn.textContent = '⌫'
-    backspaceBtn.addEventListener('click', e => {
+    const makeFieldInput = (aria: string, fieldClass = ''): HTMLInputElement => {
+      const el = document.createElement('input')
+      el.type = 'text'
+      el.readOnly = true
+      el.inputMode = 'none'
+      el.className = `ml-mobile-cmd-numpad-display ${fieldClass}`.trim()
+      el.setAttribute('aria-label', aria)
+      el.addEventListener('click', e => {
+        e.preventDefault()
+        e.stopPropagation()
+        this.setActiveField(el)
+      })
+      this.sinkPointer(el)
+      return el
+    }
+
+    const input = makeFieldInput('Numeric pad value')
+    this.activeFieldInput = input
+
+    const distWrap = document.createElement('div')
+    distWrap.className = 'ml-mobile-cmd-numpad-fields'
+    distWrap.appendChild(input)
+    this.numpadDistWrap = distWrap
+
+    const polarDist = makeFieldInput('Length value')
+    const polarAng = makeFieldInput('Angle value')
+    this.numpadPolarDistInput = polarDist
+    this.numpadPolarAngleInput = polarAng
+    const polarSep = document.createElement('span')
+    polarSep.className = 'ml-mobile-cmd-numpad-sep'
+    polarSep.textContent = '∠'
+    const polarWrap = document.createElement('div')
+    polarWrap.className = 'ml-mobile-cmd-numpad-fields is-dual'
+    polarWrap.hidden = true
+    polarWrap.append(polarDist, polarSep, polarAng)
+    this.numpadPolarWrap = polarWrap
+
+    const coordX = makeFieldInput('X coordinate')
+    const coordY = makeFieldInput('Y coordinate')
+    this.numpadXInput = coordX
+    this.numpadYInput = coordY
+    const relBtn = document.createElement('button')
+    relBtn.type = 'button'
+    relBtn.className = 'ml-mobile-cmd-numpad-fn is-rel'
+    relBtn.textContent = 'Δ'
+    relBtn.addEventListener('click', e => {
       e.preventDefault()
       e.stopPropagation()
-      this.numpadInput.value = this.numpadInput.value.slice(0, -1)
+      this.numpadRelCoords = !this.numpadRelCoords
+      this.refreshNumpadModeUI()
     })
-
-    const clearBtn = document.createElement('button')
-    clearBtn.type = 'button'
-    clearBtn.className = 'ml-mobile-cmd-numpad-fn'
-    clearBtn.textContent = 'C'
-    clearBtn.addEventListener('click', e => {
-      e.preventDefault()
-      e.stopPropagation()
-      this.numpadInput.value = ''
-    })
+    this.sinkPointer(relBtn)
+    this.numpadRelBtn = relBtn
+    const coordSep = document.createElement('span')
+    coordSep.className = 'ml-mobile-cmd-numpad-sep'
+    coordSep.textContent = ','
+    const coordsWrap = document.createElement('div')
+    coordsWrap.className = 'ml-mobile-cmd-numpad-fields is-dual'
+    coordsWrap.hidden = true
+    coordsWrap.append(relBtn, coordX, coordSep, coordY)
+    this.numpadCoordsWrap = coordsWrap
 
     const sendBtn = document.createElement('button')
     sendBtn.type = 'button'
@@ -1019,15 +1299,18 @@ export class AcUiMobileSessionPanel {
       this.submitNumpadValue()
     })
 
-    bar.append(input, backspaceBtn, clearBtn, sendBtn)
+    const bar = document.createElement('div')
+    bar.className = 'ml-mobile-cmd-numpad-bar'
+    bar.append(distWrap, polarWrap, coordsWrap, sendBtn)
 
-    const hintEl = document.createElement('div')
-    hintEl.className = 'ml-mobile-cmd-numpad-hint'
-    this.numpadHintEl = hintEl
+    const previewEl = document.createElement('div')
+    previewEl.className = 'ml-mobile-cmd-numpad-preview'
+    previewEl.hidden = true
+    this.numpadPreviewEl = previewEl
 
-    const angleRow = document.createElement('div')
-    angleRow.className = 'ml-mobile-cmd-numpad-chips'
-    for (const preset of ['<0', '<90', '<180', '<270', '@']) {
+    const distPresetsRow = document.createElement('div')
+    distPresetsRow.className = 'ml-mobile-cmd-numpad-chips'
+    for (const preset of ['10', '20', '50', '100', '200']) {
       const chip = document.createElement('button')
       chip.type = 'button'
       chip.className = 'ml-mobile-cmd-numpad-chip'
@@ -1035,11 +1318,46 @@ export class AcUiMobileSessionPanel {
       chip.addEventListener('click', e => {
         e.preventDefault()
         e.stopPropagation()
-        this.appendNumpadToken(preset)
+        this.numpadInput.value = preset
+        this.setActiveField(this.numpadInput)
+        this.refreshNumpadPreview()
       })
       this.sinkPointer(chip)
-      angleRow.appendChild(chip)
+      distPresetsRow.appendChild(chip)
     }
+    this.numpadDistPresetsRow = distPresetsRow
+
+    const polarPresetsRow = document.createElement('div')
+    polarPresetsRow.className = 'ml-mobile-cmd-numpad-chips'
+    polarPresetsRow.hidden = true
+    for (const deg of ['0', '30', '45', '90', '135', '180', '270']) {
+      const chip = document.createElement('button')
+      chip.type = 'button'
+      chip.className = 'ml-mobile-cmd-numpad-chip'
+      chip.textContent = `${deg}°`
+      chip.addEventListener('click', e => {
+        e.preventDefault()
+        e.stopPropagation()
+        this.numpadPolarAngleInput.value = deg
+        this.setActiveField(this.numpadPolarDistInput)
+        this.refreshNumpadPreview()
+      })
+      this.sinkPointer(chip)
+      polarPresetsRow.appendChild(chip)
+    }
+    this.numpadPolarPresetsRow = polarPresetsRow
+
+    const swapBtn = document.createElement('button')
+    swapBtn.type = 'button'
+    swapBtn.className = 'ml-mobile-cmd-numpad-key is-fn'
+    swapBtn.textContent = '⇄'
+    swapBtn.addEventListener('click', e => {
+      e.preventDefault()
+      e.stopPropagation()
+      this.swapActiveField()
+    })
+    this.sinkPointer(swapBtn)
+    this.numpadSwapBtn = swapBtn
 
     const grid = document.createElement('div')
     grid.className = 'ml-mobile-cmd-numpad-grid'
@@ -1047,33 +1365,46 @@ export class AcUiMobileSessionPanel {
       '7',
       '8',
       '9',
-      '@',
+      '⌫',
       '4',
       '5',
       '6',
-      '<',
+      'C',
       '1',
       '2',
       '3',
-      ',',
+      'SWAP',
       '0',
       '.',
       '-',
       '⏎'
     ]
     for (const key of keys) {
+      if (key === 'SWAP') {
+        grid.appendChild(swapBtn)
+        continue
+      }
       const btn = document.createElement('button')
       btn.type = 'button'
       btn.className =
         key === '⏎'
           ? 'ml-mobile-cmd-numpad-key is-enter'
-          : 'ml-mobile-cmd-numpad-key'
+          : key === '⌫' || key === 'C'
+            ? 'ml-mobile-cmd-numpad-key is-fn'
+            : 'ml-mobile-cmd-numpad-key'
       btn.textContent = key
       btn.addEventListener('click', e => {
         e.preventDefault()
         e.stopPropagation()
+        const target = this.activeFieldInput ?? this.numpadInput
         if (key === '⏎') {
           this.submitNumpadValue()
+        } else if (key === '⌫') {
+          target.value = target.value.slice(0, -1)
+          this.refreshNumpadPreview()
+        } else if (key === 'C') {
+          target.value = ''
+          this.refreshNumpadPreview()
         } else {
           this.appendNumpadToken(key)
         }
@@ -1082,12 +1413,17 @@ export class AcUiMobileSessionPanel {
       grid.appendChild(btn)
     }
 
-    this.sinkPointer(input)
-    this.sinkPointer(backspaceBtn)
-    this.sinkPointer(clearBtn)
     this.sinkPointer(sendBtn)
     this.sinkPointer(section)
-    section.append(hintEl, bar, angleRow, grid)
+    section.append(
+      modeTabsRow,
+      hintEl,
+      bar,
+      previewEl,
+      distPresetsRow,
+      polarPresetsRow,
+      grid
+    )
     return { section, input, sendBtn }
   }
 
@@ -1138,6 +1474,7 @@ export class AcUiMobileSessionPanel {
 
     this.numpadBtn.hidden = !showNumpadButton
     this.numpadSection.hidden = !showNumpadButton || !this.numpadOpen
+    this.refreshNumpadModeUI()
 
     this.panel.classList.toggle('is-relative', relative && !collapsed)
     this.panel.classList.toggle('is-absolute', absolute && !collapsed)
@@ -1567,16 +1904,73 @@ const MOBILE_CMD_CSS = `
     display: flex;
     flex-direction: column;
     gap: 6px;
-    padding-top: 6px;
+    padding-top: 8px;
     border-top: 1px solid var(--ml-ui-border, rgba(255, 255, 255, 0.12));
   }
   .ml-mobile-cmd-numpad[hidden] {
     display: none;
   }
+  .ml-mobile-cmd-numpad-modes {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 4px;
+    padding: 3px;
+    border-radius: 10px;
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid var(--ml-ui-border, rgba(255, 255, 255, 0.1));
+  }
+  .ml-mobile-cmd-numpad-mode {
+    height: 28px;
+    padding: 0 6px;
+    border: 0;
+    border-radius: 7px;
+    background: transparent;
+    color: var(--ml-ui-muted, #9aa0a6);
+    font: inherit;
+    font-size: 11.5px;
+    font-weight: 600;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .ml-mobile-cmd-numpad-mode[hidden] {
+    display: none;
+  }
+  .ml-mobile-cmd-numpad-mode.is-active {
+    background: var(--ml-ui-accent, #1a8cff);
+    color: #fff;
+  }
   .ml-mobile-cmd-numpad-bar {
     display: flex;
     align-items: center;
     gap: 6px;
+  }
+  .ml-mobile-cmd-numpad-fields {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: 5px;
+  }
+  .ml-mobile-cmd-numpad-fields[hidden] {
+    display: none;
+  }
+  .ml-mobile-cmd-numpad-sep {
+    flex: 0 0 auto;
+    color: var(--ml-ui-muted, #9aa0a6);
+    font-size: 13px;
+    font-weight: 700;
+  }
+  .ml-mobile-cmd-numpad-preview {
+    font-size: 11.5px;
+    font-weight: 600;
+    color: #6ee7b7;
+    background: rgba(16, 185, 129, 0.12);
+    border: 1px solid rgba(52, 211, 153, 0.3);
+    border-radius: 7px;
+    padding: 3px 8px;
+  }
+  .ml-mobile-cmd-numpad-preview[hidden] {
+    display: none;
   }
   .ml-mobile-cmd-numpad-hint {
     font-size: 11px;
@@ -1587,18 +1981,24 @@ const MOBILE_CMD_CSS = `
   .ml-mobile-cmd-numpad-display {
     flex: 1;
     min-width: 0;
-    height: 34px;
+    height: 36px;
     padding: 0 10px;
     border-radius: 8px;
     border: 1px solid var(--ml-ui-border, rgba(255, 255, 255, 0.16));
     background: var(--ml-ui-bg-elevated, rgba(255, 255, 255, 0.06));
     color: var(--ml-ui-text, #e8eaed);
     font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-    font-size: 13px;
+    font-size: 14px;
+    font-weight: 600;
+  }
+  .ml-mobile-cmd-numpad-display.is-focused-field {
+    border-color: var(--ml-ui-accent, #38bdf8);
+    box-shadow: inset 0 0 0 1px rgba(56, 189, 248, 0.35);
+    background: rgba(56, 189, 248, 0.08);
   }
   .ml-mobile-cmd-numpad-fn,
   .ml-mobile-cmd-numpad-send {
-    height: 34px;
+    height: 36px;
     padding: 0 10px;
     border-radius: 8px;
     border: 1px solid var(--ml-ui-border, rgba(255, 255, 255, 0.16));
@@ -1608,23 +2008,40 @@ const MOBILE_CMD_CSS = `
     font-weight: 600;
     cursor: pointer;
   }
+  .ml-mobile-cmd-numpad-fn.is-rel {
+    flex: 0 0 auto;
+    padding: 0 8px;
+    font-size: 11.5px;
+  }
+  .ml-mobile-cmd-numpad-fn.is-rel.is-active {
+    background: rgba(56, 189, 248, 0.2);
+    border-color: rgba(56, 189, 248, 0.6);
+    color: #7dd3fc;
+  }
+  .ml-mobile-cmd-numpad-fn[hidden] {
+    display: none;
+  }
   .ml-mobile-cmd-numpad-send {
+    flex: 0 0 auto;
     background: var(--ml-ui-accent, #1a8cff);
     border-color: transparent;
     color: #fff;
-    padding: 0 14px;
+    padding: 0 16px;
   }
   .ml-mobile-cmd-numpad-chips {
     display: flex;
-    gap: 6px;
+    gap: 5px;
     flex-wrap: wrap;
+  }
+  .ml-mobile-cmd-numpad-chips[hidden] {
+    display: none;
   }
   .ml-mobile-cmd-numpad-chip {
     height: 28px;
     padding: 0 10px;
     border-radius: 14px;
     border: 1px solid var(--ml-ui-border, rgba(255, 255, 255, 0.16));
-    background: transparent;
+    background: rgba(255, 255, 255, 0.04);
     color: var(--ml-ui-accent, #08e8de);
     font-size: 12px;
     font-weight: 600;
@@ -1636,7 +2053,7 @@ const MOBILE_CMD_CSS = `
     gap: 6px;
   }
   .ml-mobile-cmd-numpad-key {
-    height: 36px;
+    height: 38px;
     border-radius: 8px;
     border: 1px solid var(--ml-ui-border, rgba(255, 255, 255, 0.12));
     background: var(--ml-ui-bg-elevated, rgba(255, 255, 255, 0.06));
@@ -1644,6 +2061,10 @@ const MOBILE_CMD_CSS = `
     font-size: 15px;
     font-weight: 600;
     cursor: pointer;
+  }
+  .ml-mobile-cmd-numpad-key.is-fn {
+    background: rgba(148, 163, 184, 0.14);
+    font-size: 13px;
   }
   .ml-mobile-cmd-numpad-key:active {
     background: rgba(8, 232, 222, 0.18);

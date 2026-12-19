@@ -588,61 +588,211 @@ test.describe('ArcFlow Landing & Tablet Mode', () => {
     })
     expect(idleRafId).toBeNull()
 
-    // Dock stays always visible and supports free category switching across all modes
-    await page.getByTestId('tablet-tab-measure').click()
-    await expect(page.getByTestId('tablet-dock-measure')).toBeVisible()
+    // Quick tap category pill opens picker menu; long-press + 4-way swipe switches categories
+    const catPill = page.getByTestId('tablet-dock-category-switcher')
+    await catPill.click()
+    await expect(page.getByTestId('tablet-category-menu')).toBeVisible()
     await page.getByTestId('tablet-tab-view').click()
     await expect(page.getByTestId('tablet-dock-fit')).toBeVisible()
+    await catPill.click()
     await page.getByTestId('tablet-tab-draw').click()
     await expect(page.getByTestId('tablet-dock-line')).toBeVisible()
 
-    // Drag handle repositions toolbar freely and scale controls resize it cleanly
-    const dragHandle = page.getByTestId('tablet-dock-drag-handle')
-    const dragBox = await dragHandle.boundingBox()
-    if (!dragBox) throw new Error('Drag handle bounding box unavailable')
-    const dragStartX = dragBox.x + dragBox.width / 2
-    const dragStartY = dragBox.y + dragBox.height / 2
-    await dragHandle.dispatchEvent('pointerdown', {
-      pointerId: 401,
+    const swipeCategory = async (
+      dx: number,
+      dy: number,
+      expectedItemId: string,
+      pointerId: number
+    ) => {
+      const pillBox = await catPill.boundingBox()
+      if (!pillBox) throw new Error('Category switcher bounding box unavailable')
+      const startX = pillBox.x + pillBox.width / 2
+      const startY = pillBox.y + pillBox.height / 2
+      await catPill.dispatchEvent('pointerdown', {
+        pointerId,
+        pointerType: 'touch',
+        button: 0,
+        clientX: startX,
+        clientY: startY
+      })
+      await page.waitForTimeout(210)
+      await page.evaluate(
+        ({ id, x, y }) => {
+          window.dispatchEvent(
+            new PointerEvent('pointermove', {
+              bubbles: true,
+              pointerId: id,
+              pointerType: 'touch',
+              clientX: x,
+              clientY: y
+            })
+          )
+        },
+        { id: pointerId, x: startX + dx, y: startY + dy }
+      )
+      await expect(page.getByTestId('tablet-category-swipe-hud')).toBeVisible()
+      await page.evaluate(
+        ({ id, x, y }) => {
+          window.dispatchEvent(
+            new PointerEvent('pointerup', {
+              bubbles: true,
+              pointerId: id,
+              pointerType: 'touch',
+              clientX: x,
+              clientY: y
+            })
+          )
+        },
+        { id: pointerId, x: startX + dx, y: startY + dy }
+      )
+      await expect(page.getByTestId(expectedItemId)).toBeVisible()
+    }
+
+    await swipeCategory(0, 60, 'tablet-dock-move', 411)
+    await swipeCategory(60, 0, 'tablet-dock-measure', 412)
+    await swipeCategory(0, -60, 'tablet-dock-move', 413)
+    await swipeCategory(-60, 0, 'tablet-dock-line', 414)
+
+    // Drag handle repositions toolbar freely and enlarged scaling stays clamped inside viewport
+    const dragDockBy = async (dx: number, dy: number, pointerId: number) => {
+      const dragHandle = page.getByTestId('tablet-dock-drag-handle')
+      const dragBox = await dragHandle.boundingBox()
+      if (!dragBox) throw new Error('Drag handle bounding box unavailable')
+      const dragStartX = dragBox.x + dragBox.width / 2
+      const dragStartY = dragBox.y + dragBox.height / 2
+      await dragHandle.dispatchEvent('pointerdown', {
+        pointerId,
+        pointerType: 'touch',
+        button: 0,
+        clientX: dragStartX,
+        clientY: dragStartY
+      })
+      await page.evaluate(
+        ({ id, x, y }) => {
+          window.dispatchEvent(
+            new PointerEvent('pointermove', {
+              bubbles: true,
+              pointerId: id,
+              pointerType: 'touch',
+              clientX: x,
+              clientY: y
+            })
+          )
+          window.dispatchEvent(
+            new PointerEvent('pointerup', {
+              bubbles: true,
+              pointerId: id,
+              pointerType: 'touch',
+              clientX: x,
+              clientY: y
+            })
+          )
+        },
+        { id: pointerId, x: dragStartX + dx, y: dragStartY + dy }
+      )
+    }
+
+    await dragDockBy(90, 40, 401)
+    const movedBox = await quickDock.boundingBox()
+    expect(movedBox?.x ?? 0).toBeGreaterThan((dockLeftBox?.x ?? 0) + 50)
+
+    await dragDockBy(1050, 480, 402)
+    await page.getByTestId('tablet-dock-adjust').click()
+    for (let i = 0; i < 4; i++) {
+      await page.getByTestId('tablet-adjust-scale-up').click()
+    }
+    const scaledBox = await quickDock.boundingBox()
+    expect(scaledBox?.width ?? 0).toBeGreaterThan(dockLeftBox?.width ?? 0)
+    expect(scaledBox?.x ?? -1).toBeGreaterThanOrEqual(0)
+    expect(scaledBox?.y ?? -1).toBeGreaterThanOrEqual(36)
+    expect((scaledBox?.x ?? 0) + (scaledBox?.width ?? 0)).toBeLessThanOrEqual(1280)
+    expect((scaledBox?.y ?? 0) + (scaledBox?.height ?? 0)).toBeLessThanOrEqual(720)
+
+    await page.getByTestId('tablet-adjust-dock-reset').click()
+    await page.getByTestId('tablet-dock-adjust').click()
+    const resetBox = await quickDock.boundingBox()
+    expect(resetBox?.x ?? 999).toBeLessThan(30)
+
+    // Movable Select/Pan/Drop pod can be dragged, rotated, or docked into Quick Dock
+    const navPod = page.getByTestId('tablet-nav-pod')
+    await expect(navPod).toBeVisible()
+    const navBoxBefore = await navPod.boundingBox()
+    if (!navBoxBefore) throw new Error('Nav pod bounding box unavailable')
+    const navHandle = page.getByTestId('tablet-nav-drag-handle')
+    const navHandleBox = await navHandle.boundingBox()
+    if (!navHandleBox) throw new Error('Nav handle bounding box unavailable')
+    const navStartX = navHandleBox.x + navHandleBox.width / 2
+    const navStartY = navHandleBox.y + navHandleBox.height / 2
+    await navHandle.dispatchEvent('pointerdown', {
+      pointerId: 421,
       pointerType: 'touch',
       button: 0,
-      clientX: dragStartX,
-      clientY: dragStartY
+      clientX: navStartX,
+      clientY: navStartY
     })
     await page.evaluate(
       ({ x, y }) => {
         window.dispatchEvent(
           new PointerEvent('pointermove', {
             bubbles: true,
-            pointerId: 401,
+            pointerId: 421,
             pointerType: 'touch',
-            clientX: x + 90,
-            clientY: y + 40
+            clientX: x - 140,
+            clientY: y + 120
           })
         )
         window.dispatchEvent(
           new PointerEvent('pointerup', {
             bubbles: true,
-            pointerId: 401,
+            pointerId: 421,
             pointerType: 'touch',
-            clientX: x + 90,
-            clientY: y + 40
+            clientX: x - 140,
+            clientY: y + 120
           })
         )
       },
-      { x: dragStartX, y: dragStartY }
+      { x: navStartX, y: navStartY }
     )
-    const movedBox = await quickDock.boundingBox()
-    expect(movedBox?.x ?? 0).toBeGreaterThan((dockLeftBox?.x ?? 0) + 50)
+    const navBoxAfter = await navPod.boundingBox()
+    expect(navBoxAfter?.x ?? 9999).toBeLessThan(navBoxBefore.x - 80)
+    expect(navBoxAfter?.y ?? 0).toBeGreaterThan(navBoxBefore.y + 80)
+
+    await page.getByTestId('tablet-nav-orient-toggle').click()
+    const navVertBox = await navPod.boundingBox()
+    expect(navVertBox?.height ?? 0).toBeGreaterThan(navVertBox?.width ?? 999)
+    await page.getByTestId('tablet-nav-orient-toggle').click()
 
     await page.getByTestId('tablet-dock-adjust').click()
-    await page.getByTestId('tablet-adjust-scale-up').click()
-    const scaledBox = await quickDock.boundingBox()
-    expect(scaledBox?.width ?? 0).toBeGreaterThan(dockLeftBox?.width ?? 0)
-    await page.getByTestId('tablet-adjust-dock-reset').click()
+    await page.getByTestId('tablet-adjust-nav-docked').click()
+    await expect(navPod).toHaveCount(0)
+    await expect(quickDock.getByTestId('tablet-mode-select')).toBeVisible()
+    await page.getByTestId('tablet-adjust-nav-floating').click()
+    await expect(navPod).toBeVisible()
+    await page.getByTestId('tablet-adjust-nav-reset').click()
     await page.getByTestId('tablet-dock-adjust').click()
-    const resetBox = await quickDock.boundingBox()
-    expect(resetBox?.x ?? 999).toBeLessThan(30)
+
+    // Top-right settings gear opens unified Settings Center + searchable Tools Hub
+    await page.getByTestId('tablet-open-settings').click()
+    await expect(page.locator('.ml-tablet-drawer')).toBeVisible()
+    await expect(page.getByTestId('tablet-settings-layout')).toBeVisible()
+    await expect(page.getByTestId('tablet-settings-precision')).toBeVisible()
+    await expect(page.getByTestId('tablet-settings-gestures')).toBeVisible()
+
+    const endOsnapChip = page.getByTestId('tablet-osnap-mode-end')
+    const endBefore = await endOsnapChip.getAttribute('aria-pressed')
+    await endOsnapChip.click()
+    await expect(endOsnapChip).toHaveAttribute(
+      'aria-pressed',
+      endBefore === 'true' ? 'false' : 'true'
+    )
+    await endOsnapChip.click()
+
+    const hubSearch = page.getByTestId('tablet-hub-search')
+    await hubSearch.fill('line')
+    await expect(page.locator('.ml-tablet-drawer [data-tool-id="line"]')).toBeVisible()
+    await hubSearch.fill('')
+    await page.locator('.ml-tablet-drawer-close').click()
+    await expect(page.locator('.ml-tablet-drawer')).toHaveCount(0)
 
     // Drawing in default drag-release mode with LINE base point stages aim safely,
     // responds live to mid-command ORTHO toggle, and commits exact distance
@@ -758,6 +908,49 @@ test.describe('ArcFlow Landing & Tablet Mode', () => {
     }, orthoBeforeCount)
     expect(orthoSeg?.len ?? 0).toBeCloseTo(80, 2)
     expect(orthoSeg?.dy ?? 999).toBeLessThan(1e-6)
+
+    // Visual Len + Ang keypad composes polar length + angle without typing @ or <
+    const polarBeforeCount = await page.evaluate(() => {
+      const m = (
+        window as Window & { AcApDocManager: typeof AcApDocManager }
+      ).AcApDocManager.instance
+      return Array.from(
+        m.curDocument.database.tables.blockTable.modelSpace.newIterator()
+      ).length
+    })
+    if (!(await page.locator('.ml-mobile-cmd-numpad').isVisible())) {
+      await page.locator('.ml-mobile-cmd-numpad-toggle').click()
+    }
+    await page.locator('[data-numpad-mode="polar"]').click()
+    await page.locator('.ml-mobile-cmd-numpad-key', { hasText: '4' }).click()
+    await page.locator('.ml-mobile-cmd-numpad-key', { hasText: '0' }).click()
+    await page.locator('.ml-mobile-cmd-numpad-chip', { hasText: '90°' }).click()
+    await page.locator('.ml-mobile-cmd-numpad-send').click()
+    const polarSeg = await page.evaluate(prev => {
+      const m = (
+        window as Window & { AcApDocManager: typeof AcApDocManager }
+      ).AcApDocManager.instance
+      const ents = Array.from(
+        m.curDocument.database.tables.blockTable.modelSpace.newIterator()
+      )
+      if (ents.length <= prev) return null
+      const last = ents[ents.length - 1] as unknown as {
+        startPoint?: { x: number; y: number }
+        endPoint?: { x: number; y: number }
+      }
+      if (!last?.startPoint || !last?.endPoint) return null
+      return {
+        len: Math.hypot(
+          last.endPoint.x - last.startPoint.x,
+          last.endPoint.y - last.startPoint.y
+        ),
+        dx: Math.abs(last.endPoint.x - last.startPoint.x),
+        dy: Math.abs(last.endPoint.y - last.startPoint.y)
+      }
+    }, polarBeforeCount)
+    expect(polarSeg?.len ?? 0).toBeCloseTo(40, 2)
+    expect(polarSeg?.dx ?? 999).toBeLessThan(1e-6)
+    expect(polarSeg?.dy ?? 0).toBeCloseTo(40, 2)
     await page.locator('.ml-mobile-cmd-cancel').click()
 
     // Select last entity then erase cleanly using quick stylus scribble gesture

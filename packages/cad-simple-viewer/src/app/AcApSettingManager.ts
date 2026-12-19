@@ -56,6 +56,12 @@ export type AcApTabletDeleteGesture =
   | 'pen-scribble'
   | 'off'
 
+/** Preferred placement of the Tablet Select/Pan/Pen-Mode quick strip. */
+export type AcApTabletNavPlacement = 'floating' | 'docked'
+
+/** Preferred layout direction of the independent Tablet Select/Pan/Pen-Mode strip. */
+export type AcApTabletNavOrientation = 'horizontal' | 'vertical'
+
 /**
  * Configuration settings for the CAD application.
  *
@@ -197,6 +203,14 @@ export interface AcApSettings {
   tabletDockY: number | null
   /** Scale multiplier (`0.75`..`1.35`) applied to the tablet quick dock. */
   tabletDockScale: number
+  /** Whether Select/Pan/Drop-Mode lives on a movable pod or docked in the toolbar. */
+  tabletNavPlacement: AcApTabletNavPlacement
+  /** Orientation (`'horizontal'` or `'vertical'`) of the movable Select/Pan/Drop pod. */
+  tabletNavOrientation: AcApTabletNavOrientation
+  /** Free-dragged X coordinate (CSS px) for the Select/Pan/Drop pod, or null for default anchor. */
+  tabletNavX: number | null
+  /** Free-dragged Y coordinate (CSS px) for the Select/Pan/Drop pod, or null for default anchor. */
+  tabletNavY: number | null
 }
 
 /**
@@ -316,7 +330,11 @@ const DEFAULT_VALUES: AcApSettings = {
   tabletDeleteGesture: 'both',
   tabletDockX: null,
   tabletDockY: null,
-  tabletDockScale: 1
+  tabletDockScale: 1,
+  tabletNavPlacement: 'floating',
+  tabletNavOrientation: 'horizontal',
+  tabletNavX: null,
+  tabletNavY: null
 }
 
 function normalizeGridSpacingValue(value: unknown, fallback = 10): number {
@@ -381,6 +399,16 @@ function normalizeTabletDockScale(value: unknown): number {
   const n = typeof value === 'number' ? value : Number(value)
   if (!Number.isFinite(n)) return 1
   return Math.min(1.35, Math.max(0.75, Math.round(n * 100) / 100))
+}
+
+function normalizeTabletNavPlacement(value: unknown): AcApTabletNavPlacement {
+  return value === 'docked' ? 'docked' : 'floating'
+}
+
+function normalizeTabletNavOrientation(
+  value: unknown
+): AcApTabletNavOrientation {
+  return value === 'vertical' ? 'vertical' : 'horizontal'
 }
 
 /** Default localStorage key for persisting user preferences */
@@ -1303,6 +1331,46 @@ export class AcApSettingManager<T extends AcApSettings = AcApSettings> {
   /** Sets the tablet dock scale (`0.75`..`1.35`). */
   set tabletDockScale(value: number) {
     this.set('tabletDockScale', normalizeTabletDockScale(value))
+  }
+
+  /** Gets placement of the Select/Pan/Drop controls (`'floating'` or `'docked'`). */
+  get tabletNavPlacement() {
+    return this.get('tabletNavPlacement')
+  }
+
+  /** Sets placement of the Select/Pan/Drop controls (`'floating'` or `'docked'`). */
+  set tabletNavPlacement(value: AcApTabletNavPlacement) {
+    this.set('tabletNavPlacement', normalizeTabletNavPlacement(value))
+  }
+
+  /** Gets orientation of the movable Select/Pan/Drop pod. */
+  get tabletNavOrientation() {
+    return this.get('tabletNavOrientation')
+  }
+
+  /** Sets orientation of the movable Select/Pan/Drop pod. */
+  set tabletNavOrientation(value: AcApTabletNavOrientation) {
+    this.set('tabletNavOrientation', normalizeTabletNavOrientation(value))
+  }
+
+  /** Gets free-dragged X coordinate (CSS px) for the Select/Pan/Drop pod. */
+  get tabletNavX() {
+    return this.get('tabletNavX')
+  }
+
+  /** Sets free-dragged X coordinate (CSS px) for the Select/Pan/Drop pod. */
+  set tabletNavX(value: number | null) {
+    this.set('tabletNavX', normalizeTabletDockCoord(value))
+  }
+
+  /** Gets free-dragged Y coordinate (CSS px) for the Select/Pan/Drop pod. */
+  get tabletNavY() {
+    return this.get('tabletNavY')
+  }
+
+  /** Sets free-dragged Y coordinate (CSS px) for the Select/Pan/Drop pod. */
+  set tabletNavY(value: number | null) {
+    this.set('tabletNavY', normalizeTabletDockCoord(value))
   }
 
   /**

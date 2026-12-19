@@ -10,7 +10,7 @@
           type="button"
           class="ml-tablet-btn ml-tablet-btn-primary"
           data-testid="tablet-all-tools"
-          @click="openToolsDrawer"
+          @click="openToolsDrawer('draw')"
         >
           <svg
             class="ml-tablet-svg"
@@ -120,6 +120,31 @@
           >
             <path d="m5 7 5 5-5 5" />
             <path d="M12 19h7" />
+          </svg>
+        </button>
+        <button
+          type="button"
+          class="ml-tablet-icon-btn"
+          data-testid="tablet-open-settings"
+          :title="t('main.tablet.openSettings')"
+          :aria-label="t('main.tablet.openSettings')"
+          @click="openToolsDrawer('settings')"
+        >
+          <svg
+            viewBox="0 0 24 24"
+            width="16"
+            height="16"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <circle cx="12" cy="12" r="3" />
+            <path
+              d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"
+            />
           </svg>
         </button>
         <button
@@ -249,13 +274,19 @@
       :open-mode="openMode"
       :suppressed="hideQuickDock"
       :close-guide-tick="closeGuideTick"
+      @open-settings="openToolsDrawer('settings')"
     />
     <ml-tablet-radial-disc
       :open-mode="openMode"
       :dismiss-tick="discDismissTick"
       :suppressed="hideRadialDisc"
     />
-    <ml-tablet-tools-drawer v-model="drawerOpen" :open-mode="openMode" />
+    <ml-tablet-tools-drawer
+      v-model="drawerOpen"
+      :open-mode="openMode"
+      :initial-tab="drawerInitialTab"
+      :open-tick="drawerOpenTick"
+    />
   </div>
 </template>
 
@@ -303,6 +334,16 @@ const { currentLayerName, currentLayerInfo } = useLayers(
 const layouts = useLayouts(AcApDocManager.instance)
 
 const drawerOpen = ref(false)
+const drawerInitialTab = ref<
+  | 'file'
+  | 'draw'
+  | 'modify'
+  | 'blocksLayers'
+  | 'viewMeasure'
+  | 'settings'
+  | 'plugins'
+>('draw')
+const drawerOpenTick = ref(0)
 const layoutMenuOpen = ref(false)
 const discDismissTick = ref(0)
 const closeGuideTick = ref(0)
@@ -366,9 +407,20 @@ const activeLayoutName = computed(
   () => layouts.find(layout => layout.isActive)?.name ?? layouts[0]?.name ?? ''
 )
 
-function openToolsDrawer() {
+function openToolsDrawer(
+  tab:
+    | 'file'
+    | 'draw'
+    | 'modify'
+    | 'blocksLayers'
+    | 'viewMeasure'
+    | 'settings'
+    | 'plugins' = 'draw'
+) {
   layoutMenuOpen.value = false
   discDismissTick.value += 1
+  drawerInitialTab.value = tab
+  drawerOpenTick.value += 1
   drawerOpen.value = true
 }
 

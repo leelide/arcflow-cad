@@ -356,6 +356,10 @@ describe('AcApSettingManager layers', () => {
     expect(settings.tabletDockX).toBeNull()
     expect(settings.tabletDockY).toBeNull()
     expect(settings.tabletDockScale).toBe(1)
+    expect(settings.tabletNavPlacement).toBe('floating')
+    expect(settings.tabletNavOrientation).toBe('horizontal')
+    expect(settings.tabletNavX).toBeNull()
+    expect(settings.tabletNavY).toBeNull()
 
     settings.uiMode = 'tablet'
     settings.tabletRadialDiscEnabled = true
@@ -368,6 +372,10 @@ describe('AcApSettingManager layers', () => {
     settings.tabletDockX = 120
     settings.tabletDockY = 180
     settings.tabletDockScale = 1.25
+    settings.tabletNavPlacement = 'docked'
+    settings.tabletNavOrientation = 'vertical'
+    settings.tabletNavX = 240
+    settings.tabletNavY = 96
     AcApSettingManager.resetInstanceForTesting()
 
     const reloaded = AcApSettingManager.instance
@@ -382,5 +390,9 @@ describe('AcApSettingManager layers', () => {
     expect(reloaded.tabletDockX).toBe(120)
     expect(reloaded.tabletDockY).toBe(180)
     expect(reloaded.tabletDockScale).toBe(1.25)
+    expect(reloaded.tabletNavPlacement).toBe('docked')
+    expect(reloaded.tabletNavOrientation).toBe('vertical')
+    expect(reloaded.tabletNavX).toBe(240)
+    expect(reloaded.tabletNavY).toBe(96)
   })
 })
