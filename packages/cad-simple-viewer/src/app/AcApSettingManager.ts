@@ -46,6 +46,9 @@ export type AcApUiMode = 'auto' | 'desktop' | 'tablet'
 /** Preferred placement of the unified compact tablet action bar. */
 export type AcApTabletDockPosition = 'left' | 'top'
 
+/** Preferred dock side of the tablet command/dimension input session panel. */
+export type AcApTabletSessionPanelSide = 'left' | 'right' | 'bottom'
+
 /** Preferred stylus point-commit workflow in tablet mode. */
 export type AcApTabletPenPickMode = 'drag-release' | 'two-step'
 
@@ -232,6 +235,8 @@ export interface AcApSettings {
   tabletAutoDraftEnabled: boolean
   /** Whether non-plotting (No-Plot) layers are drawn by default when opening drawings. */
   tabletDrawNoPlotLayers: boolean
+  /** Preferred side of the tablet command & dimension input panel (`'right' | 'left' | 'bottom'`). */
+  tabletSessionPanelSide: AcApTabletSessionPanelSide
 }
 
 /**
@@ -362,7 +367,8 @@ const DEFAULT_VALUES: AcApSettings = {
   tabletAutoPenLock: false,
   tabletPenBarrelAction: 'confirm',
   tabletAutoDraftEnabled: true,
-  tabletDrawNoPlotLayers: false
+  tabletDrawNoPlotLayers: false,
+  tabletSessionPanelSide: 'right'
 }
 
 function normalizeGridSpacingValue(value: unknown, fallback = 10): number {
@@ -397,6 +403,13 @@ function normalizeTabletDockPositionValue(
   value: unknown
 ): AcApTabletDockPosition {
   return value === 'top' ? 'top' : 'left'
+}
+
+function normalizeTabletSessionPanelSide(
+  value: unknown
+): AcApTabletSessionPanelSide {
+  if (value === 'left' || value === 'bottom') return value
+  return 'right'
 }
 
 function normalizeTabletPenPickModeValue(value: unknown): AcApTabletPenPickMode {
@@ -1510,6 +1523,16 @@ export class AcApSettingManager<T extends AcApSettings = AcApSettings> {
   /** Sets whether non-plotting layers are drawn when opening drawings. */
   set tabletDrawNoPlotLayers(value: boolean) {
     this.set('tabletDrawNoPlotLayers', Boolean(value))
+  }
+
+  /** Gets the preferred side of the tablet command & dimension input panel. */
+  get tabletSessionPanelSide() {
+    return this.get('tabletSessionPanelSide')
+  }
+
+  /** Sets the preferred side of the tablet command & dimension input panel. */
+  set tabletSessionPanelSide(value: AcApTabletSessionPanelSide) {
+    this.set('tabletSessionPanelSide', normalizeTabletSessionPanelSide(value))
   }
 
   /**

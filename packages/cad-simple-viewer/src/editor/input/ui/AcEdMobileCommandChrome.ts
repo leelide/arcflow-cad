@@ -2,6 +2,7 @@ import {
   ACAP_DOCS_PATH_MAGNIFIER,
   acapDocsUrl
 } from '../../../app/AcApDocsUrl.js'
+import { AcApSettingManager } from '../../../app/AcApSettingManager.js'
 import { AcApI18n } from '../../../i18n/AcApI18n.js'
 import {
   type AcUiMobileNumpadPromptKind,
@@ -83,6 +84,7 @@ export class AcEdMobileCommandChrome {
   private readonly host: HTMLElement
   private readonly panel: AcUiMobileSessionPanel
   private localeUnsub?: () => void
+  private settingUnsub?: () => void
 
   /**
    * @param host - View container that receives the overlay (and CSS variables).
@@ -95,11 +97,31 @@ export class AcEdMobileCommandChrome {
       subscribeLayout: acedSubscribeUiLayout,
       helpDocsUrl: () =>
         acapDocsUrl(ACAP_DOCS_PATH_MAGNIFIER, AcApI18n.currentLocale),
-      labels: () => chromeLabels()
+      labels: () => chromeLabels(),
+      panelSide: () => AcApSettingManager.instance.tabletSessionPanelSide,
+      onCyclePanelSide: () => {
+        const cur = AcApSettingManager.instance.tabletSessionPanelSide
+        const next =
+          cur === 'right' ? 'left' : cur === 'left' ? 'bottom' : 'right'
+        AcApSettingManager.instance.tabletSessionPanelSide = next
+      }
     })
     AcApI18n.events.localeChanged.addEventListener(this.boundRelabel)
     this.localeUnsub = () => {
       AcApI18n.events.localeChanged.removeEventListener(this.boundRelabel)
+    }
+    const onSettingsModified = (args: { key?: string }) => {
+      if (!args?.key || args.key === 'tabletSessionPanelSide') {
+        this.panel.refreshPanelSide()
+      }
+    }
+    AcApSettingManager.instance.events.modified.addEventListener(
+      onSettingsModified
+    )
+    this.settingUnsub = () => {
+      AcApSettingManager.instance.events.modified.removeEventListener(
+        onSettingsModified
+      )
     }
   }
 
@@ -231,6 +253,7 @@ export class AcEdMobileCommandChrome {
   /** Removes DOM and locale listeners. */
   dispose(): void {
     this.localeUnsub?.()
+    this.settingUnsub?.()
     this.panel.dispose()
   }
 

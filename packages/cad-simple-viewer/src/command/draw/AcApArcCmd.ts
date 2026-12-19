@@ -1319,11 +1319,25 @@ export class AcApArcCmd extends AcEdCommand {
     start: AcGePoint3dLike,
     second: AcGePoint3dLike
   ) {
+    const dx = second.x - start.x
+    const dy = second.y - start.y
+    const seedEnd = {
+      x: second.x + dx * 0.6 - dy * 0.25,
+      y: second.y + dy * 0.6 + dx * 0.25,
+      z: 0
+    }
+    const seedArc =
+      createArcFromThreePoints(
+        start,
+        second,
+        seedEnd,
+        this.isCtrlDirectionFlipped()
+      ) ?? createFallbackArc(start)
     const prompt = new AcEdPromptPointOptions(AcApI18n.t('jig.arc.endPoint'))
     prompt.useBasePoint = true
     prompt.useDashedLine = true
     prompt.basePoint = new AcGePoint3d(start)
-    prompt.jig = new AcApArcJig(
+    const jig = new AcApArcJig(
       context.view,
       point =>
         createArcFromThreePoints(
@@ -1333,8 +1347,10 @@ export class AcApArcCmd extends AcEdCommand {
           // Live preview follows the same Ctrl reverse behavior as final commit.
           this.isCtrlDirectionFlipped()
         ),
-      createFallbackArc(start)
+      seedArc
     )
+    jig.render()
+    prompt.jig = jig
 
     const result = await AcApDocManager.instance.editor.getPoint(prompt)
     if (result.status !== AcEdPromptStatus.OK) return
@@ -1424,6 +1440,16 @@ export class AcApArcCmd extends AcEdCommand {
   ) {
     // Center/Start branch:
     // End by pick, or numeric Angle / ChordLength.
+    const dx = start.x - center.x
+    const dy = start.y - center.y
+    const seedEnd = { x: center.x - dy, y: center.y + dx, z: 0 }
+    const seedArc =
+      createArcFromCenterStartProjectedEnd(
+        center,
+        start,
+        seedEnd,
+        this.applyCtrlDirectionSign(1)
+      ) ?? createFallbackArc(start)
     const endPrompt = new AcEdPromptPointOptions(
       AcApI18n.t('jig.arc.endPointOrOptions')
     )
@@ -1432,7 +1458,7 @@ export class AcApArcCmd extends AcEdCommand {
     endPrompt.useBasePoint = true
     endPrompt.useDashedLine = true
     endPrompt.basePoint = new AcGePoint3d(start)
-    endPrompt.jig = new AcApArcJig(
+    const endJig = new AcApArcJig(
       context.view,
       point =>
         createArcFromCenterStartProjectedEnd(
@@ -1441,8 +1467,10 @@ export class AcApArcCmd extends AcEdCommand {
           point,
           this.applyCtrlDirectionSign(1)
         ),
-      createFallbackArc(start)
+      seedArc
     )
+    endJig.render()
+    endPrompt.jig = endJig
 
     const endResult = await AcApDocManager.instance.editor.getPoint(endPrompt)
     if (endResult.status === AcEdPromptStatus.OK) {
@@ -1533,6 +1561,12 @@ export class AcApArcCmd extends AcEdCommand {
 
     // Start/End branch:
     // Center by pick, or Angle / Direction / Radius.
+    const seedCenterArc =
+      createArcFromStartEndAngle(
+        start,
+        end,
+        this.applyCtrlDirectionValue(Math.PI / 2)
+      ) ?? createFallbackArc(start)
     const centerOrOptionPrompt = new AcEdPromptPointOptions(
       AcApI18n.t('jig.arc.centerPointOrOptions')
     )
@@ -1542,7 +1576,7 @@ export class AcApArcCmd extends AcEdCommand {
     centerOrOptionPrompt.useBasePoint = true
     centerOrOptionPrompt.useDashedLine = true
     centerOrOptionPrompt.basePoint = new AcGePoint3d(start)
-    centerOrOptionPrompt.jig = new AcApArcJig(
+    const centerJig = new AcApArcJig(
       context.view,
       point =>
         createArcFromCenterStartEnd(
@@ -1551,8 +1585,10 @@ export class AcApArcCmd extends AcEdCommand {
           end,
           this.applyCtrlDirectionSign(1)
         ),
-      createFallbackArc(start)
+      seedCenterArc
     )
+    centerJig.render()
+    centerOrOptionPrompt.jig = centerJig
 
     const centerOrOptionResult =
       await AcApDocManager.instance.editor.getPoint(centerOrOptionPrompt)
@@ -1573,13 +1609,27 @@ export class AcApArcCmd extends AcEdCommand {
     if (centerOrOptionResult.status !== AcEdPromptStatus.Keyword) return
 
     if (centerOrOptionResult.stringResult === 'Angle') {
-      const anglePrompt = new AcEdPromptDoubleOptions(
+      const anglePrompt = new AcEdPromptAngleOptions(
         AcApI18n.t('jig.arc.includedAngle')
       )
       anglePrompt.allowZero = false
       anglePrompt.allowNegative = true
+      anglePrompt.basePoint = new AcGePoint3d(start)
+      anglePrompt.baseAngle = directionAngleDeg(start, end)
+      const angleJig = new AcApArcValueJig(
+        context.view,
+        (degreeValue: number) =>
+          createArcFromStartEndAngle(
+            start,
+            end,
+            this.applyCtrlDirectionValue(this.degToRad(degreeValue))
+          ),
+        seedCenterArc
+      )
+      angleJig.render()
+      anglePrompt.jig = angleJig
       const angleResult =
-        await AcApDocManager.instance.editor.getDouble(anglePrompt)
+        await AcApDocManager.instance.editor.getAngle(anglePrompt)
       if (angleResult.status !== AcEdPromptStatus.OK) return
 
       const arc = createArcFromStartEndAngle(
@@ -1602,6 +1652,18 @@ export class AcApArcCmd extends AcEdCommand {
       directionPrompt.useBasePoint = true
       directionPrompt.useDashedLine = true
       directionPrompt.basePoint = new AcGePoint3d(start)
+      const dirJig = new AcApArcJig(
+        context.view,
+        point =>
+          createArcFromStartEndDirection(
+            start,
+            end,
+            Math.atan2(point.y - start.y, point.x - start.x)
+          ),
+        seedCenterArc
+      )
+      dirJig.render()
+      directionPrompt.jig = dirJig
       const directionResult =
         await AcApDocManager.instance.editor.getPoint(directionPrompt)
       if (directionResult.status !== AcEdPromptStatus.OK) return
@@ -1621,6 +1683,13 @@ export class AcApArcCmd extends AcEdCommand {
     }
 
     if (centerOrOptionResult.stringResult === 'Radius') {
+      const chordLen = Math.hypot(end.x - start.x, end.y - start.y)
+      const seedRadiusArc =
+        createArcFromStartEndRadius(
+          start,
+          end,
+          this.applyCtrlDirectionValue(Math.max(chordLen * 0.75, 1))
+        ) ?? seedCenterArc
       const radiusPrompt = new AcEdPromptDistanceOptions(
         AcApI18n.t('jig.arc.radius')
       )
@@ -1629,6 +1698,18 @@ export class AcApArcCmd extends AcEdCommand {
       radiusPrompt.useBasePoint = true
       radiusPrompt.useDashedLine = true
       radiusPrompt.basePoint = new AcGePoint3d(start)
+      const radJig = new AcApArcValueJig(
+        context.view,
+        (radiusValue: number) =>
+          createArcFromStartEndRadius(
+            start,
+            end,
+            this.applyCtrlDirectionValue(radiusValue)
+          ),
+        seedRadiusArc
+      )
+      radJig.render()
+      radiusPrompt.jig = radJig
       const radiusResult =
         await AcApDocManager.instance.editor.getDistance(radiusPrompt)
       if (radiusResult.status !== AcEdPromptStatus.OK) return

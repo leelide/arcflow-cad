@@ -21,6 +21,8 @@ import {
   addCommonDimKeywords,
   applyCurrentDimStyle,
   commitDimBlock,
+  computeChordMidpoint,
+  computeInitialDimLinePoint,
   definitionPointsFromEntity,
   DIM_PREVIEW_BLOCK,
   handleCommonDimKeyword,
@@ -91,12 +93,24 @@ export class AcApDimAlignedCmd extends AcEdCommand {
       xLine1Point,
       xLine2Point
     )
+    const chordMid = computeChordMidpoint(xLine1Point, xLine2Point)
+    const initialDimPt = computeInitialDimLinePoint(
+      xLine1Point,
+      xLine2Point,
+      context.view
+    )
+    jig.update(initialDimPt)
+    jig.render()
 
     for (;;) {
       const prompt = new AcEdPromptPointOptions(
         AcApI18n.t(`${I18N}.dimLinePoint`)
       )
       addCommonDimKeywords(prompt, I18N)
+      prompt.useBasePoint = true
+      prompt.useDashedLine = false
+      prompt.disableTracking = true
+      prompt.basePoint = new AcGePoint3d().copy(chordMid)
       prompt.jig = jig
 
       const result = await editor.getPoint(prompt)

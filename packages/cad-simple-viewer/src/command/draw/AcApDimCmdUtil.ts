@@ -1,13 +1,55 @@
-import { AcDbDimension } from '@mlightcad/data-model'
+import { AcDbDimension, type AcGePoint3dLike } from '@mlightcad/data-model'
 
 import { AcApDocManager } from '../../app/index.js'
 import {
+  type AcEdBaseView,
   AcEdPromptAngleOptions,
   AcEdPromptPointOptions,
   AcEdPromptStatus,
   AcEdPromptStringOptions
 } from '../../editor/index.js'
 import { AcApI18n } from '../../i18n/index.js'
+
+/** Computes midpoint between two extension-line origins. */
+export function computeChordMidpoint(
+  x1: AcGePoint3dLike,
+  x2: AcGePoint3dLike
+): AcGePoint3dLike {
+  return {
+    x: (x1.x + x2.x) / 2,
+    y: (x1.y + x2.y) / 2,
+    z: ((x1.z ?? 0) + (x2.z ?? 0)) / 2
+  }
+}
+
+/**
+ * Computes a non-zero initial dimension-line offset point perpendicular to
+ * the chord so tablet users immediately see a live dimension preview before
+ * touching for the third step.
+ */
+export function computeInitialDimLinePoint(
+  x1: AcGePoint3dLike,
+  x2: AcGePoint3dLike,
+  view: AcEdBaseView
+): AcGePoint3dLike {
+  const mid = computeChordMidpoint(x1, x2)
+  const dx = x2.x - x1.x
+  const dy = x2.y - x1.y
+  const len = Math.hypot(dx, dy)
+  const p0 = view.screenToWorld({ x: 0, y: 0 })
+  const p1 = view.screenToWorld({ x: 0, y: 36 })
+  const worldOffset = Math.max(Math.hypot(p1.x - p0.x, p1.y - p0.y), len * 0.15, 1)
+  if (len < 1e-6) {
+    return { x: mid.x, y: mid.y + worldOffset, z: mid.z }
+  }
+  const nx = -dy / len
+  const ny = dx / len
+  return {
+    x: mid.x + nx * worldOffset,
+    y: mid.y + ny * worldOffset,
+    z: mid.z
+  }
+}
 
 export type DimCommonKeyword = 'mtext' | 'text' | 'angle'
 

@@ -159,6 +159,12 @@ export interface AcEdFloatingInputOptions<T> {
   baseAngle?: number
 
   /**
+   * When true, ORTHO / polar tracking constraints are disabled for this prompt
+   * even when `basePoint` is set (e.g. RECTANG opposite corner).
+   */
+  disableTracking?: boolean
+
+  /**
    * The flag to indicate whether to show base line only instead of showing the whole
    * rubber band. The flog takes effect only if 'basePoint' is specified in options.
    */

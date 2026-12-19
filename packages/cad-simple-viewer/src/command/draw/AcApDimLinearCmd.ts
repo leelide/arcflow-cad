@@ -23,6 +23,8 @@ import {
   addDimKeyword,
   applyCurrentDimStyle,
   commitDimBlock,
+  computeChordMidpoint,
+  computeInitialDimLinePoint,
   definitionPointsFromEntity,
   DIM_PREVIEW_BLOCK,
   handleCommonDimKeyword,
@@ -111,6 +113,14 @@ export class AcApDimLinearCmd extends AcEdCommand {
       xLine2Point,
       forcedRotation
     )
+    const chordMid = computeChordMidpoint(xLine1Point, xLine2Point)
+    const initialDimPt = computeInitialDimLinePoint(
+      xLine1Point,
+      xLine2Point,
+      context.view
+    )
+    jig.update(initialDimPt)
+    jig.render()
 
     for (;;) {
       jig.setForcedRotation(forcedRotation)
@@ -121,6 +131,10 @@ export class AcApDimLinearCmd extends AcEdCommand {
       addDimKeyword(prompt, 'horizontal', I18N)
       addDimKeyword(prompt, 'vertical', I18N)
       addDimKeyword(prompt, 'rotated', I18N)
+      prompt.useBasePoint = true
+      prompt.useDashedLine = false
+      prompt.disableTracking = true
+      prompt.basePoint = new AcGePoint3d().copy(chordMid)
       prompt.jig = jig
 
       const result = await editor.getPoint(prompt)

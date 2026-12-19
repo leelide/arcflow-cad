@@ -536,6 +536,7 @@ export class AcApRectCmd extends AcEdCommand {
         addKeyword(prompt, 'rotation')
         prompt.useDashedLine = false
         prompt.useBasePoint = true
+        prompt.disableTracking = true
         prompt.basePoint = new AcGePoint3d(firstPoint)
         prompt.jig = new AcApRectJig(context.view, firstPoint, () => settings)
         return prompt
@@ -825,6 +826,7 @@ export class AcApRectCmd extends AcEdCommand {
     )
     quadPrompt.allowNone = true
     quadPrompt.useBasePoint = true
+    quadPrompt.disableTracking = true
     quadPrompt.useDashedLine = false
     quadPrompt.basePoint = new AcGePoint3d(firstPoint)
     const quadJig = new QuadrantRectJig(context.view)

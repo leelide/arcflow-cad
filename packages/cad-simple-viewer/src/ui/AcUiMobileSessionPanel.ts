@@ -116,6 +116,10 @@ export interface AcUiMobileSessionPanelOptions {
   helpHost?: HTMLElement | (() => HTMLElement | null)
   /** Supplies localized labels (called on show / refreshLabels). */
   labels: () => AcUiMobileSessionPanelLabels
+  /** Optional side placement on tablet (`'right' | 'left' | 'bottom'`). */
+  panelSide?: () => 'left' | 'right' | 'bottom'
+  /** Optional callback when user cycles side placement via header button. */
+  onCyclePanelSide?: () => void
 }
 
 /** DOM id of the injected stylesheet. */
@@ -148,11 +152,14 @@ export class AcUiMobileSessionPanel {
   private readonly helpDocsUrl: () => string
   private readonly helpHostOpt?: HTMLElement | (() => HTMLElement | null)
   private readonly labelsFn: () => AcUiMobileSessionPanelLabels
+  private readonly panelSideFn?: () => 'left' | 'right' | 'bottom'
+  private readonly onCyclePanelSide?: () => void
 
   private readonly root: HTMLDivElement
   private readonly panel: HTMLDivElement
   private readonly accessoryEl: HTMLDivElement
   private readonly accessoryContentEl: HTMLDivElement
+  private readonly sideBtn: HTMLButtonElement
   private readonly helpBtn: HTMLButtonElement
   private readonly collapseBtn: HTMLButtonElement
   private readonly numpadBtn: HTMLButtonElement
@@ -228,6 +235,8 @@ export class AcUiMobileSessionPanel {
     this.helpDocsUrl = options.helpDocsUrl
     this.helpHostOpt = options.helpHost
     this.labelsFn = options.labels
+    this.panelSideFn = options.panelSide
+    this.onCyclePanelSide = options.onCyclePanelSide
 
     AcUiMobileSessionPanel.injectCss()
 
@@ -238,6 +247,7 @@ export class AcUiMobileSessionPanel {
 
     this.panel = document.createElement('div')
     this.panel.className = 'ml-mobile-cmd-panel'
+    this.applyPanelSideClass()
 
     this.metricButtons = {
       length: this.makeMetricButton('length'),
@@ -311,7 +321,26 @@ export class AcUiMobileSessionPanel {
     })
     this.sinkPointer(this.numpadBtn)
 
-    this.titleActions.append(this.numpadBtn, this.helpBtn, this.collapseBtn)
+    this.sideBtn = document.createElement('button')
+    this.sideBtn.type = 'button'
+    this.sideBtn.className = 'ml-mobile-cmd-side-toggle'
+    this.sideBtn.setAttribute('data-testid', 'mobile-cmd-side-toggle')
+    this.sideBtn.textContent = '⇄'
+    this.sideBtn.hidden = !this.onCyclePanelSide
+    this.sideBtn.addEventListener('click', e => {
+      e.preventDefault()
+      e.stopPropagation()
+      this.onCyclePanelSide?.()
+      this.applyPanelSideClass()
+    })
+    this.sinkPointer(this.sideBtn)
+
+    this.titleActions.append(
+      this.numpadBtn,
+      this.sideBtn,
+      this.helpBtn,
+      this.collapseBtn
+    )
     this.accessoryEl.append(this.accessoryContentEl, this.titleActions)
 
     this.promptEl = document.createElement('div')
@@ -1547,6 +1576,22 @@ export class AcUiMobileSessionPanel {
     this.hasBasePoint = hasBasePoint
   }
 
+  refreshPanelSide(): void {
+    this.applyPanelSideClass()
+  }
+
+  private applyPanelSideClass(): void {
+    const side = this.panelSideFn?.() ?? 'right'
+    const isPhone = this.isPhoneLayout()
+    this.panel.classList.toggle('is-side-right', !isPhone && side === 'right')
+    this.panel.classList.toggle('is-side-left', !isPhone && side === 'left')
+    if (this.sideBtn) {
+      this.sideBtn.hidden = isPhone || !this.onCyclePanelSide
+      this.sideBtn.textContent =
+        side === 'right' ? '◨' : side === 'left' ? '◧' : '⬓'
+    }
+  }
+
   private applyMetricVisibility(): void {
     const stringMode = this.showStringInput
     const relative = !stringMode && this.showMetrics && this.hasBasePoint
@@ -2504,5 +2549,56 @@ const MOBILE_CMD_CSS = `
       align-items: center;
       transform: translateX(-50%);
     }
+    .ml-mobile-cmd-panel.is-side-right,
+    .ml-mobile-cmd-panel.is-side-left {
+      top: auto;
+      bottom: 68px;
+      width: min(312px, calc(100vw - 24px));
+      max-width: calc(100vw - 24px);
+      max-height: calc(100vh - 144px);
+      overflow-y: auto;
+      transform: none;
+      border-radius: 14px;
+      border: 1px solid var(--ml-ui-border, rgba(255, 255, 255, 0.14));
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.42);
+    }
+    .ml-mobile-cmd-panel.is-side-right {
+      left: auto;
+      right: 12px;
+    }
+    .ml-mobile-cmd-panel.is-side-left {
+      left: 12px;
+      right: auto;
+    }
+    .ml-mobile-cmd-panel.is-side-right.is-collapsed,
+    .ml-mobile-cmd-panel.is-side-left.is-collapsed {
+      transform: none;
+      width: min(312px, calc(100vw - 24px));
+    }
+    .ml-mobile-cmd-panel.is-side-right .ml-mobile-cmd-metric-stack,
+    .ml-mobile-cmd-panel.is-side-left .ml-mobile-cmd-metric-stack {
+      flex-direction: row;
+      gap: 8px;
+    }
+  }
+  .ml-mobile-cmd-side-toggle {
+    box-sizing: border-box;
+    flex: 0 0 auto;
+    margin: 0;
+    width: 30px;
+    height: 30px;
+    padding: 0;
+    border: 1px solid var(--ml-ui-border, rgba(255, 255, 255, 0.16));
+    border-radius: 8px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(255, 255, 255, 0.05);
+    color: var(--ml-ui-text, #e8eaed);
+    font-size: 13px;
+    cursor: pointer;
+  }
+  .ml-mobile-cmd-side-toggle[hidden] {
+    display: none;
   }
 `

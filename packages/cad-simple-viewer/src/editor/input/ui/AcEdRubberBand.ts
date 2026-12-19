@@ -6,6 +6,8 @@ import {
 } from '@mlightcad/data-model'
 
 import { AcEdBaseView } from '../../view/AcEdBaseView.js'
+import { isOrthoModeEnabled } from '../AcEdOrthoMode.js'
+import { isPolarTrackingEnabled } from '../AcEdPolarTracking.js'
 
 /** Working DB for unit formatting; null when unset (avoids DocManager import cycle). */
 function tryWorkingDatabase(): AcDbDatabase | null {
@@ -72,6 +74,8 @@ export class AcEdRubberBand {
 
   // main geometry
   private baseLine: HTMLDivElement | null = null
+  private trackingExtensionLine: HTMLDivElement | null = null
+  private trackingBadgeEl: HTMLDivElement | null = null
   private perpLineAtBase: HTMLDivElement | null = null
   private perpLineAtCursor: HTMLDivElement | null = null
   private connectorLine: HTMLDivElement | null = null
@@ -165,6 +169,28 @@ export class AcEdRubberBand {
     this.baseLine.style.borderTop = `1px ${baseStyle} ${color}`
     this.container.appendChild(this.baseLine)
 
+    this.trackingExtensionLine = document.createElement('div')
+    this.trackingExtensionLine.style.position = 'absolute'
+    this.trackingExtensionLine.style.borderTop =
+      '1px dashed var(--ml-ui-tracking-line, #22c55e)'
+    this.trackingExtensionLine.style.opacity = '0.85'
+    this.trackingExtensionLine.style.display = 'none'
+    this.container.appendChild(this.trackingExtensionLine)
+
+    this.trackingBadgeEl = document.createElement('div')
+    this.trackingBadgeEl.style.position = 'absolute'
+    this.trackingBadgeEl.style.padding = '2px 6px'
+    this.trackingBadgeEl.style.borderRadius = '6px'
+    this.trackingBadgeEl.style.background = 'rgba(15, 23, 42, 0.85)'
+    this.trackingBadgeEl.style.border = '1px solid rgba(34, 197, 94, 0.65)'
+    this.trackingBadgeEl.style.color = '#86efac'
+    this.trackingBadgeEl.style.fontSize = '11px'
+    this.trackingBadgeEl.style.fontWeight = '600'
+    this.trackingBadgeEl.style.fontVariantNumeric = 'tabular-nums'
+    this.trackingBadgeEl.style.whiteSpace = 'nowrap'
+    this.trackingBadgeEl.style.display = 'none'
+    this.container.appendChild(this.trackingBadgeEl)
+
     const createDashed = () => {
       const el = document.createElement('div')
       el.style.position = 'absolute'
@@ -255,9 +281,10 @@ export class AcEdRubberBand {
     }
 
     // --------------------------------------------------------------------
-    // Always update baseLine
+    // Always update baseLine and tracking extension ray
     // --------------------------------------------------------------------
     drawLine(this.baseLine, p0, p3)
+    this.updateTrackingExtension(p0, p3, targetPoint)
 
     if (this.options.showBaseLineOnly) return
 
@@ -426,12 +453,69 @@ export class AcEdRubberBand {
     }
   }
 
+  private updateTrackingExtension(
+    p0: AcGePoint2dLike,
+    p3: AcGePoint2dLike,
+    targetPoint: AcGePoint2dLike
+  ) {
+    if (!this.trackingExtensionLine || !this.trackingBadgeEl || !this.basePoint) {
+      return
+    }
+    const dxScreen = p3.x - p0.x
+    const dyScreen = p3.y - p0.y
+    const lenScreen = Math.hypot(dxScreen, dyScreen)
+    if (lenScreen < 2) {
+      this.trackingExtensionLine.style.display = 'none'
+      this.trackingBadgeEl.style.display = 'none'
+      return
+    }
+
+    const db = tryWorkingDatabase() ?? undefined
+    const orthoOn = isOrthoModeEnabled(db)
+    const polarOn = isPolarTrackingEnabled(db)
+    const nearAxis =
+      Math.abs(dxScreen) <= 5 || Math.abs(dyScreen) <= 5
+
+    if (!orthoOn && !polarOn && !nearAxis) {
+      this.trackingExtensionLine.style.display = 'none'
+      this.trackingBadgeEl.style.display = 'none'
+      return
+    }
+
+    const host = this.view.container
+    const maxDim = Math.max(host.clientWidth || 1200, host.clientHeight || 800) * 1.6
+    const ux = dxScreen / lenScreen
+    const uy = dyScreen / lenScreen
+    const backX = p0.x - ux * (maxDim * 0.35)
+    const backY = p0.y - uy * (maxDim * 0.35)
+    const angleDegScreen = Math.atan2(dyScreen, dxScreen) * (180 / Math.PI)
+
+    this.trackingExtensionLine.style.display = ''
+    this.trackingExtensionLine.style.width = `${maxDim * 1.35}px`
+    this.trackingExtensionLine.style.transformOrigin = '0 0'
+    this.trackingExtensionLine.style.transform = `translate(${backX}px, ${backY}px) rotate(${angleDegScreen}deg)`
+
+    const worldDx = targetPoint.x - this.basePoint.x
+    const worldDy = targetPoint.y - this.basePoint.y
+    const worldDist = Math.hypot(worldDx, worldDy)
+    let worldDeg = (Math.atan2(worldDy, worldDx) * 180) / Math.PI
+    if (worldDeg < 0) worldDeg += 360
+    const distText = db ? db.formatter.formatLength(worldDist) : worldDist.toFixed(1)
+    const prefix = orthoOn ? 'Ortho' : polarOn ? 'Polar' : 'Align'
+    this.trackingBadgeEl.textContent = `${prefix}: ${distText} ∠ ${Math.round(worldDeg)}°`
+    this.trackingBadgeEl.style.left = `${Math.min((host.clientWidth || 800) - 140, Math.max(8, p3.x + 14))}px`
+    this.trackingBadgeEl.style.top = `${Math.max(8, p3.y - 30)}px`
+    this.trackingBadgeEl.style.display = ''
+  }
+
   /** Disposes all HTML elements associated with this rubber-band. */
   dispose() {
     if (this.container) this.container.remove()
     this.container = null
 
     this.baseLine = null
+    this.trackingExtensionLine = null
+    this.trackingBadgeEl = null
     this.perpLineAtBase = null
     this.perpLineAtCursor = null
     this.connectorLine = null

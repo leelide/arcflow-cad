@@ -101,12 +101,18 @@ export class AcApDimRadiusCmd extends AcEdCommand {
     let customText: string | null = null
     let textAngle: number | undefined
     const jig = new AcApDimRadiusJig(context.view, db, target)
+    jig.update(target.chordPoint)
+    jig.render()
 
     for (;;) {
       const prompt = new AcEdPromptPointOptions(
         AcApI18n.t(`${I18N}.dimLinePoint`)
       )
       addCommonDimKeywords(prompt, I18N)
+      prompt.useBasePoint = true
+      prompt.useDashedLine = false
+      prompt.disableTracking = true
+      prompt.basePoint = new AcGePoint3d().copy(target.center)
       prompt.jig = jig
 
       const result = await editor.getPoint(prompt)

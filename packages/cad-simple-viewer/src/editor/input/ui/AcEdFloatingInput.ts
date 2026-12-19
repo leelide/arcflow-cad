@@ -223,8 +223,9 @@ export class AcEdFloatingInput<T> extends AcEdFloatingMessage {
     this.allowPickCommit = options.allowPickCommit !== false
     this.allowNone = options.allowNone === true
     this.suppressDisplay = !this.isDynamicInputEnabled()
-    this.orthoReferencePoint =
-      options.orthoReferencePoint ?? options.basePoint ?? undefined
+    this.orthoReferencePoint = options.disableTracking
+      ? undefined
+      : (options.orthoReferencePoint ?? options.basePoint ?? undefined)
 
     // -----------------------------
     // OSNAP

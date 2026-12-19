@@ -3078,12 +3078,11 @@ export class AcEdInputManager {
           (options.promptOptions as { disableTracking?: boolean })
             .disableTracking
         )
-      const orthoReferencePoint =
-        promptDefaults.useBasePoint && promptDefaults.basePoint
+      const orthoReferencePoint = disableTracking
+        ? undefined
+        : promptDefaults.useBasePoint && promptDefaults.basePoint
           ? promptDefaults.basePoint
-          : disableTracking
-            ? undefined
-            : (this.lastPoint ?? undefined)
+          : (this.lastPoint ?? undefined)
       const allowNone =
         'allowNone' in options.promptOptions
           ? (options.promptOptions as { allowNone: boolean }).allowNone
@@ -3126,6 +3125,7 @@ export class AcEdInputManager {
         inputCount: options.inputCount,
         message: promptDefaults.message,
         disableOSnap: options.disableOSnap,
+        disableTracking,
         showBaseLineOnly: promptDefaults.showBaseLineOnly,
         basePoint,
         orthoReferencePoint,

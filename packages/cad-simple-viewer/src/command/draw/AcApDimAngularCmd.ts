@@ -87,12 +87,23 @@ export class AcApDimAngularCmd extends AcEdCommand {
     let customText: string | null = null
     let textAngle: number | undefined
     const jig = new AcApDimAngularJig(context.view, db, def)
+    const initialArcPt = {
+      x: (def.xLine1Point.x + def.xLine2Point.x) / 2,
+      y: (def.xLine1Point.y + def.xLine2Point.y) / 2,
+      z: def.center.z ?? 0
+    }
+    jig.update(initialArcPt)
+    jig.render()
 
     for (;;) {
       const prompt = new AcEdPromptPointOptions(
         AcApI18n.t(`${I18N}.arcPoint`)
       )
       addCommonDimKeywords(prompt, I18N)
+      prompt.useBasePoint = true
+      prompt.useDashedLine = false
+      prompt.disableTracking = true
+      prompt.basePoint = new AcGePoint3d().copy(def.center)
       prompt.jig = jig
 
       const result = await editor.getPoint(prompt)

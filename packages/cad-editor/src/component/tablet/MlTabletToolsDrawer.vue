@@ -314,6 +314,44 @@
                 </div>
 
                 <div class="ml-tablet-setting-row">
+                  <span class="ml-tablet-setting-label">{{
+                    t('main.tablet.sessionPanelSide')
+                  }}</span>
+                  <div class="ml-tablet-segmented">
+                    <button
+                      type="button"
+                      class="ml-tablet-seg-btn"
+                      :class="{
+                        'is-active': features.tabletSessionPanelSide === 'right'
+                      }"
+                      @click="setSessionPanelSide('right')"
+                    >
+                      {{ t('main.tablet.sideRight') }}
+                    </button>
+                    <button
+                      type="button"
+                      class="ml-tablet-seg-btn"
+                      :class="{
+                        'is-active': features.tabletSessionPanelSide === 'left'
+                      }"
+                      @click="setSessionPanelSide('left')"
+                    >
+                      {{ t('main.tablet.sideLeft') }}
+                    </button>
+                    <button
+                      type="button"
+                      class="ml-tablet-seg-btn"
+                      :class="{
+                        'is-active': features.tabletSessionPanelSide === 'bottom'
+                      }"
+                      @click="setSessionPanelSide('bottom')"
+                    >
+                      {{ t('main.tablet.sideBottom') }}
+                    </button>
+                  </div>
+                </div>
+
+                <div class="ml-tablet-setting-row">
                   <div class="ml-tablet-setting-row-head">
                     <span class="ml-tablet-setting-label">
                       {{
@@ -946,6 +984,7 @@ import {
   type AcApTabletNavPlacement,
   type AcApTabletPenBarrelAction,
   type AcApTabletPenPickMode,
+  type AcApTabletSessionPanelSide,
   acapToggleGridEnabled,
   AcApUiRegistry,
   type AcApUiRibbonItem,
@@ -1412,6 +1451,10 @@ const penBarrelOptions = computed<
 
 function setDockPosition(pos: AcApTabletDockPosition) {
   AcApSettingManager.instance.tabletDockPosition = pos
+}
+
+function setSessionPanelSide(side: AcApTabletSessionPanelSide) {
+  AcApSettingManager.instance.tabletSessionPanelSide = side
 }
 
 function setDockScale(next: number) {
