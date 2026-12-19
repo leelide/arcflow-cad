@@ -163,6 +163,32 @@
           </button>
 
           <button
+            v-if="hasUndoKeyword"
+            type="button"
+            class="ml-tablet-dock-item"
+            data-testid="tablet-dock-undo-step"
+            :title="t('main.tablet.undoStepShort')"
+            @click="triggerUndoStep"
+          >
+            <span class="ml-tablet-dock-icon" aria-hidden="true">
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <path d="M9 14 4 9l5-5" />
+                <path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5a5.5 5.5 0 0 1-5.5 5.5H11" />
+              </svg>
+            </span>
+            <span class="ml-tablet-dock-label">{{
+              t('main.tablet.undoStepShort')
+            }}</span>
+          </button>
+
+          <button
             type="button"
             class="ml-tablet-dock-item is-danger"
             data-testid="tablet-dock-cancel"
@@ -275,6 +301,103 @@
           v-else-if="dockContext === 'selection'"
           class="ml-tablet-dock-group ml-tablet-dock-pinned"
         >
+          <button
+            v-if="isWriteMode"
+            type="button"
+            class="ml-tablet-dock-item"
+            data-testid="tablet-dock-sel-move"
+            :title="t('main.tablet.actions.move')"
+            @click="runCommand('move')"
+          >
+            <span class="ml-tablet-dock-icon" aria-hidden="true">
+              <component :is="rawIcons.move" />
+            </span>
+            <span class="ml-tablet-dock-label">{{
+              t('main.tablet.moveShort')
+            }}</span>
+          </button>
+
+          <button
+            v-if="isWriteMode"
+            type="button"
+            class="ml-tablet-dock-item"
+            data-testid="tablet-dock-sel-copy"
+            :title="t('main.tablet.actions.copy')"
+            @click="runCommand('copy')"
+          >
+            <span class="ml-tablet-dock-icon" aria-hidden="true">
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <path d="M8 8m0 2a2 2 0 0 1 2 -2h8a2 2 0 0 1 2 2v8a2 2 0 0 1 -2 2h-8a2 2 0 0 1 -2 -2z" />
+                <path d="M16 8v-2a2 2 0 0 0 -2 -2h-8a2 2 0 0 0 -2 2v8a2 2 0 0 0 2 2h2" />
+              </svg>
+            </span>
+            <span class="ml-tablet-dock-label">{{
+              t('main.tablet.copyShort')
+            }}</span>
+          </button>
+
+          <button
+            v-if="isWriteMode"
+            type="button"
+            class="ml-tablet-dock-item"
+            data-testid="tablet-dock-sel-rotate"
+            :title="t('main.tablet.actions.rotate')"
+            @click="runCommand('rotate')"
+          >
+            <span class="ml-tablet-dock-icon" aria-hidden="true">
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <path d="M21 12a9 9 0 1 1-2.64-6.36" />
+                <path d="M21 3v6h-6" />
+              </svg>
+            </span>
+            <span class="ml-tablet-dock-label">{{
+              t('main.tablet.rotateShort')
+            }}</span>
+          </button>
+
+          <button
+            v-if="isWriteMode"
+            type="button"
+            class="ml-tablet-dock-item is-danger"
+            data-testid="tablet-dock-sel-erase"
+            :title="t('main.tablet.actions.erase')"
+            @click="runCommand('erase')"
+          >
+            <span class="ml-tablet-dock-icon" aria-hidden="true">
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <path d="M4 7h16" />
+                <path d="M10 11v6" />
+                <path d="M14 11v6" />
+                <path d="M5 7l1 12a2 2 0 0 0 2 2h8a2 2 0 0 0 2 -2l1 -12" />
+                <path d="M9 7v-3a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v3" />
+              </svg>
+            </span>
+            <span class="ml-tablet-dock-label">{{
+              t('main.tablet.eraseShort')
+            }}</span>
+          </button>
+
           <button
             type="button"
             class="ml-tablet-dock-item"
@@ -462,6 +585,18 @@
               :class="{ 'is-active': activeCategory === tab.id }"
             />
           </span>
+        </button>
+
+        <button
+          v-if="isWriteMode"
+          type="button"
+          class="ml-tablet-dock-cat-swap"
+          :class="{ 'is-modify': activeCategory === 'modify' }"
+          data-testid="tablet-dock-quick-swap"
+          :title="t('main.tablet.quickSwapDrawModify')"
+          @click.stop="toggleDrawModifyCategory"
+        >
+          {{ t('main.tablet.quickSwapDrawModify') }}
         </button>
 
         <!-- Active Category Tool Buttons -->
@@ -1144,6 +1279,57 @@
     </button>
 
     <button
+      type="button"
+      class="ml-tablet-nav-btn"
+      :class="{ 'is-active': additiveSelection }"
+      data-testid="tablet-nav-additive"
+      :aria-pressed="additiveSelection"
+      :title="t('main.tablet.additiveSelectHint')"
+      @click="toggleAdditiveSelection"
+    >
+      <svg
+        viewBox="0 0 24 24"
+        width="14"
+        height="14"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        aria-hidden="true"
+      >
+        <path d="M12 5v14M5 12h14" />
+      </svg>
+      <span>{{ t('main.tablet.additiveSelect') }}</span>
+    </button>
+
+    <button
+      type="button"
+      class="ml-tablet-nav-btn"
+      :class="{ 'is-active': boxOnceMode }"
+      data-testid="tablet-nav-box-once"
+      :aria-pressed="boxOnceMode"
+      :title="t('main.tablet.boxOnceHint')"
+      @click="toggleBoxOnceMode"
+    >
+      <svg
+        viewBox="0 0 24 24"
+        width="14"
+        height="14"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.9"
+        stroke-dasharray="3 2"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        aria-hidden="true"
+      >
+        <rect x="4" y="4" width="16" height="16" rx="1.5" />
+      </svg>
+      <span>{{ t('main.tablet.boxOnce') }}</span>
+    </button>
+
+    <button
       v-if="isWriteMode"
       type="button"
       class="ml-tablet-nav-btn"
@@ -1212,7 +1398,12 @@ import {
   type AcApTabletPenPickMode,
   acapToggleGridEnabled,
   AcEdOpenMode,
+  acedIsTabletAdditiveSelection,
+  acedIsTabletBoxOnceMode,
   acedSetLiveSysVar,
+  acedSetTabletAdditiveSelection,
+  acedSetTabletBoxOnceMode,
+  acedSubscribeTabletSelectionState,
   AcEdViewMode,
   POLARMODE_POLAR_TRACKING,
   togglePolarTracking as togglePolarTrackingSysVar
@@ -1231,7 +1422,10 @@ import { markComponentConfigRaw } from '../../composable/markComponentConfigRaw'
 import {
   arc,
   circle,
+  dimAligned,
   dimLinear,
+  extend,
+  fillet,
   grid,
   line,
   mirror,
@@ -1295,7 +1489,10 @@ const rawIcons = {
   polyline: markComponentConfigRaw(polyline),
   rect: markComponentConfigRaw(rect),
   circle: markComponentConfigRaw(circle),
+  dimAligned: markComponentConfigRaw(dimAligned),
   dimLinear: markComponentConfigRaw(dimLinear),
+  extend: markComponentConfigRaw(extend),
+  fillet: markComponentConfigRaw(fillet),
   mtext: markComponentConfigRaw(mtext),
   offset: markComponentConfigRaw(offset),
   move: markComponentConfigRaw(move),
@@ -1323,11 +1520,15 @@ const catSwipeDir = ref<-1 | 0 | 1>(0)
 const catSwipeArrow = ref<'↑' | '↓' | '←' | '→' | '⇄'>('⇄')
 const viewMode = ref<AcEdViewMode>(AcEdViewMode.SELECTION)
 const activeCommand = ref('')
+const lastEndedCommand = ref('')
 const activeCommandCount = ref(0)
 const selectionCount = ref(0)
 const hasTransientSelection = ref(false)
 const hasStagedPoint = ref(false)
 const canOpenDistancePad = ref(false)
+const hasUndoKeyword = ref(false)
+const additiveSelection = ref(acedIsTabletAdditiveSelection())
+const boxOnceMode = ref(acedIsTabletBoxOnceMode())
 const activeCategory = ref<DockCategory>('draw')
 const viewportW = ref(
   typeof window !== 'undefined' ? window.innerWidth : 1280
@@ -1383,7 +1584,7 @@ function clampDockCoords(x: number, y: number): { x: number; y: number } {
   const baseH =
     dockPosition.value === 'top'
       ? Math.round(44 * scale)
-      : Math.round(280 * scale)
+      : Math.round(410 * scale)
   const rect = dockEl?.getBoundingClientRect()
   const w = Math.min(
     viewportW.value - 16,
@@ -1435,6 +1636,7 @@ const wrapStyle = computed<Record<string, string>>(() => {
     styles.bottom = 'auto'
     styles.maxWidth = `calc(100vw - ${clamped.x + 8}px)`
     styles.maxHeight = `calc(100vh - ${clamped.y + 8}px)`
+    styles['--ml-dock-max-h'] = `calc(100vh - ${clamped.y + 8}px)`
   }
   return styles
 })
@@ -1573,6 +1775,27 @@ const drawItems = computed<DockItem[]>(() => [
     run: () => runCommand('dimlinear')
   },
   {
+    id: 'dimaligned',
+    command: 'dimaligned',
+    label: t('main.tablet.actions.dimaligned'),
+    shortLabel: t('main.tablet.dimAlignedShort'),
+    svg: rawIcons.dimAligned,
+    run: () => runCommand('dimaligned')
+  },
+  ...(lastEndedCommand.value === 'dimlinear' ||
+  lastEndedCommand.value === 'dimaligned'
+    ? [
+        {
+          id: 'dimcontinue',
+          command: 'dimcontinue',
+          label: t('main.tablet.actions.dimcontinue'),
+          shortLabel: t('main.tablet.dimContinueShort'),
+          svg: rawIcons.dimLinear,
+          run: () => runCommand('dimcontinue')
+        }
+      ]
+    : []),
+  {
     id: 'mtext',
     command: 'mtext',
     label: t('main.tablet.actions.mtext'),
@@ -1631,11 +1854,25 @@ const modifyItems = computed<DockItem[]>(() => [
     run: () => runCommand('trim')
   },
   {
+    id: 'extend',
+    command: 'extend',
+    label: t('main.tablet.actions.extend'),
+    svg: rawIcons.extend,
+    run: () => runCommand('extend')
+  },
+  {
     id: 'offset',
     command: 'offset',
     label: t('main.tablet.actions.offset'),
     svg: rawIcons.offset,
     run: () => runCommand('offset')
+  },
+  {
+    id: 'fillet',
+    command: 'fillet',
+    label: t('main.tablet.actions.fillet'),
+    svg: rawIcons.fillet,
+    run: () => runCommand('fillet')
   },
   {
     id: 'erase',
@@ -1731,6 +1968,14 @@ const viewAssistItems = computed<DockItem[]>(() => [
     shortLabel: t('main.tablet.zoomWinShort'),
     paths: ['M4 4h11v11H4z', 'm15 15 5 5'],
     run: () => runCommand('zoom\nwindow')
+  },
+  {
+    id: 'zoom-prev',
+    command: 'zoom\nprevious',
+    label: t('main.tablet.actions.zoomPrev'),
+    shortLabel: t('main.tablet.zoomPrevShort'),
+    paths: ['M9 14 4 9l5-5', 'M4 9h10a5 5 0 0 1 5 5v2'],
+    run: () => runCommand('zoom\nprevious')
   },
   {
     id: 'layer',
@@ -2199,6 +2444,28 @@ function openDistancePad() {
   AcApDocManager.instance.curView.editor.openNumericPad()
 }
 
+function triggerUndoStep() {
+  guideOpen.value = false
+  adjustOpen.value = false
+  AcApDocManager.instance.curView.editor.triggerActiveUndoKeyword()
+}
+
+function toggleDrawModifyCategory() {
+  if (!isWriteMode.value) return
+  activeCategory.value = activeCategory.value === 'draw' ? 'modify' : 'draw'
+}
+
+function toggleAdditiveSelection() {
+  acedSetTabletAdditiveSelection(!additiveSelection.value)
+}
+
+function toggleBoxOnceMode() {
+  if (viewMode.value !== AcEdViewMode.SELECTION) {
+    switchMode(AcEdViewMode.SELECTION)
+  }
+  acedSetTabletBoxOnceMode(!boxOnceMode.value)
+}
+
 function clearSelection() {
   guideOpen.value = false
   adjustOpen.value = false
@@ -2253,6 +2520,11 @@ function onMobileChromeChange(e: Event) {
   canOpenDistancePad.value = Boolean(detail?.canOpenNumericPad)
 }
 
+function onUndoKeywordChange(e: Event) {
+  const detail = (e as CustomEvent<{ available?: boolean }>).detail
+  hasUndoKeyword.value = Boolean(detail?.available)
+}
+
 function onCommandWillStart(args?: { command?: { globalName?: string } }) {
   activeCommandCount.value += 1
   activeCommand.value = args?.command?.globalName ?? ''
@@ -2260,11 +2532,16 @@ function onCommandWillStart(args?: { command?: { globalName?: string } }) {
 }
 
 function onCommandEnded() {
+  const ended = activeCommand.value
   activeCommandCount.value = Math.max(0, activeCommandCount.value - 1)
   if (activeCommandCount.value === 0) {
+    if (ended) {
+      lastEndedCommand.value = ended
+    }
     activeCommand.value = ''
     hasStagedPoint.value = false
     canOpenDistancePad.value = false
+    hasUndoKeyword.value = false
   }
   syncViewMode()
   syncSelection()
@@ -2288,6 +2565,10 @@ function unbindViewEvents() {
     'ml-mobile-chrome-change',
     onMobileChromeChange
   )
+  boundView.container?.removeEventListener(
+    'ml-undo-keyword-change',
+    onUndoKeywordChange
+  )
   boundView = null
 }
 
@@ -2305,8 +2586,13 @@ function bindViewEvents() {
       'ml-mobile-chrome-change',
       onMobileChromeChange
     )
+    view.container?.addEventListener(
+      'ml-undo-keyword-change',
+      onUndoKeywordChange
+    )
     hasStagedPoint.value = Boolean(view.editor.hasStagedPenPoint)
     canOpenDistancePad.value = Boolean(view.editor.canOpenNumericPad)
+    hasUndoKeyword.value = Boolean(view.editor.hasActiveUndoKeyword)
     syncViewMode()
     syncSelection()
   } catch {
@@ -2353,8 +2639,13 @@ function syncViewportBounds() {
 }
 
 let sizeObserver: ResizeObserver | undefined
+let unsubscribeSelectionState: (() => void) | undefined
 
 onMounted(() => {
+  unsubscribeSelectionState = acedSubscribeTabletSelectionState(() => {
+    additiveSelection.value = acedIsTabletAdditiveSelection()
+    boxOnceMode.value = acedIsTabletBoxOnceMode()
+  })
   AcApDocManager.instance.events.documentActivated.addEventListener(
     bindViewEvents
   )
@@ -2403,6 +2694,8 @@ onUnmounted(() => {
     clearTimeout(catHoldTimer)
     catHoldTimer = null
   }
+  unsubscribeSelectionState?.()
+  unsubscribeSelectionState = undefined
   sizeObserver?.disconnect()
   sizeObserver = undefined
   AcApDocManager.instance.events.documentActivated.removeEventListener(
@@ -2465,7 +2758,7 @@ onUnmounted(() => {
   flex-direction: column;
   width: calc(56px * var(--ml-dock-scale, 1));
   max-width: 100%;
-  max-height: 100%;
+  max-height: var(--ml-dock-max-h, 100%);
   border-radius: 15px;
   background: var(--ml-tablet-glass, rgba(22, 26, 36, 0.95));
   border: 1px solid rgba(148, 163, 184, 0.24);
@@ -2718,6 +3011,37 @@ onUnmounted(() => {
 .ml-tablet-dock-cat-dot.is-active {
   width: 6px;
   background: #38bdf8;
+}
+
+.ml-tablet-dock-cat-swap {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: calc(20px * var(--ml-dock-scale, 1));
+  padding: 0 3px;
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  border-radius: 7px;
+  background: rgba(15, 23, 42, 0.55);
+  color: #94a3b8;
+  font: inherit;
+  font-size: calc(9px * var(--ml-dock-scale, 1));
+  font-weight: 700;
+  cursor: pointer;
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.ml-tablet-dock-cat-swap.is-modify {
+  border-color: rgba(56, 189, 248, 0.45);
+  color: #7dd3fc;
+}
+
+.ml-tablet-quick-dock.is-top .ml-tablet-dock-cat-swap {
+  width: auto;
+  height: calc(26px * var(--ml-dock-scale, 1));
+  padding: 0 8px;
+  border-radius: 13px;
 }
 
 .ml-tablet-cat-swipe-hud {

@@ -22,6 +22,8 @@ import { AcEdPromptKeywordOptions } from '../../editor/input/prompt/AcEdPromptKe
 import { AcEdPromptPointOptions } from '../../editor/input/prompt/AcEdPromptPointOptions.js'
 import { AcEdPromptSelectionOptions } from '../../editor/input/prompt/AcEdPromptSelectionOptions.js'
 import { AcEdPromptStatus } from '../../editor/input/prompt/AcEdPromptStatus.js'
+import { acedIsClientPointOverCanvas } from '../../editor/input/ui/AcEdStylusHud.js'
+import { acedSinkFollowingClick } from '../../editor/input/ui/AcEdTouchPointSession.js'
 import { AcEdOpenMode } from '../../editor/view/AcEdOpenMode.js'
 import { AcApI18n } from '../../i18n/index.js'
 import { isEntityOnLockedLayer } from '../../service/AcApLockedLayer.js'
@@ -239,12 +241,17 @@ class AcApTrimExtendSession {
   private shiftDown = false
   /** True while the main pick prompt is waiting for input. */
   private previewActive = false
+  /** Current active operation (initialized from `primaryOp`, switchable on tablet). */
+  private activeOp: AcApTrimExtendOp
+  /** Pending fence points captured via stylus drag-fence during pickLoop. */
+  private pendingStylusFence: AcGePoint3d[] | null = null
 
   constructor(
     private readonly context: AcApContext,
-    private readonly primaryOp: AcApTrimExtendOp,
+    primaryOp: AcApTrimExtendOp,
     private readonly notify: ShowMessage
   ) {
+    this.activeOp = primaryOp
     this.settings = AcApTrimExtendCmd.getSettings(context.doc.database)
   }
 
@@ -329,10 +336,15 @@ class AcApTrimExtendSession {
     for (;;) {
       const prompt = this.buildPickPrompt()
       const stopPreview = this.startHoverPreview()
+      const stopStylusFence = this.startStylusDragFence(points => {
+        this.pendingStylusFence = points
+        this.editor.submitPromptText(this.globalOf('fence'))
+      })
       let result
       try {
         result = await this.editor.getEntity(prompt)
       } finally {
+        stopStylusFence()
         stopPreview()
       }
 
@@ -352,7 +364,7 @@ class AcApTrimExtendSession {
   /** Main prompt: "Select object to trim or shift-select to extend or [...]" */
   private buildPickPrompt() {
     const prompt = new AcEdPromptEntityOptions(
-      this.t(`jig.${this.primaryOp}.selectObject`)
+      this.t(`jig.${this.activeOp}.selectObject`)
     )
     prompt.allowNone = true
     // Locked objects are reported by this command with a specific message.
@@ -360,14 +372,15 @@ class AcApTrimExtendSession {
     prompt.setRejectMessage(this.t('jig.trimExtend.noObject'))
     const standard = this.settings.mode === 'standard'
     const keys: string[] = [
-      this.primaryOp === 'trim' ? 'cuttingEdges' : 'boundaryEdges',
+      this.activeOp === 'trim' ? 'cuttingEdges' : 'boundaryEdges',
       'fence',
       'crossing',
+      this.activeOp === 'trim' ? 'switchToExtend' : 'switchToTrim',
       'mode',
       'project'
     ]
     if (standard) keys.push('edge')
-    if (this.primaryOp === 'trim') keys.push('erase')
+    if (this.activeOp === 'trim') keys.push('erase')
     if (this.steps.length > 0) keys.push('undo')
     keys.forEach(key => this.addKeyword(prompt, key))
     return prompt
@@ -386,8 +399,8 @@ class AcApTrimExtendSession {
 
   /** Shift swaps TRIM and EXTEND for one pick, as in AutoCAD. */
   private opForModifiers(): AcApTrimExtendOp {
-    if (!this.shiftDown) return this.primaryOp
-    return this.primaryOp === 'trim' ? 'extend' : 'trim'
+    if (!this.shiftDown) return this.activeOp
+    return this.activeOp === 'trim' ? 'extend' : 'trim'
   }
 
   /** @returns `false` to end the command. */
@@ -399,10 +412,24 @@ class AcApTrimExtendSession {
         this.settings.mode = 'standard'
         return this.selectEdges()
       case this.globalOf('fence'):
-        await this.runFence()
+        if (this.pendingStylusFence) {
+          const pts = this.pendingStylusFence
+          this.pendingStylusFence = null
+          this.applyFencePoints(pts)
+        } else {
+          await this.runFence()
+        }
         return true
       case this.globalOf('crossing'):
         await this.runCrossing()
+        return true
+      case this.globalOf('switchToExtend'):
+        this.activeOp = 'extend'
+        this.clearCaches()
+        return true
+      case this.globalOf('switchToTrim'):
+        this.activeOp = 'trim'
+        this.clearCaches()
         return true
       case this.globalOf('mode'):
         return this.chooseMode()
@@ -434,7 +461,7 @@ class AcApTrimExtendSession {
    */
   private async selectEdges(): Promise<boolean> {
     const options = new AcEdPromptSelectionOptions(
-      this.t(`jig.${this.primaryOp}.selectEdges`)
+      this.t(`jig.${this.activeOp}.selectEdges`)
     )
     options.allowObjectOnLockedLayer = true
     const result = await this.editor.getSelection(options)
@@ -448,7 +475,7 @@ class AcApTrimExtendSession {
 
   private async chooseMode(): Promise<boolean> {
     const prompt = new AcEdPromptKeywordOptions(
-      this.t(`jig.${this.primaryOp}.modePrompt`)
+      this.t(`jig.${this.activeOp}.modePrompt`)
     )
     const quick = this.addKeyword(prompt, 'quick')
     const standard = this.addKeyword(prompt, 'standard')
@@ -536,7 +563,11 @@ class AcApTrimExtendSession {
       )
     }
     if (fence.length < 2) return
+    this.applyFencePoints(fence)
+  }
 
+  private applyFencePoints(fence: AcGePoint3d[]) {
+    if (fence.length < 2) return
     const box = new AcGeBox2d()
     fence.forEach(p => box.expandByPoint({ x: p.x, y: p.y }))
     const picks: TrimExtendPick[] = []
@@ -545,7 +576,158 @@ class AcApTrimExtendSession {
         picks.push({ id: curve.objectId, point })
       )
     }
-    this.runStep(this.primaryOp, picks)
+    this.runStep(this.activeOp, picks)
+  }
+
+  /**
+   * Allows stylus drag strokes (> 16px) during TRIM/EXTEND to slice curves
+   * directly like a fence without requiring an explicit Fence keyword tap.
+   */
+  private startStylusDragFence(
+    onFence: (points: AcGePoint3d[]) => void
+  ): () => void {
+    const canvas = this.view.canvas
+    if (!canvas || typeof canvas.addEventListener !== 'function') {
+      return () => {}
+    }
+    let activePenId: number | null = null
+    let lastClient: { x: number; y: number } | null = null
+    let travel = 0
+    let dragged = false
+    let navDisabled = false
+    let worldPoints: AcGePoint3d[] = []
+    let trailSvg: SVGSVGElement | null = null
+    let trailPath: SVGPathElement | null = null
+    let screenTrail: Array<{ x: number; y: number }> = []
+
+    const clearOverlay = () => {
+      trailSvg?.remove()
+      trailSvg = null
+      trailPath = null
+      screenTrail = []
+    }
+
+    const toWorld = (clientX: number, clientY: number) => {
+      const wcs = this.view.screenToWorld(
+        this.view.viewportToCanvas({ x: clientX, y: clientY })
+      )
+      return new AcGePoint3d(wcs.x, wcs.y, 0)
+    }
+
+    const updateTrail = (clientX: number, clientY: number) => {
+      const pt = this.view.viewportToContainer({ x: clientX, y: clientY })
+      screenTrail.push(pt)
+      if (!trailSvg) {
+        trailSvg = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
+        trailSvg.setAttribute('aria-hidden', 'true')
+        Object.assign(trailSvg.style, {
+          position: 'absolute',
+          inset: '0',
+          width: '100%',
+          height: '100%',
+          pointerEvents: 'none',
+          zIndex: '44'
+        })
+        trailPath = document.createElementNS(
+          'http://www.w3.org/2000/svg',
+          'path'
+        )
+        trailPath.setAttribute('fill', 'none')
+        trailPath.setAttribute(
+          'stroke',
+          this.activeOp === 'trim' ? '#f43f5e' : '#38bdf8'
+        )
+        trailPath.setAttribute('stroke-width', '2.5')
+        trailPath.setAttribute('stroke-dasharray', '5 4')
+        trailPath.setAttribute('stroke-linecap', 'round')
+        trailSvg.appendChild(trailPath)
+        this.view.container.appendChild(trailSvg)
+      }
+      if (trailPath && screenTrail.length >= 2) {
+        const d = screenTrail
+          .map(
+            (p, idx) =>
+              `${idx === 0 ? 'M' : 'L'}${p.x.toFixed(1)},${p.y.toFixed(1)}`
+          )
+          .join(' ')
+        trailPath.setAttribute('d', d)
+      }
+    }
+
+    const reset = () => {
+      activePenId = null
+      lastClient = null
+      travel = 0
+      dragged = false
+      worldPoints = []
+      clearOverlay()
+      if (navDisabled) {
+        navDisabled = false
+        this.view.setNavigationEnabled?.(true)
+      }
+    }
+
+    const onDown = (e: PointerEvent) => {
+      if (e.pointerType !== 'pen') return
+      if (e.button !== 0 && e.button !== -1) return
+      if (!acedIsClientPointOverCanvas(this.view, e.clientX, e.clientY)) return
+      activePenId = e.pointerId
+      lastClient = { x: e.clientX, y: e.clientY }
+      travel = 0
+      dragged = false
+      worldPoints = [toWorld(e.clientX, e.clientY)]
+      screenTrail = [this.view.viewportToContainer({ x: e.clientX, y: e.clientY })]
+      navDisabled = true
+      this.view.setNavigationEnabled?.(false)
+    }
+
+    const onMove = (e: PointerEvent) => {
+      if (e.pointerType !== 'pen' || e.pointerId !== activePenId || !lastClient) {
+        return
+      }
+      const step = Math.hypot(
+        e.clientX - lastClient.x,
+        e.clientY - lastClient.y
+      )
+      if (step < 6) return
+      lastClient = { x: e.clientX, y: e.clientY }
+      travel += step
+      worldPoints.push(toWorld(e.clientX, e.clientY))
+      if (travel > 16) {
+        dragged = true
+        updateTrail(e.clientX, e.clientY)
+      }
+    }
+
+    const onUp = (e: PointerEvent) => {
+      if (e.pointerType !== 'pen' || e.pointerId !== activePenId) return
+      const shouldCommit = dragged && worldPoints.length >= 2
+      const pts = shouldCommit ? [...worldPoints] : []
+      if (shouldCommit) {
+        acedSinkFollowingClick()
+      }
+      reset()
+      if (shouldCommit) {
+        onFence(pts)
+      }
+    }
+
+    const onCancel = (e: PointerEvent) => {
+      if (e.pointerType !== 'pen' || e.pointerId !== activePenId) return
+      reset()
+    }
+
+    canvas.addEventListener('pointerdown', onDown)
+    window.addEventListener('pointermove', onMove)
+    window.addEventListener('pointerup', onUp)
+    window.addEventListener('pointercancel', onCancel)
+    return () => {
+      reset()
+      canvas.removeEventListener('pointerdown', onDown)
+      window.removeEventListener('pointermove', onMove)
+      window.removeEventListener('pointerup', onUp)
+      window.removeEventListener('pointercancel', onCancel)
+    }
   }
 
   /** Crossing: every object in or crossing the box is picked once. */
@@ -562,7 +744,7 @@ class AcApTrimExtendSession {
       const point = acapCrossingPickPoint(curve, box)
       if (point) picks.push({ id: curve.objectId, point })
     }
-    this.runStep(this.primaryOp, picks)
+    this.runStep(this.activeOp, picks)
   }
 
   /** TRIM eRase option: deletes selected objects as one undoable step. */

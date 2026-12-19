@@ -190,6 +190,7 @@ import {
   AcApOpenDatabaseOptions,
   AcApOpenViewMode
 } from './AcApOpenDatabaseOptions.js'
+import { AcApSettingManager } from './AcApSettingManager.js'
 import {
   acapInstallOpenFileDialog,
   type AcApOpenDocumentDefaultsResolver,
@@ -2624,6 +2625,7 @@ export class AcApDocManager {
     })
     addSystemCommand('select', 'select', new AcApSelectCmd())
     addSystemCommand('sketch', 'sketch', new AcApSketchCmd())
+    addSystemCommand('markupfreehand', 'markupfreehand', new AcApSketchCmd(true))
     addSystemCommand('spline', 'spline', new AcApSplineCmd())
     addSystemCommand('grid', 'grid', new AcApGridCmd())
     addSystemCommand('switchbg', 'switchbg', new AcApSwitchBgCmd())
@@ -3554,14 +3556,15 @@ export class AcApDocManager {
   private setOptions(options?: AcApOpenDatabaseOptions) {
     if (options == null) {
       options = {
-        drawNoPlotLayers: false,
+        drawNoPlotLayers: AcApSettingManager.instance.tabletDrawNoPlotLayers,
         progressiveRendering: false
       }
     } else {
       this.stripObsoleteFontOpenOptions(options)
       this.stripDeprecatedWaitForTextGeometry(options)
       if (options.drawNoPlotLayers == null) {
-        options.drawNoPlotLayers = false
+        options.drawNoPlotLayers =
+          AcApSettingManager.instance.tabletDrawNoPlotLayers
       }
       if (options.progressiveRendering == null) {
         options.progressiveRendering = false

@@ -139,13 +139,29 @@
                 />
               </el-select>
 
-              <ml-color-dropdown
-                v-else-if="row.type === 'color'"
-                :model-value="row.accessor.get()"
-                @update:modelValue="
-                  (v: AcCmColor | undefined) => onPropertyChange(row, v)
-                "
-              />
+              <div v-else-if="row.type === 'color'" class="ml-prop-color-wrap">
+                <ml-color-dropdown
+                  :model-value="row.accessor.get()"
+                  @update:modelValue="
+                    (v: AcCmColor | undefined) => onPropertyChange(row, v)
+                  "
+                />
+                <div
+                  v-if="isTabletMode"
+                  class="ml-prop-color-swatches"
+                  data-testid="prop-color-swatches"
+                >
+                  <button
+                    v-for="sw in TABLET_COLOR_SWATCHES"
+                    :key="sw.label"
+                    type="button"
+                    class="ml-prop-color-swatch"
+                    :title="sw.label"
+                    :style="{ background: sw.css }"
+                    @click="applyColorSwatch(row, sw.aci)"
+                  />
+                </div>
+              </div>
 
               <el-select
                 v-else-if="row.type === 'layer'"
@@ -198,38 +214,60 @@
                 "
               />
 
-              <el-input-number
-                v-else-if="row.type === 'int'"
-                controls-position="right"
-                :model-value="row.accessor.get()"
-                :min="row.__min"
-                :max="row.__max"
-                :step="1"
-                :precision="0"
-                @change="
-                  (v: number | undefined) => {
-                    if (v == null) return
-                    if (row.__isArrayIndex) {
-                      row.accessor.set?.(v)
-                    } else {
-                      onPropertyChange(row, v)
+              <template v-else-if="row.type === 'int'">
+                <button
+                  v-if="isTabletMode"
+                  type="button"
+                  class="ml-prop-num-trigger"
+                  :data-testid="`prop-num-trigger-${row.name}`"
+                  @click="openPropNumpad(row, true)"
+                >
+                  {{ formatDisplayValue(row) }}
+                </button>
+                <el-input-number
+                  v-else
+                  controls-position="right"
+                  :model-value="row.accessor.get()"
+                  :min="row.__min"
+                  :max="row.__max"
+                  :step="1"
+                  :precision="0"
+                  @change="
+                    (v: number | undefined) => {
+                      if (v == null) return
+                      if (row.__isArrayIndex) {
+                        row.accessor.set?.(v)
+                      } else {
+                        onPropertyChange(row, v)
+                      }
                     }
-                  }
-                "
-              />
+                  "
+                />
+              </template>
 
-              <el-input-number
-                v-else-if="row.type === 'float'"
-                controls-position="right"
-                :model-value="row.accessor.get()"
-                :step="0.1"
-                :precision="3"
-                @change="
-                  (v: number | undefined) => {
-                    if (v != null) onPropertyChange(row, v)
-                  }
-                "
-              />
+              <template v-else-if="row.type === 'float'">
+                <button
+                  v-if="isTabletMode"
+                  type="button"
+                  class="ml-prop-num-trigger"
+                  :data-testid="`prop-num-trigger-${row.name}`"
+                  @click="openPropNumpad(row, false)"
+                >
+                  {{ formatDisplayValue(row) }}
+                </button>
+                <el-input-number
+                  v-else
+                  controls-position="right"
+                  :model-value="row.accessor.get()"
+                  :step="0.1"
+                  :precision="3"
+                  @change="
+                    (v: number | undefined) => {
+                      if (v != null) onPropertyChange(row, v)
+                    }
+                  "
+                />
+              </template>
 
               <!-- Commit on Enter/blur so one edit is one undo step. -->
               <el-input
@@ -251,12 +289,49 @@
         t('main.toolPalette.entityProperties.propertyPanel.noEntitySelected')
       }}
     </div>
+
+    <!-- Built-in Tablet Visual Numpad for numeric property fields -->
+    <div
+      v-if="isTabletMode && activeNumpadRow"
+      class="ml-prop-numpad"
+      data-testid="prop-visual-numpad"
+    >
+      <div class="ml-prop-numpad-head">
+        <span class="ml-prop-numpad-title">{{
+          getPropertyName(activeNumpadRow)
+        }}</span>
+        <span class="ml-prop-numpad-display">{{ numpadBuffer || '0' }}</span>
+        <button
+          type="button"
+          class="ml-prop-numpad-close"
+          @click="closePropNumpad"
+        >
+          ✕
+        </button>
+      </div>
+      <div class="ml-prop-numpad-grid">
+        <button
+          v-for="k in ['7', '8', '9', '⌫', '4', '5', '6', 'AC', '1', '2', '3', '±', '0', '.', '✓']"
+          :key="k"
+          type="button"
+          class="ml-prop-numpad-key"
+          :class="{
+            'is-confirm': k === '✓',
+            'is-fn': k === '⌫' || k === 'AC' || k === '±'
+          }"
+          @click="pressPropNumpadKey(k)"
+        >
+          {{ k }}
+        </button>
+      </div>
+    </div>
   </div>
 </template>
 
 <script setup lang="ts">
 import {
   AcCmColor,
+  AcCmColorMethod,
   AcCmTransparency,
   AcDbEntityProperties,
   AcDbEntityPropertyGroup,
@@ -709,6 +784,84 @@ function onPropertyChange(row: MlDisplayPropertyRow, newValue: unknown) {
     entityIndex
   })
 }
+
+const TABLET_COLOR_SWATCHES: Array<{ label: string; aci: number | 'bylayer'; css: string }> = [
+  { label: 'ByLayer', aci: 'bylayer', css: 'linear-gradient(135deg,#fff 50%,#475569 50%)' },
+  { label: 'Red', aci: 1, css: '#ef4444' },
+  { label: 'Yellow', aci: 2, css: '#eab308' },
+  { label: 'Green', aci: 3, css: '#22c55e' },
+  { label: 'Cyan', aci: 4, css: '#06b6d4' },
+  { label: 'Blue', aci: 5, css: '#3b82f6' },
+  { label: 'Magenta', aci: 6, css: '#d946ef' },
+  { label: 'White', aci: 7, css: '#f8fafc' }
+]
+
+function applyColorSwatch(row: MlDisplayPropertyRow, aci: number | 'bylayer') {
+  const color =
+    aci === 'bylayer'
+      ? new AcCmColor(AcCmColorMethod.ByLayer)
+      : new AcCmColor(AcCmColorMethod.ByACI, aci)
+  onPropertyChange(row, color)
+}
+
+const activeNumpadRow = ref<MlDisplayPropertyRow | null>(null)
+const activeNumpadIsInt = ref(false)
+const numpadBuffer = ref('')
+
+function openPropNumpad(row: MlDisplayPropertyRow, isInt: boolean) {
+  activeNumpadRow.value = row
+  activeNumpadIsInt.value = isInt
+  const raw = row.accessor.get()
+  numpadBuffer.value =
+    typeof raw === 'number' && Number.isFinite(raw) ? String(raw) : ''
+}
+
+function closePropNumpad() {
+  activeNumpadRow.value = null
+  numpadBuffer.value = ''
+}
+
+function pressPropNumpadKey(key: string) {
+  if (key === 'AC') {
+    numpadBuffer.value = ''
+    return
+  }
+  if (key === '⌫') {
+    numpadBuffer.value = numpadBuffer.value.slice(0, -1)
+    return
+  }
+  if (key === '±') {
+    if (numpadBuffer.value.startsWith('-')) {
+      numpadBuffer.value = numpadBuffer.value.slice(1)
+    } else if (numpadBuffer.value.length > 0) {
+      numpadBuffer.value = `-${numpadBuffer.value}`
+    } else {
+      numpadBuffer.value = '-'
+    }
+    return
+  }
+  if (key === '.') {
+    if (activeNumpadIsInt.value || numpadBuffer.value.includes('.')) return
+    numpadBuffer.value = numpadBuffer.value ? `${numpadBuffer.value}.` : '0.'
+    return
+  }
+  if (key === '✓') {
+    const row = activeNumpadRow.value
+    if (!row) return
+    const parsed = Number(numpadBuffer.value)
+    if (Number.isFinite(parsed)) {
+      const value = activeNumpadIsInt.value ? Math.round(parsed) : parsed
+      if (row.__isArrayIndex) {
+        row.accessor.set?.(value)
+      } else {
+        onPropertyChange(row, value)
+      }
+    }
+    closePropNumpad()
+    return
+  }
+  numpadBuffer.value += key
+}
 </script>
 
 <style scoped>
@@ -880,5 +1033,112 @@ function onPropertyChange(row: MlDisplayPropertyRow, newValue: unknown) {
 .ml-entity-properties.is-tablet-properties .ml-no-entity-selected {
   padding: 28px 16px;
   font-size: 14px;
+}
+
+.ml-prop-color-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 100%;
+}
+
+.ml-prop-color-swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.ml-prop-color-swatch {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 1px solid rgba(148, 163, 184, 0.55);
+  cursor: pointer;
+  padding: 0;
+}
+
+.ml-prop-num-trigger {
+  width: 100%;
+  min-height: 36px;
+  padding: 4px 10px;
+  text-align: left;
+  border-radius: 6px;
+  border: 1px solid var(--el-border-color, #4c4d4f);
+  background: var(--el-fill-color-blank, transparent);
+  color: var(--el-text-color-primary, inherit);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
+.ml-prop-numpad {
+  position: sticky;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  z-index: 20;
+  margin-top: 8px;
+  padding: 10px;
+  border-radius: 12px;
+  background: var(--el-bg-color-overlay, #1e2430);
+  border: 1px solid var(--el-border-color, rgba(148, 163, 184, 0.3));
+  box-shadow: 0 -6px 20px rgba(0, 0, 0, 0.28);
+}
+
+.ml-prop-numpad-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.ml-prop-numpad-title {
+  font-size: 12px;
+  color: var(--el-text-color-secondary, #94a3b8);
+}
+
+.ml-prop-numpad-display {
+  flex: 1;
+  text-align: right;
+  font-size: 16px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.ml-prop-numpad-close {
+  border: none;
+  background: transparent;
+  color: var(--el-text-color-secondary, #94a3b8);
+  font-size: 15px;
+  padding: 4px 6px;
+  cursor: pointer;
+}
+
+.ml-prop-numpad-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+}
+
+.ml-prop-numpad-key {
+  min-height: 38px;
+  border-radius: 8px;
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  background: rgba(148, 163, 184, 0.12);
+  color: var(--el-text-color-primary, #f1f5f9);
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.ml-prop-numpad-key.is-fn {
+  background: rgba(148, 163, 184, 0.22);
+}
+
+.ml-prop-numpad-key.is-confirm {
+  grid-column: span 2;
+  background: #2563eb;
+  border-color: #2563eb;
+  color: #ffffff;
 }
 </style>

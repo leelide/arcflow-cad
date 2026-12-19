@@ -1,4 +1,7 @@
 import {
+  acdbHostApplicationServices,
+  AcDbOsnapMode,
+  acdbOsnapModesToMask,
   AcDbSystemVariables,
   AcDbSysVarManager,
   AcGePoint2d,
@@ -8,10 +11,12 @@ import {
 import { AcApSettingManager } from '../../../app/AcApSettingManager.js'
 import {
   acedIsPenOnlyTouchGuard,
+  acedNotifyPenActivity,
   acedSetLastPointerType,
   acedShouldSuppressSoftKeyboardFocus
 } from '../../global/AcEdUiLayout.js'
 import { AcEdBaseView } from '../../view/index.js'
+import { acedSetLiveSysVar } from '../AcEdLiveSysVar.js'
 import { AcEdOsnapPoint, AcEdOsnapResolver } from '../AcEdOsnapResolver.js'
 import { constrainToTracking } from '../AcEdPolarTracking.js'
 import { AcEdMarkerManager } from '../marker/index.js'
@@ -56,6 +61,14 @@ import {
   acedSinkFollowingClick,
   AcEdTouchPointSession
 } from './AcEdTouchPointSession.js'
+
+const DEFAULT_BARREL_OSNAP_MASK = acdbOsnapModesToMask([
+  AcDbOsnapMode.EndPoint,
+  AcDbOsnapMode.MidPoint,
+  AcDbOsnapMode.Center,
+  AcDbOsnapMode.Intersection
+])
+let savedBarrelOsnapMask = DEFAULT_BARREL_OSNAP_MASK
 
 /**
  * A UI component providing a small floating input box used inside CAD editing
@@ -104,6 +117,7 @@ export class AcEdFloatingInput<T> extends AcEdFloatingMessage {
   private onChange?: AcEdFloatingInputChangeCallback<T>
   private onCancel?: AcEdFloatingInputCancelCallback
   private onNone?: AcEdFloatingInputNoneCallback
+  private allowNone = false
   private onStageChanged?: (staged: boolean) => void
   private onAimChanged?: (pos: AcGePoint2dLike) => void
   private isAimDirectionOnly?: () => boolean
@@ -207,6 +221,7 @@ export class AcEdFloatingInput<T> extends AcEdFloatingMessage {
 
     this.allowPrompt = options.allowPrompt !== false
     this.allowPickCommit = options.allowPickCommit !== false
+    this.allowNone = options.allowNone === true
     this.suppressDisplay = !this.isDynamicInputEnabled()
     this.orthoReferencePoint =
       options.orthoReferencePoint ?? options.basePoint ?? undefined
@@ -562,7 +577,14 @@ export class AcEdFloatingInput<T> extends AcEdFloatingMessage {
     }
     if (!this.allowPickCommit) return
     if (e.pointerType === 'pen') {
+      acedNotifyPenActivity()
       if (!this.visible) return
+      if (e.button === 2 || e.button === 5) {
+        e.preventDefault()
+        e.stopPropagation()
+        this.handlePenBarrelAction()
+        return
+      }
       if (e.button !== 0 && e.button !== -1) return
       if (!acedIsClientPointOverCanvas(this.view, e.clientX, e.clientY)) return
       e.preventDefault()
@@ -607,15 +629,21 @@ export class AcEdFloatingInput<T> extends AcEdFloatingMessage {
     // A leftover precise HUD from a previous pointercancel must not stay on
     // screen when a new finger-down starts.
     this.hideTouchPreciseHud()
-    this.touchSession.start(e.pointerId, e.clientX, e.clientY, () => {
-      // Precise capture only: disable pan and start the jig / HUD.
-      // Before the long-press, one-finger drag is navigation — no rubber-band.
-      // Drop any iOS selection handles that appeared before touchstart won.
-      acedClearDomSelection()
-      this.view.setNavigationEnabled(false)
-      this.applyTouchPreciseSample(this.touchSession.x, this.touchSession.y)
-      this.refreshTouchPreciseHud()
-    })
+    this.touchSession.start(
+      e.pointerId,
+      e.clientX,
+      e.clientY,
+      () => {
+        // Precise capture only: disable pan and start the jig / HUD.
+        // Before the long-press, one-finger drag is navigation — no rubber-band.
+        // Drop any iOS selection handles that appeared before touchstart won.
+        acedClearDomSelection()
+        this.view.setNavigationEnabled(false)
+        this.applyTouchPreciseSample(this.touchSession.x, this.touchSession.y)
+        this.refreshTouchPreciseHud()
+      },
+      AcApSettingManager.instance.tabletBoxLongPressMs
+    )
     try {
       this.parent.setPointerCapture(e.pointerId)
     } catch {
@@ -632,6 +660,7 @@ export class AcEdFloatingInput<T> extends AcEdFloatingMessage {
    */
   private handlePointerMove(e: PointerEvent) {
     if (e.pointerType === 'pen') {
+      acedNotifyPenActivity()
       if (!this.visible) return
       const isPressed = this.activePenPointerId === e.pointerId
       if (isPressed) {
@@ -698,6 +727,23 @@ export class AcEdFloatingInput<T> extends AcEdFloatingMessage {
         const wcsPos = this.lastDynamicPoint
           ? new AcGePoint2d(this.lastDynamicPoint.x, this.lastDynamicPoint.y)
           : this.getPosition({ x: e.clientX, y: e.clientY })
+        // Smart P07: in drag-release mode with an active OSNAP point, commit
+        // directly instead of forcing a redundant second tap on the reticle.
+        if (
+          AcApSettingManager.instance.tabletPenPickMode === 'drag-release' &&
+          AcApSettingManager.instance.tabletDirectCommitOnOsnap &&
+          this.lastOsnapPoint != null &&
+          !this.stagedPenPoint &&
+          !this.isAimDirectionOnly?.()
+        ) {
+          this.clearStagedPenPoint()
+          const defaults = this.getDynamicValue(wcsPos)
+          const committed = this.onCommit?.(defaults.value, wcsPos) ?? true
+          if (committed) {
+            this.lastPoint = wcsPos
+          }
+          return
+        }
         this.setStagedPenPoint(wcsPos)
         return
       }
@@ -1074,6 +1120,39 @@ export class AcEdFloatingInput<T> extends AcEdFloatingMessage {
   private repositionStagedPenTarget() {
     if (this.disposed || !this.stagedPenPoint) return
     acedRefreshPenStagedTarget(this.view, this.stagedPenPoint)
+  }
+
+  private handlePenBarrelAction() {
+    const action = AcApSettingManager.instance.tabletPenBarrelAction
+    if (action === 'none') return
+    if (action === 'confirm') {
+      if (!this.commitStagedPoint() && this.allowNone) {
+        this.onNone?.()
+      }
+      return
+    }
+    if (action === 'toggle-ortho') {
+      const db = acdbHostApplicationServices().workingDatabase
+      if (!db) return
+      const cur = AcDbSysVarManager.instance().getVar(
+        AcDbSystemVariables.ORTHOMODE,
+        db
+      )
+      acedSetLiveSysVar(AcDbSystemVariables.ORTHOMODE, cur ? 0 : 1, db)
+      this.requestPreviewRefresh()
+      return
+    }
+    if (action === 'toggle-osnap') {
+      const cur = AcApSettingManager.instance.osnapModes
+      if (cur !== 0) {
+        savedBarrelOsnapMask = cur
+        AcApSettingManager.instance.osnapModes = 0
+      } else {
+        AcApSettingManager.instance.osnapModes =
+          savedBarrelOsnapMask || DEFAULT_BARREL_OSNAP_MASK
+      }
+      this.requestPreviewRefresh()
+    }
   }
 
   private handlePointerLeave(e: PointerEvent) {

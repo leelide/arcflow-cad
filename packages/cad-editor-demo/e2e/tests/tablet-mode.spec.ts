@@ -1111,6 +1111,48 @@ test.describe('ArcFlow Landing & Tablet Mode', () => {
       })
       .toBe(countWithLast - 2)
 
+    // Verify newly added tablet optimizations:
+    // 1. Nav Pod exposes additive multi-select and single-shot box toggles
+    await expect(page.getByTestId('tablet-nav-additive')).toBeVisible()
+    await expect(page.getByTestId('tablet-nav-box-once')).toBeVisible()
+    await page.getByTestId('tablet-nav-additive').click()
+    await expect(page.getByTestId('tablet-nav-additive')).toHaveAttribute('aria-pressed', 'true')
+    await page.getByTestId('tablet-nav-additive').click()
+    await expect(page.getByTestId('tablet-nav-additive')).toHaveAttribute('aria-pressed', 'false')
+
+    // 2. Quick 1-tap Draw <-> Modify category toggle + unified sketch binding
+    const quickSwap = page.getByTestId('tablet-dock-quick-swap')
+    await expect(quickSwap).toBeVisible()
+    await quickSwap.click()
+    await expect(page.getByTestId('tablet-dock-extend')).toBeVisible()
+    await expect(page.getByTestId('tablet-dock-fillet')).toBeVisible()
+    await quickSwap.click()
+    await expect(page.getByTestId('tablet-dock-dimaligned')).toBeVisible()
+
+    // 3. OFFSET scalar distance prompt keeps single-value keypad mode (not forced X,Y)
+    await quickSwap.click()
+    await page.getByTestId('tablet-dock-offset').click()
+    await expect(page.getByTestId('tablet-dock-distance')).toBeVisible()
+    await page.getByTestId('tablet-dock-distance').click()
+    await expect(page.locator('[data-numpad-mode="dist"]')).toBeVisible()
+    await expect(page.locator('[data-numpad-mode="coords"]')).toBeHidden()
+    await page.getByTestId('tablet-dock-cancel').click()
+    await quickSwap.click()
+
+    // 4. Unified sketch command in Measure category works (no unregistered markupfreehand)
+    await page.getByTestId('tablet-dock-category-switcher').click()
+    await page.getByTestId('tablet-tab-measure').click()
+    await page.getByTestId('tablet-dock-markup-freehand').click()
+    await expect(page.locator('.ml-mobile-cmd-panel')).toBeVisible()
+    await page.getByTestId('tablet-dock-cancel').click()
+
+    // 5. Settings Drawer exposes new precision & gesture toggles
+    await page.getByTestId('tablet-open-settings').click()
+    await expect(page.getByTestId('tablet-setting-direct-osnap')).toBeVisible()
+    await expect(page.getByTestId('tablet-setting-auto-pen-lock')).toBeVisible()
+    await expect(page.getByTestId('tablet-setting-double-tap-zoom')).toBeVisible()
+    await page.locator('.ml-tablet-drawer-close').click()
+
     // Backup CLI toggles cleanly in Tablet Mode without disrupting the canvas
     await page.getByRole('button', { name: /^(CLI|指令)$/ }).click()
     await expect(page.locator('.ml-cli-container.ml-cli-tablet')).toBeVisible()

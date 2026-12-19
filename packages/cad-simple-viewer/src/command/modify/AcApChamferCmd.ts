@@ -65,7 +65,7 @@ export class AcApChamferCmd extends AcEdCommand {
     this.showMessage(this.settingsMessage(db))
 
     while (true) {
-      const first = await this.promptFirstLine()
+      const first = await this.promptFirstLine(db)
       if (first === 'cancel') return
       if (first === 'done') return
 
@@ -253,14 +253,25 @@ export class AcApChamferCmd extends AcEdCommand {
       )
   }
 
-  private async promptFirstLine(): Promise<
+  private badgeSuffix(db: AcDbDatabase): string {
+    if (this.chamMode(db) === 1) {
+      const len = formatNum(readNumberSysVar(AcDbSystemVariables.CHAMFERC, db, 0))
+      const ang = formatNum(readNumberSysVar(AcDbSystemVariables.CHAMFERD, db, 0))
+      return ` (L=${len}, A=${ang}°)`
+    }
+    const d1 = formatNum(readNumberSysVar(AcDbSystemVariables.CHAMFERA, db, 0))
+    const d2 = formatNum(readNumberSysVar(AcDbSystemVariables.CHAMFERB, db, 0))
+    return ` (D=${d1}/${d2})`
+  }
+
+  private async promptFirstLine(db: AcDbDatabase): Promise<
     | { kind: 'entity'; objectId: AcDbObjectId; pickedPoint?: AcGePoint3dLike }
     | { kind: 'keyword'; keyword: ChamferKeyword }
     | 'cancel'
     | 'done'
   > {
     const prompt = new AcEdPromptEntityOptions(
-      AcApI18n.t('jig.chamfer.selectFirst')
+      `${AcApI18n.t('jig.chamfer.selectFirst')}${this.badgeSuffix(db)}`
     )
     prompt.allowNone = true
     prompt.setRejectMessage(AcApI18n.t('jig.chamfer.rejectObject'))
@@ -305,7 +316,7 @@ export class AcApChamferCmd extends AcEdCommand {
     | 'cancel'
   > {
     const prompt = new AcEdPromptEntityOptions(
-      AcApI18n.t('jig.chamfer.selectSecond')
+      `${AcApI18n.t('jig.chamfer.selectSecond')}${this.badgeSuffix(db)}`
     )
     prompt.setRejectMessage(AcApI18n.t('jig.chamfer.rejectObject'))
     addChamferKeyword(prompt, 'distance')

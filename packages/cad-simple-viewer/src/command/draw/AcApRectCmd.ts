@@ -785,6 +785,63 @@ export class AcApRectCmd extends AcEdCommand {
     )
     if (!isPositive(width)) return undefined
 
+    // Allow selecting which of the 4 quadrants to place the rectangle in,
+    // with a live preview jig; Confirm/Enter defaults to (+length, +width).
+    const resolveSignedDims = (
+      cursor: AcGePoint2dLike
+    ): { length: number; width: number } => {
+      const local = toLocalVector(firstPoint, cursor, settings.rotation)
+      return {
+        length: local.x < 0 ? -length! : length!,
+        width: local.y < 0 ? -width! : width!
+      }
+    }
+    class QuadrantRectJig extends AcEdPreviewJig<AcGePoint2dLike> {
+      private _rect = new AcDbPolyline()
+      constructor(view: AcEdBaseView) {
+        super(view)
+        updateRect(
+          this._rect,
+          firstPoint,
+          { mode: 'dimensions', length: length!, width: width! },
+          settings
+        )
+      }
+      get entity(): AcDbPolyline {
+        return this._rect
+      }
+      update(cursor: AcGePoint2dLike) {
+        const signed = resolveSignedDims(cursor)
+        updateRect(
+          this._rect,
+          firstPoint,
+          { mode: 'dimensions', length: signed.length, width: signed.width },
+          settings
+        )
+      }
+    }
+    const quadPrompt = new AcEdPromptPointOptions(
+      AcApI18n.t('jig.rect.dimensionQuadrant')
+    )
+    quadPrompt.allowNone = true
+    quadPrompt.useBasePoint = true
+    quadPrompt.useDashedLine = false
+    quadPrompt.basePoint = new AcGePoint3d(firstPoint)
+    const quadJig = new QuadrantRectJig(context.view)
+    quadJig.render()
+    quadPrompt.jig = quadJig
+    const quadResult =
+      await AcApDocManager.instance.editor.getPoint(quadPrompt)
+    if (quadResult.status === AcEdPromptStatus.Cancel) return undefined
+    if (quadResult.status === AcEdPromptStatus.OK && quadResult.value) {
+      const signed = resolveSignedDims(quadResult.value)
+      return {
+        mode: 'dimensions',
+        length: signed.length,
+        width: signed.width
+      } satisfies RectBuildInput
+    }
+
     return {
       mode: 'dimensions',
       length: length!,

@@ -968,4 +968,78 @@ describe('AcEdMobileCommandChrome', () => {
 
     media.restore()
   })
+
+  it('keeps single-value mode for scalar/distance/angle prompts without a base point and evaluates arithmetic', () => {
+    const media = installMatchMedia(
+      query =>
+        query === ML_UI_MOBILE_MEDIA_QUERY ||
+        query === ML_UI_COMPACT_MEDIA_QUERY
+    )
+    const onSubmitInput = jest.fn(() => true)
+
+    chrome.show(
+      {
+        prompt: 'Specify offset distance:',
+        keywords: [],
+        allowNone: false,
+        showMetrics: false,
+        allowNumericPad: true,
+        numpadPromptKind: 'distance'
+      },
+      {
+        onConfirm: jest.fn(),
+        onCancel: jest.fn(),
+        onKeyword: jest.fn(),
+        onSubmitInput
+      }
+    )
+
+    expect(chrome.openNumericPad()).toBe(true)
+    const distTab = host.querySelector(
+      '[data-numpad-mode="dist"]'
+    ) as HTMLButtonElement
+    const coordsTab = host.querySelector(
+      '[data-numpad-mode="coords"]'
+    ) as HTMLButtonElement
+    expect(distTab.hidden).toBe(false)
+    expect(coordsTab.hidden).toBe(true)
+
+    const pressKey = (label: string) => {
+      const btn = Array.from(
+        host.querySelectorAll('.ml-mobile-cmd-numpad-key')
+      ).find(el => el.textContent === label) as HTMLButtonElement
+      expect(btn).toBeTruthy()
+      btn.click()
+    }
+
+    pressKey('1')
+    pressKey('0')
+    pressKey('0')
+    pressKey('/')
+    pressKey('2')
+    ;(host.querySelector('.ml-mobile-cmd-numpad-send') as HTMLButtonElement).click()
+    expect(onSubmitInput).toHaveBeenLastCalledWith('50')
+
+    // Preserving numpad state across consecutive sub-prompts keeps keypad open
+    chrome.show(
+      {
+        prompt: 'Specify width:',
+        keywords: [],
+        allowNone: false,
+        showMetrics: false,
+        allowNumericPad: true,
+        numpadPromptKind: 'distance',
+        preserveNumpadState: true
+      },
+      {
+        onConfirm: jest.fn(),
+        onCancel: jest.fn(),
+        onKeyword: jest.fn(),
+        onSubmitInput
+      }
+    )
+    expect(chrome.isNumpadOpen).toBe(true)
+
+    media.restore()
+  })
 })

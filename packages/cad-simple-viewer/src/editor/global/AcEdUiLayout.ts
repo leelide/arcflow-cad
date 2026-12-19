@@ -171,15 +171,84 @@ export function acedIsMobileOrPadUi(): boolean {
   return acedGetEffectiveUiMode() === 'tablet'
 }
 
+const AUTO_PEN_LOCK_DURATION_MS = 2000
+let lastPenActivityAt = -Infinity
+let tabletAdditiveSelection = false
+let tabletBoxOnceMode = false
+const tabletSelectionStateListeners = new Set<() => void>()
+
+function notifyTabletSelectionStateListeners(): void {
+  for (const listener of tabletSelectionStateListeners) {
+    listener()
+  }
+}
+
+/**
+ * Records recent stylus (`pen`) input so `tabletAutoPenLock` can temporarily
+ * guard against accidental palm/finger touches.
+ */
+export function acedNotifyPenActivity(): void {
+  lastPenActivityAt =
+    typeof performance !== 'undefined' ? performance.now() : Date.now()
+}
+
+/**
+ * Whether `tabletAutoPenLock` is currently suppressing single-finger picks
+ * because the stylus was active recently.
+ */
+export function acedIsAutoPenTouchGuard(): boolean {
+  if (acedGetEffectiveUiMode() !== 'tablet') return false
+  if (!AcApSettingManager.instance.tabletAutoPenLock) return false
+  const now = typeof performance !== 'undefined' ? performance.now() : Date.now()
+  return now - lastPenActivityAt <= AUTO_PEN_LOCK_DURATION_MS
+}
+
 /**
  * Whether tablet pure-pen guard is active: fingers only pan/zoom while stylus
- * (`pen`) draws and picks.
+ * (`pen`) draws and picks (includes explicit `tabletPenOnlyMode` and timed
+ * `tabletAutoPenLock`).
  */
 export function acedIsPenOnlyTouchGuard(): boolean {
   return (
     acedGetEffectiveUiMode() === 'tablet' &&
-    AcApSettingManager.instance.tabletPenOnlyMode
+    (AcApSettingManager.instance.tabletPenOnlyMode || acedIsAutoPenTouchGuard())
   )
+}
+
+/** Whether tablet additive/toggle multi-selection mode is active. */
+export function acedIsTabletAdditiveSelection(): boolean {
+  return tabletAdditiveSelection
+}
+
+/** Toggles tablet additive/toggle multi-selection mode. */
+export function acedSetTabletAdditiveSelection(enabled: boolean): void {
+  const next = Boolean(enabled)
+  if (tabletAdditiveSelection === next) return
+  tabletAdditiveSelection = next
+  notifyTabletSelectionStateListeners()
+}
+
+/** Whether single-shot immediate touch box selection mode is armed. */
+export function acedIsTabletBoxOnceMode(): boolean {
+  return tabletBoxOnceMode
+}
+
+/** Arms or clears single-shot immediate touch box selection mode. */
+export function acedSetTabletBoxOnceMode(enabled: boolean): void {
+  const next = Boolean(enabled)
+  if (tabletBoxOnceMode === next) return
+  tabletBoxOnceMode = next
+  notifyTabletSelectionStateListeners()
+}
+
+/** Subscribes to transient tablet selection-mode changes (`additive` / `boxOnce`). */
+export function acedSubscribeTabletSelectionState(
+  listener: () => void
+): () => void {
+  tabletSelectionStateListeners.add(listener)
+  return () => {
+    tabletSelectionStateListeners.delete(listener)
+  }
 }
 
 /**

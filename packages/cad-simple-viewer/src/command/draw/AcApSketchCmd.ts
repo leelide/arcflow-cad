@@ -1,4 +1,6 @@
 import {
+  AcCmColor,
+  AcCmColorMethod,
   AcDbEntity,
   AcDbLine,
   AcDbPolyline,
@@ -21,6 +23,7 @@ import {
   AcEdPromptStatus
 } from '../../editor/index.js'
 import { AcApI18n } from '../../i18n/index.js'
+import { AcApLayerService } from '../../service/AcApLayerService.js'
 import { acapActiveSpace } from '../block/acapActiveSpace.js'
 
 /** SKPOLY: 0 = lines, 1 = polyline, 2 = spline. */
@@ -227,14 +230,40 @@ class AcApSketchRetainJig<T> extends AcEdPreviewJig<T> {
  */
 export class AcApSketchCmd extends AcEdCommand {
   private static _settings: AcApSketchSettings = { ...DEFAULT_SETTINGS }
+  private readonly markupMode: boolean
 
-  constructor() {
+  constructor(markupMode = false) {
     super()
     this.mode = AcEdOpenMode.Write
+    this.markupMode = markupMode
+  }
+
+  private ensureMarkupLayer(context: AcApContext): string | null {
+    if (!this.markupMode) return null
+    const db = context.doc.database
+    const layerName = 'MARKUP'
+    const existing = db.tables.layerTable.getAt(layerName)
+    if (!existing) {
+      const layerService = new AcApLayerService(db)
+      layerService.createLayers([layerName])
+      layerService.setLayerColor(
+        layerName,
+        new AcCmColor(AcCmColorMethod.ByACI, 1)
+      )
+    }
+    return layerName
+  }
+
+  private applyMarkupTraits(entity: AcDbEntity, markupLayer: string | null) {
+    if (!markupLayer) return
+    entity.layer = markupLayer
+    entity.color = new AcCmColor(AcCmColorMethod.ByACI, 1)
   }
 
   async execute(context: AcApContext) {
-    const settings = AcApSketchCmd._settings
+    const settings: AcApSketchSettings = this.markupMode
+      ? { ...AcApSketchCmd._settings, type: 'polyline' }
+      : AcApSketchCmd._settings
     const strokes: AcApSketchStroke[] = []
     const preview = new AcApSketchStrokePreview(context.view)
 
@@ -434,12 +463,17 @@ export class AcApSketchCmd extends AcEdCommand {
   }
 
   private commitStrokes(context: AcApContext, strokes: AcApSketchStroke[]) {
+    const markupLayer = this.ensureMarkupLayer(context)
     for (const stroke of strokes) {
-      this.appendStroke(context, stroke)
+      this.appendStroke(context, stroke, markupLayer)
     }
   }
 
-  private appendStroke(context: AcApContext, stroke: AcApSketchStroke) {
+  private appendStroke(
+    context: AcApContext,
+    stroke: AcApSketchStroke,
+    markupLayer: string | null = null
+  ) {
     const space = acapActiveSpace(context.doc.database)
     const points = stroke.points
     if (stroke.type === 'line') {
@@ -448,6 +482,7 @@ export class AcApSketchCmd extends AcEdCommand {
           toPoint3d(points[i - 1]),
           toPoint3d(points[i])
         )
+        this.applyMarkupTraits(line, markupLayer)
         space.appendEntity(line)
         context.view.addEntity(line)
       }
@@ -459,6 +494,7 @@ export class AcApSketchCmd extends AcEdCommand {
       const points3d = fitPoints.map(toPoint3d)
       const degree = Math.min(3, Math.max(1, points3d.length - 1))
       const spline = new AcDbSpline(points3d, 'Chord', degree, false)
+      this.applyMarkupTraits(spline, markupLayer)
       space.appendEntity(spline)
       context.view.addEntity(spline)
       return
@@ -466,6 +502,7 @@ export class AcApSketchCmd extends AcEdCommand {
 
     const polyline = new AcDbPolyline()
     points.forEach((point, index) => polyline.addVertexAt(index, point))
+    this.applyMarkupTraits(polyline, markupLayer)
     space.appendEntity(polyline)
     context.view.addEntity(polyline)
   }

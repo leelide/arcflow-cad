@@ -435,6 +435,16 @@ export default {
         local: '放棄',
         global: 'Undo'
       },
+      switchToExtend: {
+        display: '切換延伸(X)',
+        local: '切換延伸',
+        global: 'eXtend'
+      },
+      switchToTrim: {
+        display: '切換修剪(X)',
+        local: '切換修剪',
+        global: 'Trim'
+      },
       quick: {
         display: '快速(Q)',
         local: '快速',
@@ -1016,6 +1026,11 @@ export default {
         display: '三點(T)',
         local: '三點',
         global: 'ThreePoint'
+      },
+      flipArc: {
+        display: '切換大/小弧(F)',
+        local: '切換大小弧',
+        global: 'Flip'
       }
     }
   },
@@ -1648,6 +1663,16 @@ export default {
         display: '半徑(R)',
         local: '半徑',
         global: 'Radius'
+      },
+      width: {
+        display: '寬度(W)',
+        local: '寬度',
+        global: 'Width'
+      },
+      halfwidth: {
+        display: '半寬(H)',
+        local: '半寬',
+        global: 'Halfwidth'
       }
     },
     arcAngle: '指定弧角度',
@@ -1656,7 +1681,11 @@ export default {
     arcSecondPoint: '指定弧上的第二點',
     arcEndPoint: '指定弧的終點',
     arcRadius: '指定弧半徑',
-    segmentLength: '指定直線長度'
+    segmentLength: '指定直線長度',
+    startWidth: '指定起點寬度',
+    endWidth: '指定終點寬度',
+    startHalfwidth: '指定起點半寬',
+    endHalfwidth: '指定終點半寬'
   },
   mirror: {
     firstPoint: '指定鏡射線的第一點',
@@ -1740,6 +1769,7 @@ export default {
     nextPoint: '指定另一個角點',
     firstPointWithOptions: '指定第一個角點或者',
     otherCornerWithOptions: '指定另一個角點或者',
+    dimensionQuadrant: '指定象限角點或 <確認>',
     chamferFirst: '指定第一個倒角距離',
     chamferSecond: '指定第二個倒角距離',
     filletRadius: '指定圓角半徑',

@@ -2,17 +2,22 @@ import {
   acapClearDraft,
   AcApDocManager,
   acapSaveDraft,
+  AcApSettingManager,
   eventBus
 } from '@mlightcad/cad-simple-viewer'
-import { computed, type ComputedRef, ref } from 'vue'
+import { computed, type ComputedRef, ref, type Ref } from 'vue'
 
 import { useDocument } from './useDocument'
 
 export interface UseDocumentDirtyStateReturn {
   /** Whether the active drawing has edits that have not been exported/saved yet. */
   hasUnsavedChanges: ComputedRef<boolean>
+  /** Timestamp (ms) of the last IndexedDB auto-draft save, or `null` if none. */
+  lastDraftSavedAt: Ref<number | null>
   /** Immediately writes a local DXF draft snapshot to IndexedDB when dirty. */
   flushDraftBackup: () => Promise<boolean>
+  /** Clears any persisted local DXF draft snapshot in IndexedDB. */
+  clearDraftBackup: () => Promise<void>
   /** Marks the active drawing clean (e.g., after an explicit save). */
   markDocumentSaved: () => void
 }
@@ -23,6 +28,7 @@ const SLOW_SERIALIZE_THRESHOLD_MS = 250
 
 const mutationVersion = ref(0)
 const savedMutationVersion = ref(0)
+const lastDraftSavedAt = ref<number | null>(null)
 const hasUnsavedChanges = computed(
   () => mutationVersion.value !== savedMutationVersion.value
 )
@@ -62,25 +68,37 @@ async function flushDraftBackup(): Promise<boolean> {
       elapsed > SLOW_SERIALIZE_THRESHOLD_MS
         ? SLOW_AUTOSAVE_DEBOUNCE_MS
         : DEFAULT_AUTOSAVE_DEBOUNCE_MS
-    return await acapSaveDraft({
+    const saved = await acapSaveDraft({
       fileName: doc.fileName || doc.docTitle,
       dxfContent
     })
+    if (saved) {
+      lastDraftSavedAt.value = Date.now()
+    }
+    return saved
   } catch {
     return false
   }
+}
+
+async function clearDraftBackup(): Promise<void> {
+  clearAutoSaveTimer()
+  await acapClearDraft()
+  lastDraftSavedAt.value = null
 }
 
 function markDocumentSaved() {
   clearAutoSaveTimer()
   savedMutationVersion.value = mutationVersion.value
   autoSaveDebounceMs = DEFAULT_AUTOSAVE_DEBOUNCE_MS
+  lastDraftSavedAt.value = null
   void acapClearDraft()
 }
 
 function scheduleAutoSaveDraft() {
   clearAutoSaveTimer()
   if (!hasUnsavedChanges.value) return
+  if (!AcApSettingManager.instance.tabletAutoDraftEnabled) return
   autoSaveTimer = setTimeout(() => {
     autoSaveTimer = undefined
     void flushDraftBackup()
@@ -176,7 +194,9 @@ export function useDocumentDirtyState(): UseDocumentDirtyStateReturn {
   ensureBound()
   return {
     hasUnsavedChanges,
+    lastDraftSavedAt,
     flushDraftBackup,
+    clearDraftBackup,
     markDocumentSaved
   }
 }

@@ -625,6 +625,91 @@ export class AcEdMTextEditor {
     AcEdMTextEditor.attachFormatBridge(mtextInputBox)
     AcEdMTextEditor.setActiveInputBox(mtextInputBox)
 
+    // Floating engineering symbol quick-insert bar for tablet / touch editing.
+    const symbolBar = view.container.ownerDocument.createElement('div')
+    symbolBar.className = 'ml-mtext-symbol-bar'
+    symbolBar.setAttribute('data-testid', 'mtext-symbol-bar')
+    Object.assign(symbolBar.style, {
+      position: 'fixed',
+      left: '50%',
+      bottom: 'calc(18px + env(safe-area-inset-bottom, 0px))',
+      transform: 'translateX(-50%)',
+      zIndex: '2400',
+      display: 'flex',
+      alignItems: 'center',
+      gap: '6px',
+      padding: '6px 8px',
+      borderRadius: '14px',
+      background: 'rgba(24, 28, 34, 0.92)',
+      border: '1px solid rgba(255, 255, 255, 0.14)',
+      boxShadow: '0 8px 24px rgba(0, 0, 0, 0.36)',
+      backdropFilter: 'blur(12px)'
+    })
+    const stopBarEvt = (e: Event) => {
+      e.stopPropagation()
+    }
+    symbolBar.addEventListener('pointerdown', e => {
+      e.preventDefault()
+      e.stopPropagation()
+    })
+    symbolBar.addEventListener('mousedown', e => {
+      e.preventDefault()
+      e.stopPropagation()
+    })
+    symbolBar.addEventListener('click', stopBarEvt)
+
+    const symbols = ['±', 'Ø', '°', 'FL', 'GL', 'CL']
+    for (const sym of symbols) {
+      const btn = view.container.ownerDocument.createElement('button')
+      btn.type = 'button'
+      btn.textContent = sym
+      btn.setAttribute('data-mtext-symbol', sym)
+      Object.assign(btn.style, {
+        minWidth: '38px',
+        height: '36px',
+        padding: '0 8px',
+        borderRadius: '9px',
+        border: '1px solid rgba(255, 255, 255, 0.14)',
+        background: 'rgba(255, 255, 255, 0.08)',
+        color: '#f2f5fa',
+        fontSize: '14px',
+        fontWeight: '600',
+        cursor: 'pointer'
+      })
+      btn.addEventListener('click', e => {
+        e.preventDefault()
+        e.stopPropagation()
+        mtextInputBox.insertText(sym)
+        ;(mtextInputBox as AcEdMTextEditorActiveInputBox).focusEditor?.()
+        view.isDirty = true
+      })
+      symbolBar.appendChild(btn)
+    }
+
+    const doneBtn = view.container.ownerDocument.createElement('button')
+    doneBtn.type = 'button'
+    doneBtn.textContent = '✓'
+    doneBtn.setAttribute('data-testid', 'mtext-symbol-done')
+    Object.assign(doneBtn.style, {
+      minWidth: '40px',
+      height: '36px',
+      padding: '0 10px',
+      borderRadius: '9px',
+      border: '1px solid rgba(59, 130, 246, 0.65)',
+      background: '#2563eb',
+      color: '#ffffff',
+      fontSize: '15px',
+      fontWeight: '700',
+      cursor: 'pointer'
+    })
+    doneBtn.addEventListener('click', e => {
+      e.preventDefault()
+      e.stopPropagation()
+      mtextInputBox.closeEditor()
+    })
+    symbolBar.appendChild(doneBtn)
+    view.container.appendChild(symbolBar)
+
     return new Promise(resolve => {
       let done = false
 
@@ -654,6 +739,7 @@ export class AcEdMTextEditor {
         }
         AcEdMTextEditor.detachFormatBridge(mtextInputBox)
         mtextInputBox.dispose()
+        symbolBar.remove()
         hiddenToolbarContainer?.remove()
         view.events.renderFrame.removeEventListener(onRenderFrame)
         mtextInputBox.off('close', onClose)

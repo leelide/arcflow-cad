@@ -31,8 +31,8 @@ export interface AcEdTabletGestureHost {
   maxSwipeDurationMs?: number
 }
 
-const DEFAULT_MAX_TAP_DURATION_MS = 230
-const DEFAULT_MAX_MOVE_PX = 10
+const DEFAULT_MAX_TAP_DURATION_MS = 260
+const DEFAULT_MAX_MOVE_PX = 12
 const DEFAULT_SWIPE_DOWN_THRESHOLD_PX = 52
 const DEFAULT_MAX_SWIPE_DURATION_MS = 650
 

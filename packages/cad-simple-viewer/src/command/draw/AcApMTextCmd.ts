@@ -1,11 +1,11 @@
-import { AcDbMText } from '@mlightcad/data-model'
+import { AcDbMText, AcGePoint3d } from '@mlightcad/data-model'
 
 import { AcApContext, AcApDocManager } from '../../app/index.js'
 import {
   AcEdCommand,
   AcEdMTextEditor,
   AcEdOpenMode,
-  AcEdPromptBoxOptions,
+  AcEdPromptPointOptions,
   AcEdPromptStatus
 } from '../../editor/index.js'
 import { AcApI18n } from '../../i18n/index.js'
@@ -24,20 +24,39 @@ export class AcApMTextCmd extends AcEdCommand {
   }
 
   async execute(context: AcApContext) {
-    const boxPrompt = new AcEdPromptBoxOptions(
-      AcApI18n.t('main.inputManager.firstCorner'),
+    const editor = AcApDocManager.instance.editor
+    const firstPrompt = new AcEdPromptPointOptions(
+      AcApI18n.t('main.inputManager.firstCorner')
+    )
+    const firstResult = await editor.getPoint(firstPrompt)
+    if (firstResult.status !== AcEdPromptStatus.OK || !firstResult.value) return
+    const firstPt = firstResult.value
+
+    const secondPrompt = new AcEdPromptPointOptions(
       AcApI18n.t('main.inputManager.secondCorner')
     )
-    boxPrompt.useBasePoint = false
-    boxPrompt.useDashedLine = false
-    const boxResult = await AcApDocManager.instance.editor.getBox(boxPrompt)
-    if (boxResult.status !== AcEdPromptStatus.OK || !boxResult.value) return
-    const box = boxResult.value
+    secondPrompt.allowNone = true
+    secondPrompt.useBasePoint = true
+    secondPrompt.useDashedLine = true
+    secondPrompt.basePoint = new AcGePoint3d(firstPt)
+    const secondResult = await editor.getPoint(secondPrompt)
+    if (secondResult.status === AcEdPromptStatus.Cancel) return
 
-    const width = Math.max(Math.abs(box.max.x - box.min.x), 1e-4)
     const view = context.view as AcTrView2d
+    const defaultWidth = this.pixelsToWorldX(view, 260)
+    let width = defaultWidth
+    let location = { x: firstPt.x, y: firstPt.y, z: 0 }
+    if (secondResult.status === AcEdPromptStatus.OK && secondResult.value) {
+      const dx = Math.abs(secondResult.value.x - firstPt.x)
+      width = dx > 1e-4 ? dx : defaultWidth
+      location = {
+        x: Math.min(firstPt.x, secondResult.value.x),
+        y: Math.max(firstPt.y, secondResult.value.y),
+        z: 0
+      }
+    }
+
     const textHeight = this.pixelsToWorldY(view, 24)
-    const location = { x: box.min.x, y: box.max.y, z: 0 }
     const availableFonts =
       (await AcApDocManager.instance.getAvaiableFonts()) ?? []
     const toolbarFontFamilies = Array.from(
@@ -69,6 +88,12 @@ export class AcApMTextCmd extends AcEdCommand {
     mtext.attachmentPoint = result.attachmentPoint
 
     acapActiveSpace(context.doc.database).appendEntity(mtext)
+  }
+
+  private pixelsToWorldX(view: AcTrView2d, pixels: number) {
+    const p0 = view.screenToWorld({ x: 0, y: 0 })
+    const p1 = view.screenToWorld({ x: pixels, y: 0 })
+    return Math.max(Math.abs(p1.x - p0.x), 1e-4)
   }
 
   private pixelsToWorldY(view: AcTrView2d, pixels: number) {

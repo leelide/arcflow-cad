@@ -850,17 +850,33 @@ export class AcApMeasureArcCmd extends AcApMeasureDrawCmd {
       })
     )
 
-    const endPrompt = new AcEdPromptPointOptions(
-      AcApI18n.t('jig.measureArc.lockedEndPoint')
-    )
     const jig = new AcApArcLockedEndJig(context, db, geom, start, color)
-    endPrompt.jig = jig
 
     let endRaw: AcGePoint3dLike | undefined
     try {
-      const endResult = await context.view.editor.getPoint(endPrompt)
-      if (endResult.status !== AcEdPromptStatus.OK) return
-      endRaw = endResult.value!
+      for (;;) {
+        const endPrompt = new AcEdPromptPointOptions(
+          AcApI18n.t('jig.measureArc.lockedEndPoint')
+        )
+        endPrompt.keywords.add(
+          AcApI18n.t('jig.measureArc.keywords.flipArc.display'),
+          AcApI18n.t('jig.measureArc.keywords.flipArc.global'),
+          AcApI18n.t('jig.measureArc.keywords.flipArc.local')
+        )
+        endPrompt.jig = jig
+        const endResult = await context.view.editor.getPoint(endPrompt)
+        if (
+          endResult.status === AcEdPromptStatus.Keyword &&
+          endResult.stringResult === 'Flip'
+        ) {
+          const toggles = context.view.editor.getInputToggles()
+          toggles.ctrlArcFlip = !toggles.ctrlArcFlip
+          continue
+        }
+        if (endResult.status !== AcEdPromptStatus.OK) return
+        endRaw = endResult.value!
+        break
+      }
     } finally {
       htManager.remove(liveDotId)
     }

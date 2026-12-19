@@ -272,6 +272,17 @@ export class AcEdTouchPointSession {
   }
 
   /**
+   * Immediately advances a `pending` session into `loupe` without waiting for
+   * the long-press timer (used by single-shot immediate box selection).
+   */
+  promoteToLoupe() {
+    if (this._phase !== 'pending') return
+    this.clearTimer()
+    this._phase = 'loupe'
+    this._onLongPress?.()
+  }
+
+  /**
    * Updates the sample position.
    *
    * @param x - New sample X in the same space as {@link start}.

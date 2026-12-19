@@ -70,6 +70,10 @@ import {
 import {
   acedIsHandheldDevice,
   acedIsMobileOrPadUi,
+  acedIsTabletAdditiveSelection,
+  acedIsTabletBoxOnceMode,
+  acedNotifyPenActivity,
+  acedSetTabletBoxOnceMode,
   ML_UI_Z_CANVAS_HTML_OVERLAY
 } from '../editor/global/AcEdUiLayout.js'
 import {
@@ -1001,12 +1005,67 @@ export class AcTrView2d extends AcEdBaseView {
     let penScribble: {
       startedAt: number
       lastX: number
-      dir: -1 | 0 | 1
+      lastY: number
+      dirX: number
+      dirY: number
       reversals: number
+      trail: Array<{ x: number; y: number }>
+      svg: SVGSVGElement | null
+      path: SVGPathElement | null
     } | null = null
     let penGuardUntil = 0
     let lastPenTap: { x: number; y: number; time: number } | null = null
     let suppressEmptyDoubleTapZoom = false
+
+    const clearPenScribble = () => {
+      penScribble?.svg?.remove()
+      penScribble = null
+    }
+
+    const updatePenScribbleTrail = (
+      scribble: NonNullable<typeof penScribble>,
+      clientX: number,
+      clientY: number
+    ) => {
+      const pt = this.viewportToContainer({ x: clientX, y: clientY })
+      scribble.trail.push(pt)
+      if (scribble.reversals < 1 || scribble.trail.length < 2) return
+      if (!scribble.svg) {
+        const svg = document.createElementNS(
+          'http://www.w3.org/2000/svg',
+          'svg'
+        )
+        svg.setAttribute('aria-hidden', 'true')
+        Object.assign(svg.style, {
+          position: 'absolute',
+          inset: '0',
+          width: '100%',
+          height: '100%',
+          pointerEvents: 'none',
+          zIndex: '44'
+        })
+        const path = document.createElementNS(
+          'http://www.w3.org/2000/svg',
+          'path'
+        )
+        path.setAttribute('fill', 'none')
+        path.setAttribute('stroke', '#ef4444')
+        path.setAttribute('stroke-width', '3.5')
+        path.setAttribute('stroke-linecap', 'round')
+        path.setAttribute('stroke-linejoin', 'round')
+        path.setAttribute('stroke-opacity', '0.85')
+        svg.appendChild(path)
+        this.container.appendChild(svg)
+        scribble.svg = svg
+        scribble.path = path
+      }
+      if (scribble.path) {
+        const d = scribble.trail
+          .map((p, idx) => `${idx === 0 ? 'M' : 'L'}${p.x.toFixed(1)},${p.y.toFixed(1)}`)
+          .join(' ')
+        scribble.path.setAttribute('d', d)
+      }
+    }
 
     const canHandleMobileBoxGesture = () => {
       return (
@@ -1107,17 +1166,22 @@ export class AcTrView2d extends AcEdBaseView {
             ? this.pickFromScreen(endCanvas)
             : this.pick(endWcs)
           if (picked.length > 0) {
+            const targetId = picked[0].id
             if (action === 'replace') {
               this.htmlTransientManager.deselectAll()
               this._ucsIconController?.clearSelection()
             }
-            this.applySelection([picked[0].id], action)
-          } else if (action === 'replace') {
+            if (action === 'add' && this.selectionSet.has(targetId)) {
+              this.applySelection([targetId], 'remove')
+            } else {
+              this.applySelection([targetId], action)
+            }
+          } else if (action === 'replace' || acedIsTabletAdditiveSelection()) {
             this.selectionSet.clear()
             this.htmlTransientManager.deselectAll()
             this._ucsIconController?.clearSelection()
           }
-        } else if (action === 'replace') {
+        } else if (action === 'replace' || acedIsTabletAdditiveSelection()) {
           this.selectionSet.clear()
           this.htmlTransientManager.deselectAll()
           this._ucsIconController?.clearSelection()
@@ -1225,6 +1289,7 @@ export class AcTrView2d extends AcEdBaseView {
       'pointerdown',
       e => {
         if (e.pointerType !== 'pen') return
+        acedNotifyPenActivity()
         if (e.button !== 0 && e.button !== -1) return
         if (
           this._gripManager.isDragging ||
@@ -1250,8 +1315,13 @@ export class AcTrView2d extends AcEdBaseView {
             ? {
                 startedAt: performance.now(),
                 lastX: e.clientX,
-                dir: 0,
-                reversals: 0
+                lastY: e.clientY,
+                dirX: 0,
+                dirY: 0,
+                reversals: 0,
+                trail: [this.viewportToContainer({ x: e.clientX, y: e.clientY })],
+                svg: null,
+                path: null
               }
             : null
         try {
@@ -1267,18 +1337,29 @@ export class AcTrView2d extends AcEdBaseView {
     window.addEventListener(
       'pointermove',
       e => {
-        if (e.pointerType !== 'pen' || e.pointerId !== penPointerId) return
+        if (e.pointerType !== 'pen') return
+        acedNotifyPenActivity()
+        if (e.pointerId !== penPointerId) return
         penGuardUntil = performance.now() + 800
         acedArmTouchMouseGuard()
         if (penScribble) {
           const dx = e.clientX - penScribble.lastX
-          if (Math.abs(dx) >= 18) {
-            const nextDir: -1 | 1 = dx > 0 ? 1 : -1
-            if (penScribble.dir !== 0 && nextDir !== penScribble.dir) {
-              penScribble.reversals += 1
+          const dy = e.clientY - penScribble.lastY
+          const segLen = Math.hypot(dx, dy)
+          if (segLen >= 16) {
+            const ux = dx / segLen
+            const uy = dy / segLen
+            if (penScribble.dirX !== 0 || penScribble.dirY !== 0) {
+              const dot = penScribble.dirX * ux + penScribble.dirY * uy
+              if (dot < -0.35) {
+                penScribble.reversals += 1
+              }
             }
-            penScribble.dir = nextDir
+            penScribble.dirX = ux
+            penScribble.dirY = uy
             penScribble.lastX = e.clientX
+            penScribble.lastY = e.clientY
+            updatePenScribbleTrail(penScribble, e.clientX, e.clientY)
             if (
               penScribble.reversals >= 2 &&
               performance.now() - penScribble.startedAt <= 750
@@ -1286,7 +1367,7 @@ export class AcTrView2d extends AcEdBaseView {
               const activeId = penPointerId
               penPointerId = null
               penStartClient = null
-              penScribble = null
+              clearPenScribble()
               acedSinkFollowingClick()
               this.setNavigationEnabled(true)
               try {
@@ -1304,11 +1385,10 @@ export class AcTrView2d extends AcEdBaseView {
             }
           }
         }
-        updateSelectionPreview(
-          e.clientX,
-          e.clientY,
-          this.getPointerSelectionAction(e)
-        )
+        const penAction: AcEdSelectionAction = acedIsTabletAdditiveSelection()
+          ? 'add'
+          : this.getPointerSelectionAction(e)
+        updateSelectionPreview(e.clientX, e.clientY, penAction)
       },
       { signal: viewDomSignal }
     )
@@ -1319,7 +1399,7 @@ export class AcTrView2d extends AcEdBaseView {
       const activeId = penPointerId
       penPointerId = null
       penStartClient = null
-      penScribble = null
+      clearPenScribble()
       penGuardUntil = performance.now() + 800
       acedArmTouchMouseGuard()
       acedSinkFollowingClick()
@@ -1339,7 +1419,10 @@ export class AcTrView2d extends AcEdBaseView {
       const isClick = dist <= 14
       const hadSelection =
         this.selectionSet.count > 0 || this.htmlTransientManager.hasSelection()
-      finishSelection(e.clientX, e.clientY, 'replace', isClick)
+      const penAction: AcEdSelectionAction = acedIsTabletAdditiveSelection()
+        ? 'add'
+        : 'replace'
+      finishSelection(e.clientX, e.clientY, penAction, isClick)
       if (!isClick) {
         lastPenTap = null
         return
@@ -1378,19 +1461,33 @@ export class AcTrView2d extends AcEdBaseView {
     this._disposeMobileBoxGesture = acedAttachMobileBoxGesture({
       element: this.canvas,
       shouldStart: () => canHandleMobileBoxGesture(),
+      longPressMs: () => AcApSettingManager.instance.tabletBoxLongPressMs,
+      immediateBox: () => acedIsTabletBoxOnceMode(),
       setNavigationEnabled: enabled => {
         this.setNavigationEnabled(enabled)
       },
       onActivate: (clientX, clientY) => {
+        const boxAction: AcEdSelectionAction = acedIsTabletAdditiveSelection()
+          ? 'add'
+          : 'replace'
         beginSelectionPreview(clientX, clientY)
-        updateSelectionPreview(clientX, clientY)
+        updateSelectionPreview(clientX, clientY, boxAction)
       },
       onMove: (clientX, clientY) => {
-        updateSelectionPreview(clientX, clientY)
+        const boxAction: AcEdSelectionAction = acedIsTabletAdditiveSelection()
+          ? 'add'
+          : 'replace'
+        updateSelectionPreview(clientX, clientY, boxAction)
       },
       onBoxEnd: (clientX, clientY, moved) => {
         suppressEmptyDoubleTapZoom = false
-        finishSelection(clientX, clientY, 'replace', !moved)
+        if (acedIsTabletBoxOnceMode()) {
+          acedSetTabletBoxOnceMode(false)
+        }
+        const boxAction: AcEdSelectionAction = acedIsTabletAdditiveSelection()
+          ? 'add'
+          : 'replace'
+        finishSelection(clientX, clientY, boxAction, !moved)
       },
       onTap: (clientX, clientY) => {
         const hadSelection =
@@ -1402,7 +1499,10 @@ export class AcTrView2d extends AcEdBaseView {
           y: clientY
         })
         selectionStartWcs = this.screenToWorld(selectionStartCanvas)
-        finishSelection(clientX, clientY, 'replace', true)
+        const tapAction: AcEdSelectionAction = acedIsTabletAdditiveSelection()
+          ? 'add'
+          : 'replace'
+        finishSelection(clientX, clientY, tapAction, true)
       },
       onDoubleTap: (clientX, clientY) => {
         if (!canHandleIdlePointer()) return
@@ -1420,7 +1520,8 @@ export class AcTrView2d extends AcEdBaseView {
           if (
             !suppressZoom &&
             acedIsMobileOrPadUi() &&
-            AcApSettingManager.instance.tabletGestureShortcuts
+            AcApSettingManager.instance.tabletGestureShortcuts &&
+            AcApSettingManager.instance.tabletDoubleTapZoomEnabled
           ) {
             AcApDocManager.instance.sendStringToExecute('zoom\nall')
             eventBus.emit('tablet-gesture-feedback', { action: 'zoomExtents' })
@@ -1428,6 +1529,9 @@ export class AcTrView2d extends AcEdBaseView {
         })()
       },
       onAbort: () => {
+        if (acedIsTabletBoxOnceMode()) {
+          acedSetTabletBoxOnceMode(false)
+        }
         resetSelectionDrag()
       }
     })
@@ -1437,20 +1541,28 @@ export class AcTrView2d extends AcEdBaseView {
       shouldTrigger: () =>
         acedIsMobileOrPadUi() &&
         AcApSettingManager.instance.tabletGestureShortcuts &&
-        canHandleIdlePointer(),
+        (canHandleIdlePointer() || this.editor.isActive),
       onTwoFingerTap: () => {
+        if (this.editor.isActive) {
+          if (this.editor.triggerActiveUndoKeyword()) {
+            eventBus.emit('tablet-gesture-feedback', { action: 'undo' })
+          }
+          return
+        }
         if (AcApDocManager.instance.lookupGlobalCmd('undo')) {
           AcApDocManager.instance.sendStringToExecute('undo')
           eventBus.emit('tablet-gesture-feedback', { action: 'undo' })
         }
       },
       onThreeFingerTap: () => {
+        if (!canHandleIdlePointer()) return
         if (AcApDocManager.instance.lookupGlobalCmd('redo')) {
           AcApDocManager.instance.sendStringToExecute('redo')
           eventBus.emit('tablet-gesture-feedback', { action: 'redo' })
         }
       },
       onThreeFingerSwipeDown: () => {
+        if (!canHandleIdlePointer()) return
         const mode = AcApSettingManager.instance.tabletDeleteGesture
         if (mode !== 'both' && mode !== 'three-finger-swipe-down') return
         if (acapDeleteSelectedObjects(this, { requireSelection: true })) {

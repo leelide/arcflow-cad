@@ -252,6 +252,17 @@
                     class="ml-tablet-drawer-item-dot"
                     aria-hidden="true"
                   />
+                  <span
+                    v-else-if="item.command"
+                    role="button"
+                    tabindex="0"
+                    class="ml-tablet-drawer-star"
+                    :class="{ 'is-starred': isFavorite(item.id) }"
+                    :data-testid="`tablet-hub-star-${item.id}`"
+                    @click.stop="toggleFavorite(item.id)"
+                  >
+                    {{ isFavorite(item.id) ? '★' : '☆' }}
+                  </span>
                 </button>
               </div>
             </section>
@@ -538,6 +549,56 @@
                 <button
                   type="button"
                   class="ml-tablet-switch-row"
+                  :class="{ 'is-active': features.tabletDirectCommitOnOsnap }"
+                  data-testid="tablet-setting-direct-osnap"
+                  @click="toggleDirectOsnapCommit"
+                >
+                  <span class="ml-tablet-switch-text">{{
+                    t('main.tablet.directOsnapCommit')
+                  }}</span>
+                  <span class="ml-tablet-switch-pill" aria-hidden="true">
+                    <span class="ml-tablet-switch-knob" />
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  class="ml-tablet-switch-row"
+                  :class="{ 'is-active': features.tabletAutoPenLock }"
+                  data-testid="tablet-setting-auto-pen-lock"
+                  @click="toggleAutoPenLock"
+                >
+                  <span class="ml-tablet-switch-text">{{
+                    t('main.tablet.autoPenLock')
+                  }}</span>
+                  <span class="ml-tablet-switch-pill" aria-hidden="true">
+                    <span class="ml-tablet-switch-knob" />
+                  </span>
+                </button>
+
+                <div class="ml-tablet-setting-row">
+                  <span class="ml-tablet-setting-label">{{
+                    t('main.tablet.penBarrelAction')
+                  }}</span>
+                  <div class="ml-tablet-segmented">
+                    <button
+                      v-for="opt in penBarrelOptions"
+                      :key="opt.value"
+                      type="button"
+                      class="ml-tablet-seg-btn"
+                      :class="{
+                        'is-active': features.tabletPenBarrelAction === opt.value
+                      }"
+                      @click="setPenBarrelAction(opt.value)"
+                    >
+                      {{ opt.label }}
+                    </button>
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  class="ml-tablet-switch-row"
                   :class="{ 'is-active': features.tabletPenOnlyMode }"
                   @click="togglePenOnly"
                 >
@@ -596,6 +657,93 @@
                   </span>
                 </button>
 
+                <button
+                  type="button"
+                  class="ml-tablet-switch-row"
+                  :class="{ 'is-active': features.tabletDoubleTapZoomEnabled }"
+                  data-testid="tablet-setting-double-tap-zoom"
+                  @click="toggleDoubleTapZoom"
+                >
+                  <span class="ml-tablet-switch-text">{{
+                    t('main.tablet.doubleTapZoomToggle')
+                  }}</span>
+                  <span class="ml-tablet-switch-pill" aria-hidden="true">
+                    <span class="ml-tablet-switch-knob" />
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  class="ml-tablet-switch-row"
+                  :class="{ 'is-active': features.tabletAutoDraftEnabled }"
+                  data-testid="tablet-setting-auto-draft"
+                  @click="toggleAutoDraft"
+                >
+                  <span class="ml-tablet-switch-text">{{
+                    t('main.tablet.autoDraftToggle')
+                  }}</span>
+                  <span class="ml-tablet-switch-pill" aria-hidden="true">
+                    <span class="ml-tablet-switch-knob" />
+                  </span>
+                </button>
+
+                <div class="ml-tablet-setting-row">
+                  <div class="ml-tablet-setting-row-head">
+                    <button
+                      type="button"
+                      class="ml-tablet-mini-btn"
+                      data-testid="tablet-draft-save-now"
+                      @click="saveDraftNow"
+                    >
+                      {{ t('main.tablet.saveDraftNow') }}
+                    </button>
+                    <button
+                      type="button"
+                      class="ml-tablet-mini-btn"
+                      data-testid="tablet-draft-clear-now"
+                      @click="clearDraftNow"
+                    >
+                      {{ t('main.tablet.clearDraftNow') }}
+                    </button>
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  class="ml-tablet-switch-row"
+                  :class="{ 'is-active': features.tabletDrawNoPlotLayers }"
+                  data-testid="tablet-setting-draw-no-plot"
+                  @click="toggleDrawNoPlotLayers"
+                >
+                  <span class="ml-tablet-switch-text">{{
+                    t('main.tablet.drawNoPlotLayersToggle')
+                  }}</span>
+                  <span class="ml-tablet-switch-pill" aria-hidden="true">
+                    <span class="ml-tablet-switch-knob" />
+                  </span>
+                </button>
+
+                <div class="ml-tablet-setting-row">
+                  <div class="ml-tablet-setting-row-head">
+                    <span class="ml-tablet-setting-label">
+                      {{
+                        t('main.tablet.longPressSensitivity', {
+                          ms: features.tabletBoxLongPressMs
+                        })
+                      }}
+                    </span>
+                  </div>
+                  <input
+                    type="range"
+                    min="200"
+                    max="600"
+                    step="20"
+                    :value="features.tabletBoxLongPressMs"
+                    class="ml-tablet-range"
+                    @input="onBoxLongPressInput"
+                  />
+                </div>
+
                 <div class="ml-tablet-drawer-guide">
                   <div class="ml-tablet-drawer-group-title">
                     {{ t('main.tablet.gestureGuideTitle') }}
@@ -608,6 +756,111 @@
 
           <!-- Standard Category Tool Grid -->
           <template v-else>
+            <section
+              v-if="activeTab === 'draw' && favoriteItems.length > 0"
+              class="ml-tablet-drawer-group"
+              data-testid="tablet-hub-favorites-group"
+            >
+              <div class="ml-tablet-drawer-group-title">
+                ★ {{ t('main.tablet.favoritesGroup') }}
+              </div>
+              <div class="ml-tablet-drawer-grid">
+                <button
+                  v-for="item in favoriteItems"
+                  :key="`fav-${item.id}`"
+                  type="button"
+                  class="ml-tablet-drawer-item"
+                  :disabled="item.disabled"
+                  :data-tool-id="item.id"
+                  @click="runItem(item)"
+                >
+                  <span class="ml-tablet-drawer-item-icon" aria-hidden="true">
+                    <component :is="item.svg" v-if="item.svg" />
+                    <svg
+                      v-else
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="1.8"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                    >
+                      <path
+                        v-for="(d, idx) in item.paths ?? defaultToolPaths(item)"
+                        :key="idx"
+                        :d="d"
+                      />
+                    </svg>
+                  </span>
+                  <span class="ml-tablet-drawer-item-meta">
+                    <span class="ml-tablet-drawer-item-label">{{
+                      item.label
+                    }}</span>
+                    <span v-if="item.command" class="ml-tablet-drawer-item-cmd">{{
+                      formatCmdBadge(item.command)
+                    }}</span>
+                  </span>
+                  <span
+                    role="button"
+                    tabindex="0"
+                    class="ml-tablet-drawer-star is-starred"
+                    :data-testid="`tablet-hub-star-${item.id}`"
+                    @click.stop="toggleFavorite(item.id)"
+                  >
+                    ★
+                  </span>
+                </button>
+              </div>
+            </section>
+
+            <section
+              v-if="activeTab === 'draw' && recentItems.length > 0"
+              class="ml-tablet-drawer-group"
+              data-testid="tablet-hub-recent-group"
+            >
+              <div class="ml-tablet-drawer-group-title">
+                {{ t('main.tablet.recentGroup') }}
+              </div>
+              <div class="ml-tablet-drawer-grid">
+                <button
+                  v-for="item in recentItems"
+                  :key="`rec-${item.id}`"
+                  type="button"
+                  class="ml-tablet-drawer-item"
+                  :disabled="item.disabled"
+                  :data-tool-id="item.id"
+                  @click="runItem(item)"
+                >
+                  <span class="ml-tablet-drawer-item-icon" aria-hidden="true">
+                    <component :is="item.svg" v-if="item.svg" />
+                    <svg
+                      v-else
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="1.8"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                    >
+                      <path
+                        v-for="(d, idx) in item.paths ?? defaultToolPaths(item)"
+                        :key="idx"
+                        :d="d"
+                      />
+                    </svg>
+                  </span>
+                  <span class="ml-tablet-drawer-item-meta">
+                    <span class="ml-tablet-drawer-item-label">{{
+                      item.label
+                    }}</span>
+                    <span v-if="item.command" class="ml-tablet-drawer-item-cmd">{{
+                      formatCmdBadge(item.command)
+                    }}</span>
+                  </span>
+                </button>
+              </div>
+            </section>
+
             <section
               v-for="group in activeGroups"
               :key="group.id"
@@ -661,6 +914,17 @@
                     class="ml-tablet-drawer-item-dot"
                     aria-hidden="true"
                   />
+                  <span
+                    v-else-if="item.command"
+                    role="button"
+                    tabindex="0"
+                    class="ml-tablet-drawer-star"
+                    :class="{ 'is-starred': isFavorite(item.id) }"
+                    :data-testid="`tablet-hub-star-${item.id}`"
+                    @click.stop="toggleFavorite(item.id)"
+                  >
+                    {{ isFavorite(item.id) ? '★' : '☆' }}
+                  </span>
                 </button>
               </div>
             </section>
@@ -680,6 +944,7 @@ import {
   type AcApTabletDockPosition,
   type AcApTabletNavOrientation,
   type AcApTabletNavPlacement,
+  type AcApTabletPenBarrelAction,
   type AcApTabletPenPickMode,
   acapToggleGridEnabled,
   AcApUiRegistry,
@@ -704,6 +969,7 @@ import {
   isDark,
   LOCALE_OPTIONS,
   toggleDark,
+  useDocumentDirtyState,
   useIsMobile,
   useLocale,
   useSettings,
@@ -779,6 +1045,70 @@ const systemVars = useSystemVars(AcApDocManager.instance)
 const { setUiMode } = useIsMobile()
 const { currentLocale, setLocale } = useLocale()
 const { isFullscreen, toggle: toggleFullscreen } = useFullscreen()
+const { flushDraftBackup, clearDraftBackup } = useDocumentDirtyState()
+
+const FAVORITES_STORAGE_KEY = 'ml.tablet.favoriteTools'
+const RECENT_STORAGE_KEY = 'ml.tablet.recentTools'
+
+function loadStoredIds(key: string): string[] {
+  try {
+    const raw = window.localStorage.getItem(key)
+    if (!raw) return []
+    const parsed = JSON.parse(raw)
+    return Array.isArray(parsed)
+      ? parsed.filter((v): v is string => typeof v === 'string')
+      : []
+  } catch {
+    return []
+  }
+}
+
+const favoriteIds = ref<string[]>(loadStoredIds(FAVORITES_STORAGE_KEY))
+const recentIds = ref<string[]>(loadStoredIds(RECENT_STORAGE_KEY))
+
+function isFavorite(id: string): boolean {
+  return favoriteIds.value.includes(id)
+}
+
+function toggleFavorite(id: string) {
+  const next = isFavorite(id)
+    ? favoriteIds.value.filter(v => v !== id)
+    : [id, ...favoriteIds.value].slice(0, 12)
+  favoriteIds.value = next
+  try {
+    window.localStorage.setItem(FAVORITES_STORAGE_KEY, JSON.stringify(next))
+  } catch {
+    // ignore storage errors
+  }
+}
+
+function recordRecentTool(id: string) {
+  const next = [id, ...recentIds.value.filter(v => v !== id)].slice(0, 8)
+  recentIds.value = next
+  try {
+    window.localStorage.setItem(RECENT_STORAGE_KEY, JSON.stringify(next))
+  } catch {
+    // ignore storage errors
+  }
+}
+
+function toggleAutoDraft() {
+  AcApSettingManager.instance.tabletAutoDraftEnabled =
+    !features.tabletAutoDraftEnabled
+}
+
+function toggleDrawNoPlotLayers() {
+  AcApSettingManager.instance.tabletDrawNoPlotLayers =
+    !features.tabletDrawNoPlotLayers
+}
+
+function saveDraftNow() {
+  void flushDraftBackup()
+}
+
+function clearDraftNow() {
+  void clearDraftBackup()
+}
 
 const activeTab = ref<TabId>(props.initialTab)
 const searchQuery = ref('')
@@ -1046,6 +1376,40 @@ function toggleGestureShortcuts() {
     !features.tabletGestureShortcuts
 }
 
+function toggleDoubleTapZoom() {
+  AcApSettingManager.instance.tabletDoubleTapZoomEnabled =
+    !features.tabletDoubleTapZoomEnabled
+}
+
+function onBoxLongPressInput(e: Event) {
+  const value = Number((e.target as HTMLInputElement).value)
+  if (Number.isFinite(value)) {
+    AcApSettingManager.instance.tabletBoxLongPressMs = value
+  }
+}
+
+function toggleDirectOsnapCommit() {
+  AcApSettingManager.instance.tabletDirectCommitOnOsnap =
+    !features.tabletDirectCommitOnOsnap
+}
+
+function toggleAutoPenLock() {
+  AcApSettingManager.instance.tabletAutoPenLock = !features.tabletAutoPenLock
+}
+
+function setPenBarrelAction(action: AcApTabletPenBarrelAction) {
+  AcApSettingManager.instance.tabletPenBarrelAction = action
+}
+
+const penBarrelOptions = computed<
+  Array<{ value: AcApTabletPenBarrelAction; label: string }>
+>(() => [
+  { value: 'none', label: t('main.tablet.barrelNone') },
+  { value: 'confirm', label: t('main.tablet.barrelConfirm') },
+  { value: 'toggle-ortho', label: t('main.tablet.barrelOrtho') },
+  { value: 'toggle-osnap', label: t('main.tablet.barrelOsnap') }
+])
+
 function setDockPosition(pos: AcApTabletDockPosition) {
   AcApSettingManager.instance.tabletDockPosition = pos
 }
@@ -1236,6 +1600,7 @@ const viewMeasureGroups = computed<DrawerGroup[]>(() => [
     items: [
       cmd('pan', 'pan'),
       cmd('zoomExtents', 'zoom\nall'),
+      cmd('zoomPrev', 'zoom\nprevious'),
       cmd('zoomWindow', 'zoom\nw'),
       cmd('orbit3d', '3dorbit'),
       cmd('view', 'view'),
@@ -1496,18 +1861,68 @@ const allCommandGroups = computed<DrawerGroup[]>(() =>
   ])
 )
 
+const ZH_SEARCH_ALIASES: Record<string, string[]> = {
+  修剪: ['trim'],
+  延伸: ['extend'],
+  圓角: ['fillet'],
+  倒角: ['chamfer'],
+  偏移: ['offset'],
+  陣列: ['array'],
+  鏡射: ['mirror'],
+  拉伸: ['stretch'],
+  聚合線: ['pline', 'polyline'],
+  多段線: ['pline', 'polyline'],
+  文字: ['mtext', 'text'],
+  標註: ['dim'],
+  圖塊: ['block', 'insert'],
+  圖層: ['layer'],
+  填充: ['hatch'],
+  剖面線: ['hatch'],
+  批註: ['markup'],
+  量測: ['measure'],
+  縮放: ['zoom'],
+  復原: ['undo'],
+  重做: ['redo']
+}
+
+const allItemsById = computed(() => {
+  const map = new Map<string, DrawerItem>()
+  for (const g of allCommandGroups.value) {
+    for (const item of g.items) {
+      if (!map.has(item.id)) map.set(item.id, item)
+    }
+  }
+  return map
+})
+
+const favoriteItems = computed<DrawerItem[]>(() =>
+  favoriteIds.value
+    .map(id => allItemsById.value.get(id))
+    .filter((item): item is DrawerItem => Boolean(item))
+)
+
+const recentItems = computed<DrawerItem[]>(() =>
+  recentIds.value
+    .map(id => allItemsById.value.get(id))
+    .filter((item): item is DrawerItem => Boolean(item))
+)
+
 const filteredCommandGroups = computed<DrawerGroup[]>(() => {
   const q = trimmedQuery.value
   if (!q) return []
+  const aliasTokens = Object.entries(ZH_SEARCH_ALIASES)
+    .filter(([zh]) => zh.includes(q) || q.includes(zh))
+    .flatMap(([, cmds]) => cmds)
   return allCommandGroups.value
     .map(group => ({
       ...group,
-      items: group.items.filter(
-        item =>
-          item.label.toLowerCase().includes(q) ||
-          item.id.toLowerCase().includes(q) ||
-          (item.command?.toLowerCase().includes(q) ?? false)
-      )
+      items: group.items.filter(item => {
+        const label = item.label.toLowerCase()
+        const id = item.id.toLowerCase()
+        const cmd = item.command?.toLowerCase() ?? ''
+        if (label.includes(q) || id.includes(q) || cmd.includes(q)) return true
+        return aliasTokens.some(tok => id.includes(tok) || cmd.includes(tok))
+      })
     }))
     .filter(group => group.items.length > 0)
 })
@@ -1540,6 +1955,9 @@ function formatCmdBadge(command: string): string {
 
 function runItem(item: DrawerItem) {
   if (item.disabled) return
+  if (item.command) {
+    recordRecentTool(item.id)
+  }
   if (!item.keepOpen) close()
   if (item.action) {
     item.action()
@@ -2059,5 +2477,19 @@ function runItem(item: DrawerItem) {
 .ml-tablet-drawer-fade-enter-from .ml-tablet-drawer,
 .ml-tablet-drawer-fade-leave-to .ml-tablet-drawer {
   transform: scale(0.96);
+}
+
+.ml-tablet-drawer-star {
+  margin-left: auto;
+  padding: 4px 6px;
+  font-size: 14px;
+  line-height: 1;
+  color: rgba(148, 163, 184, 0.55);
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.ml-tablet-drawer-star.is-starred {
+  color: #f59e0b;
 }
 </style>

@@ -62,7 +62,7 @@ export class AcApFilletCmd extends AcEdCommand {
     )
 
     while (true) {
-      const first = await this.promptFirstObject()
+      const first = await this.promptFirstObject(db)
       if (first === 'cancel') return
       if (first === 'done') return
 
@@ -185,14 +185,14 @@ export class AcApFilletCmd extends AcEdCommand {
     AcDbSysVarManager.instance().setVar(name, value, db)
   }
 
-  private async promptFirstObject(): Promise<
+  private async promptFirstObject(db: AcDbDatabase): Promise<
     | { kind: 'entity'; objectId: AcDbObjectId; pickedPoint?: AcGePoint3dLike }
     | { kind: 'keyword'; keyword: FilletKeyword }
     | 'cancel'
     | 'done'
   > {
     const prompt = new AcEdPromptEntityOptions(
-      AcApI18n.t('jig.fillet.selectFirst')
+      `${AcApI18n.t('jig.fillet.selectFirst')} (R=${formatNum(this.radius(db))})`
     )
     prompt.allowNone = true
     prompt.setRejectMessage(AcApI18n.t('jig.fillet.rejectObject'))
@@ -231,7 +231,7 @@ export class AcApFilletCmd extends AcEdCommand {
     | 'cancel'
   > {
     const prompt = new AcEdPromptEntityOptions(
-      AcApI18n.t('jig.fillet.selectSecond')
+      `${AcApI18n.t('jig.fillet.selectSecond')} (R=${formatNum(this.radius(db))})`
     )
     prompt.setRejectMessage(AcApI18n.t('jig.fillet.rejectObject'))
     addFilletKeyword(prompt, 'radius')

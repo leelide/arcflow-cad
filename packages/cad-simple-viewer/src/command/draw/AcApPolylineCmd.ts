@@ -52,6 +52,8 @@ export class AcApPolylineJig extends AcEdPreviewJig<AcGePoint2dLike> {
   private _polyline: AcDbPolyline
   private _points: AcGePoint2d[]
   private _bulges: (number | undefined)[]
+  private _startWidths: number[]
+  private _endWidths: number[]
   private _currentBulge?: number
   private _bulgeProvider?: (endPoint: AcGePoint2dLike) => number | undefined
   private _endPointProvider?: (cursor: AcGePoint2dLike) => AcGePoint2dLike
@@ -59,29 +61,22 @@ export class AcApPolylineJig extends AcEdPreviewJig<AcGePoint2dLike> {
   private _hasTemp: boolean = false
   private _appliedBulge?: number
 
-  /**
-   * Create a polyline preview jig for point acquisition.
-   *
-   * @param view - The associated view for transient rendering.
-   * @param points - Confirmed polyline vertices.
-   * @param bulges - Bulge values aligned with `points`.
-   * @param currentBulge - Optional fixed bulge used for the preview segment.
-   * @param bulgeProvider - Optional function to compute bulge based on the
-   *                        current (possibly projected) end point.
-   * @param endPointProvider - Optional cursor → endpoint map (Angle mode).
-   */
   constructor(
     view: AcEdBaseView,
     points: AcGePoint2d[],
     bulges: (number | undefined)[],
     currentBulge?: number,
     bulgeProvider?: (endPoint: AcGePoint2dLike) => number | undefined,
-    endPointProvider?: (cursor: AcGePoint2dLike) => AcGePoint2dLike
+    endPointProvider?: (cursor: AcGePoint2dLike) => AcGePoint2dLike,
+    startWidths: number[] = [],
+    endWidths: number[] = []
   ) {
     super(view)
     this._polyline = new AcDbPolyline()
     this._points = points
     this._bulges = bulges
+    this._startWidths = startWidths
+    this._endWidths = endWidths
     this._currentBulge = currentBulge
     this._bulgeProvider = bulgeProvider
     this._endPointProvider = endPointProvider
@@ -121,7 +116,13 @@ export class AcApPolylineJig extends AcEdPreviewJig<AcGePoint2dLike> {
     if (desiredBulge !== this._appliedBulge) {
       const lastPoint = this._points[lastIndex]
       this._polyline.removeVertexAt(lastIndex)
-      this._polyline.addVertexAt(lastIndex, lastPoint, desiredBulge)
+      this._polyline.addVertexAt(
+        lastIndex,
+        lastPoint,
+        desiredBulge,
+        this._startWidths[lastIndex],
+        this._endWidths[lastIndex]
+      )
       this._appliedBulge = desiredBulge
     }
 
@@ -138,7 +139,13 @@ export class AcApPolylineJig extends AcEdPreviewJig<AcGePoint2dLike> {
    */
   private addBaseVertices() {
     this._points.forEach((p, index) =>
-      this._polyline.addVertexAt(index, p, this._bulges[index])
+      this._polyline.addVertexAt(
+        index,
+        p,
+        this._bulges[index],
+        this._startWidths[index],
+        this._endWidths[index]
+      )
     )
   }
 }
@@ -170,12 +177,20 @@ class AcApPolylineStaticJig<T> extends AcEdPreviewJig<T> {
   constructor(
     view: AcEdBaseView,
     points: AcGePoint2d[],
-    bulges: (number | undefined)[]
+    bulges: (number | undefined)[],
+    startWidths: number[] = [],
+    endWidths: number[] = []
   ) {
     super(view)
     this._polyline = new AcDbPolyline()
     points.forEach((p, index) =>
-      this._polyline.addVertexAt(index, p, bulges[index])
+      this._polyline.addVertexAt(
+        index,
+        p,
+        bulges[index],
+        startWidths[index],
+        endWidths[index]
+      )
     )
   }
 
@@ -207,6 +222,10 @@ export class AcApPolylineCmd extends AcEdCommand {
     AcApDocManager.instance.editor.resetInputToggles()
     const points: AcGePoint2d[] = []
     const bulges: (number | undefined)[] = []
+    const startWidths: number[] = []
+    const endWidths: number[] = []
+    let currentStartWidth = 0
+    let currentEndWidth = 0
     let closed = false
     const applyArcDirection = (bulge?: number) => {
       if (bulge == null) return bulge
@@ -223,7 +242,13 @@ export class AcApPolylineCmd extends AcEdCommand {
       return acgeBulgeFromStartEndDirection(start, end, getIncomingTangent())
     }
     const createStaticJig = <T>() =>
-      new AcApPolylineStaticJig<T>(context.view, points, bulges)
+      new AcApPolylineStaticJig<T>(
+        context.view,
+        points,
+        bulges,
+        startWidths,
+        endWidths
+      )
     const createPreviewJig = (
       currentBulge?: number,
       bulgeProvider?: (endPoint: AcGePoint2dLike) => number | undefined,
@@ -235,7 +260,9 @@ export class AcApPolylineCmd extends AcEdCommand {
         bulges,
         currentBulge,
         bulgeProvider,
-        endPointProvider
+        endPointProvider,
+        startWidths,
+        endWidths
       )
     const getCurrentPoint = () => points[points.length - 1]
     const setSegmentBulge = (bulge?: number) => {
@@ -244,14 +271,75 @@ export class AcApPolylineCmd extends AcEdCommand {
       }
     }
     const appendPoint = (point: AcGePoint2dLike) => {
+      if (points.length > 0) {
+        startWidths[points.length - 1] = currentStartWidth
+        endWidths[points.length - 1] = currentEndWidth
+        currentStartWidth = currentEndWidth
+      }
       points.push(new AcGePoint2d(point))
       bulges.push(undefined)
+      startWidths.push(currentStartWidth)
+      endWidths.push(currentEndWidth)
     }
     const undoLast = () => {
       if (points.length <= 1) return
       points.pop()
       bulges.pop()
+      startWidths.pop()
+      endWidths.pop()
       bulges[bulges.length - 1] = undefined
+    }
+    const promptSegmentWidths = async (isHalf: boolean): Promise<boolean> => {
+      const mult = isHalf ? 2 : 1
+      const startPrompt = new AcEdPromptDoubleOptions(
+        AcApI18n.t(isHalf ? 'jig.polyline.startHalfwidth' : 'jig.polyline.startWidth')
+      )
+      startPrompt.allowNegative = false
+      startPrompt.allowZero = true
+      startPrompt.defaultValue = currentStartWidth / mult
+      startPrompt.useDefaultValue = true
+      startPrompt.allowNone = true
+      startPrompt.jig = createStaticJig<number>()
+      const startRes = await AcApDocManager.instance.editor.getDouble(startPrompt)
+      if (
+        startRes.status !== AcEdPromptStatus.OK &&
+        startRes.status !== AcEdPromptStatus.None
+      ) {
+        return false
+      }
+      const sw =
+        startRes.status === AcEdPromptStatus.None
+          ? currentStartWidth
+          : Math.max(0, (startRes.value ?? 0) * mult)
+
+      const endPrompt = new AcEdPromptDoubleOptions(
+        AcApI18n.t(isHalf ? 'jig.polyline.endHalfwidth' : 'jig.polyline.endWidth')
+      )
+      endPrompt.allowNegative = false
+      endPrompt.allowZero = true
+      endPrompt.defaultValue = sw / mult
+      endPrompt.useDefaultValue = true
+      endPrompt.allowNone = true
+      endPrompt.jig = createStaticJig<number>()
+      const endRes = await AcApDocManager.instance.editor.getDouble(endPrompt)
+      if (
+        endRes.status !== AcEdPromptStatus.OK &&
+        endRes.status !== AcEdPromptStatus.None
+      ) {
+        return false
+      }
+      const ew =
+        endRes.status === AcEdPromptStatus.None
+          ? sw
+          : Math.max(0, (endRes.value ?? 0) * mult)
+
+      currentStartWidth = sw
+      currentEndWidth = ew
+      if (points.length > 0) {
+        startWidths[points.length - 1] = currentStartWidth
+        endWidths[points.length - 1] = currentEndWidth
+      }
+      return true
     }
     const shouldFinish = (status: AcEdPromptStatus) =>
       status !== AcEdPromptStatus.OK && status !== AcEdPromptStatus.Keyword
@@ -282,6 +370,16 @@ export class AcApPolylineCmd extends AcEdCommand {
           AcApI18n.t('jig.polyline.keywords.length.display'),
           AcApI18n.t('jig.polyline.keywords.length.global'),
           AcApI18n.t('jig.polyline.keywords.length.local')
+        )
+        prompt.keywords.add(
+          AcApI18n.t('jig.polyline.keywords.width.display'),
+          AcApI18n.t('jig.polyline.keywords.width.global'),
+          AcApI18n.t('jig.polyline.keywords.width.local')
+        )
+        prompt.keywords.add(
+          AcApI18n.t('jig.polyline.keywords.halfwidth.display'),
+          AcApI18n.t('jig.polyline.keywords.halfwidth.global'),
+          AcApI18n.t('jig.polyline.keywords.halfwidth.local')
         )
         prompt.keywords.add(
           AcApI18n.t('jig.polyline.keywords.undo.display'),
@@ -332,6 +430,10 @@ export class AcApPolylineCmd extends AcEdCommand {
             if (!next) return 'continue'
             setSegmentBulge(undefined)
             appendPoint(next)
+          } else if (keyword === 'Width') {
+            if (!(await promptSegmentWidths(false))) return 'finish'
+          } else if (keyword === 'Halfwidth') {
+            if (!(await promptSegmentWidths(true))) return 'finish'
           } else if (keyword === 'Undo') {
             undoLast()
           } else if (keyword === 'Close' && points.length > 1) {
@@ -360,9 +462,9 @@ export class AcApPolylineCmd extends AcEdCommand {
           AcApI18n.t('jig.polyline.nextPointWithArcOptions')
         )
         prompt.keywords.add(
-          AcApI18n.t('jig.polyline.keywords.angle.display'),
-          AcApI18n.t('jig.polyline.keywords.angle.global'),
-          AcApI18n.t('jig.polyline.keywords.angle.local')
+          AcApI18n.t('jig.polyline.keywords.radius.display'),
+          AcApI18n.t('jig.polyline.keywords.radius.global'),
+          AcApI18n.t('jig.polyline.keywords.radius.local')
         )
         prompt.keywords.add(
           AcApI18n.t('jig.polyline.keywords.center.display'),
@@ -370,24 +472,34 @@ export class AcApPolylineCmd extends AcEdCommand {
           AcApI18n.t('jig.polyline.keywords.center.local')
         )
         prompt.keywords.add(
-          AcApI18n.t('jig.polyline.keywords.direction.display'),
-          AcApI18n.t('jig.polyline.keywords.direction.global'),
-          AcApI18n.t('jig.polyline.keywords.direction.local')
-        )
-        prompt.keywords.add(
           AcApI18n.t('jig.polyline.keywords.secondPoint.display'),
           AcApI18n.t('jig.polyline.keywords.secondPoint.global'),
           AcApI18n.t('jig.polyline.keywords.secondPoint.local')
         )
         prompt.keywords.add(
-          AcApI18n.t('jig.polyline.keywords.radius.display'),
-          AcApI18n.t('jig.polyline.keywords.radius.global'),
-          AcApI18n.t('jig.polyline.keywords.radius.local')
+          AcApI18n.t('jig.polyline.keywords.angle.display'),
+          AcApI18n.t('jig.polyline.keywords.angle.global'),
+          AcApI18n.t('jig.polyline.keywords.angle.local')
+        )
+        prompt.keywords.add(
+          AcApI18n.t('jig.polyline.keywords.direction.display'),
+          AcApI18n.t('jig.polyline.keywords.direction.global'),
+          AcApI18n.t('jig.polyline.keywords.direction.local')
         )
         prompt.keywords.add(
           AcApI18n.t('jig.polyline.keywords.line.display'),
           AcApI18n.t('jig.polyline.keywords.line.global'),
           AcApI18n.t('jig.polyline.keywords.line.local')
+        )
+        prompt.keywords.add(
+          AcApI18n.t('jig.polyline.keywords.width.display'),
+          AcApI18n.t('jig.polyline.keywords.width.global'),
+          AcApI18n.t('jig.polyline.keywords.width.local')
+        )
+        prompt.keywords.add(
+          AcApI18n.t('jig.polyline.keywords.halfwidth.display'),
+          AcApI18n.t('jig.polyline.keywords.halfwidth.global'),
+          AcApI18n.t('jig.polyline.keywords.halfwidth.local')
         )
         prompt.keywords.add(
           AcApI18n.t('jig.polyline.keywords.undo.display'),
@@ -426,6 +538,14 @@ export class AcApPolylineCmd extends AcEdCommand {
         const keyword = result.stringResult ?? ''
         if (keyword === 'Line') {
           this.machine.setState(new LineState(this.machine))
+          return 'continue'
+        }
+        if (keyword === 'Width') {
+          if (!(await promptSegmentWidths(false))) return 'finish'
+          return 'continue'
+        }
+        if (keyword === 'Halfwidth') {
+          if (!(await promptSegmentWidths(true))) return 'finish'
           return 'continue'
         }
         if (keyword === 'Undo') {
@@ -680,7 +800,13 @@ export class AcApPolylineCmd extends AcEdCommand {
       const db = context.doc.database
       const polyline = new AcDbPolyline()
       points.forEach((p, index) =>
-        polyline.addVertexAt(index, p, bulges[index])
+        polyline.addVertexAt(
+          index,
+          p,
+          bulges[index],
+          startWidths[index],
+          endWidths[index]
+        )
       )
       if (closed) {
         polyline.closed = true

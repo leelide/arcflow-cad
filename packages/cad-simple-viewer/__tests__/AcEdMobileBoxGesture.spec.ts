@@ -229,4 +229,39 @@ describe('acedAttachMobileBoxGesture', () => {
     })
     expect(onDoubleTap).toHaveBeenCalledTimes(1)
   })
+
+  it('activates box immediately on drag when immediateBox is true without waiting for long-press', () => {
+    const onActivate = jest.fn()
+    const onMove = jest.fn()
+    const onBoxEnd = jest.fn()
+    dispose = acedAttachMobileBoxGesture({
+      element,
+      immediateBox: () => true,
+      onActivate,
+      onMove,
+      onBoxEnd
+    })
+
+    dispatchPointer(element, 'pointerdown', {
+      pointerId: 9,
+      clientX: 30,
+      clientY: 40
+    })
+    expect(onActivate).not.toHaveBeenCalled()
+
+    dispatchPointer(element, 'pointermove', {
+      pointerId: 9,
+      clientX: 90,
+      clientY: 85
+    })
+    expect(onActivate).toHaveBeenCalledWith(30, 40)
+    expect(onMove).toHaveBeenCalledWith(90, 85)
+
+    dispatchPointer(window, 'pointerup', {
+      pointerId: 9,
+      clientX: 90,
+      clientY: 85
+    })
+    expect(onBoxEnd).toHaveBeenCalledWith(90, 85, true)
+  })
 })

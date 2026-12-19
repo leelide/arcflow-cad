@@ -180,6 +180,9 @@ class AcApCircleDynamicJig extends AcEdPreviewJig<AcGePoint3dLike> {
  * Command to create one circle.
  */
 export class AcApCircleCmd extends AcEdCommand {
+  /** Last successfully used circle radius, reused as default when pressing Confirm/Enter. */
+  private static _lastRadius?: number
+
   /**
    * Creates CIRCLE command instance.
    */
@@ -533,19 +536,32 @@ export class AcApCircleCmd extends AcEdCommand {
    * @returns Resolved circle definition, or `undefined` on cancel/invalid input.
    */
   private async runCenterFlow(context: AcApContext, center: AcGePoint3dLike) {
-    const radiusPrompt = new AcEdPromptDistanceOptions(
-      AcApI18n.t('jig.circle.radiusOrDiameter')
-    )
+    const lastRadius = AcApCircleCmd._lastRadius
+    const promptMsg =
+      lastRadius != null
+        ? `${AcApI18n.t('jig.circle.radiusOrDiameter')} <${lastRadius}>`
+        : AcApI18n.t('jig.circle.radiusOrDiameter')
+    const radiusPrompt = new AcEdPromptDistanceOptions(promptMsg)
     addKeyword(radiusPrompt, 'diameter')
     radiusPrompt.allowZero = false
     radiusPrompt.useBasePoint = true
     radiusPrompt.useDashedLine = true
     radiusPrompt.basePoint = new AcGePoint3d(center)
+    if (lastRadius != null) {
+      radiusPrompt.defaultValue = lastRadius
+      radiusPrompt.useDefaultValue = true
+      radiusPrompt.allowNone = true
+    }
     radiusPrompt.jig = new AcApCircleJig(context.view, center)
     const radiusResult =
       await AcApDocManager.instance.editor.getDistance(radiusPrompt)
     if (radiusResult.status === AcEdPromptStatus.OK) {
-      return createCircleFromCenterRadius(center, radiusResult.value ?? 0)
+      const r = radiusResult.value ?? 0
+      if (r > 0) AcApCircleCmd._lastRadius = r
+      return createCircleFromCenterRadius(center, r)
+    }
+    if (radiusResult.status === AcEdPromptStatus.None && lastRadius != null) {
+      return createCircleFromCenterRadius(center, lastRadius)
     }
     if (
       radiusResult.status === AcEdPromptStatus.Keyword &&
@@ -567,18 +583,31 @@ export class AcApCircleCmd extends AcEdCommand {
     context: AcApContext,
     center: AcGePoint3dLike
   ) {
-    const diameterPrompt = new AcEdPromptDistanceOptions(
-      AcApI18n.t('jig.circle.diameter')
-    )
+    const lastDiameter =
+      AcApCircleCmd._lastRadius != null ? AcApCircleCmd._lastRadius * 2 : undefined
+    const promptMsg =
+      lastDiameter != null
+        ? `${AcApI18n.t('jig.circle.diameter')} <${lastDiameter}>`
+        : AcApI18n.t('jig.circle.diameter')
+    const diameterPrompt = new AcEdPromptDistanceOptions(promptMsg)
     diameterPrompt.allowZero = false
     diameterPrompt.useBasePoint = true
     diameterPrompt.useDashedLine = true
     diameterPrompt.basePoint = new AcGePoint3d(center)
+    if (lastDiameter != null) {
+      diameterPrompt.defaultValue = lastDiameter
+      diameterPrompt.useDefaultValue = true
+      diameterPrompt.allowNone = true
+    }
     diameterPrompt.jig = new AcApCircleJig(context.view, center)
     const diameterResult =
       await AcApDocManager.instance.editor.getDistance(diameterPrompt)
+    if (diameterResult.status === AcEdPromptStatus.None && lastDiameter != null) {
+      return createCircleFromCenterRadius(center, lastDiameter / 2)
+    }
     if (diameterResult.status !== AcEdPromptStatus.OK) return undefined
     const radius = (diameterResult.value ?? 0) / 2
+    if (radius > 0) AcApCircleCmd._lastRadius = radius
     return createCircleFromCenterRadius(center, radius)
   }
 

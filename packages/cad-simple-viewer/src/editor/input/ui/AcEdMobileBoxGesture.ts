@@ -50,6 +50,16 @@ export interface AcEdMobileBoxGestureHost {
    * Defaults to 8 CSS pixels.
    */
   clickThresholdPx?: number
+  /**
+   * Long-press delay (ms) before box selection activates; defaults to
+   * {@link ACED_TOUCH_POINT_LONG_PRESS_MS}.
+   */
+  longPressMs?: () => number
+  /**
+   * When returning true, dragging >= 6 CSS px activates box selection
+   * immediately without waiting for long-press.
+   */
+  immediateBox?: () => boolean
 }
 
 const DOUBLE_TAP_MAX_DELAY_MS = 260
@@ -67,8 +77,11 @@ export function acedAttachMobileBoxGesture(
   const session = new AcEdTouchPointSession()
   const clickThreshold = host.clickThresholdPx ?? 8
   let activated = false
+  let immediateActive = false
   let startClientX = 0
   let startClientY = 0
+  let downClientX = 0
+  let downClientY = 0
   let capturePointerId: number | null = null
   let lastTapTime = 0
   let lastTapClientX = 0
@@ -98,6 +111,7 @@ export function acedAttachMobileBoxGesture(
   const resetGesture = () => {
     const wasActivated = activated
     activated = false
+    immediateActive = false
     lastTapTime = 0
     session.cancel()
     clearCapture()
@@ -116,23 +130,44 @@ export function acedAttachMobileBoxGesture(
     e.preventDefault()
     acedArmTouchMouseGuard()
     activated = false
-    session.start(e.pointerId, e.clientX, e.clientY, () => {
-      activated = true
-      startClientX = session.x
-      startClientY = session.y
-      acedClearDomSelection()
-      host.setNavigationEnabled?.(false)
-      capturePointerId = e.pointerId
-      try {
-        host.element.setPointerCapture(e.pointerId)
-      } catch {
-        capturePointerId = null
-      }
-      host.onActivate(session.x, session.y)
-    })
+    immediateActive = host.immediateBox?.() === true
+    downClientX = e.clientX
+    downClientY = e.clientY
+    const longPressDelay = host.longPressMs?.() ?? ACED_TOUCH_POINT_LONG_PRESS_MS
+    session.start(
+      e.pointerId,
+      e.clientX,
+      e.clientY,
+      () => {
+        activated = true
+        startClientX = session.x
+        startClientY = session.y
+        acedClearDomSelection()
+        host.setNavigationEnabled?.(false)
+        capturePointerId = e.pointerId
+        try {
+          host.element.setPointerCapture(e.pointerId)
+        } catch {
+          capturePointerId = null
+        }
+        host.onActivate(session.x, session.y)
+      },
+      longPressDelay
+    )
   }
 
   const applyMove = (clientX: number, clientY: number) => {
+    if (immediateActive && !activated) {
+      if (Math.hypot(clientX - downClientX, clientY - downClientY) >= 6) {
+        session.promoteToLoupe()
+        if (activated) {
+          host.onMove(clientX, clientY)
+        }
+        return 'continue' as const
+      }
+      session.move(clientX, clientY, false)
+      return 'continue' as const
+    }
     const moved = session.move(clientX, clientY, true)
     if (moved === 'panning') {
       clearCapture()
@@ -166,6 +201,7 @@ export function acedAttachMobileBoxGesture(
       ? session.end()
       : (session.cancel(), 'ignore' as const)
     activated = false
+    immediateActive = false
     clearCapture()
     restoreNavigation()
     finishCompat()

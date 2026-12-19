@@ -247,6 +247,7 @@ export class AcApStretchCmd extends AcEdCommand {
       AcApI18n.t('jig.stretch.crossingFirst'),
       AcApI18n.t('jig.stretch.crossingSecond')
     )
+    options.forceMode = 'crossing'
     const result = await AcApDocManager.instance.editor.getBox(options)
     if (result.status !== AcEdPromptStatus.OK || !result.value) {
       return null

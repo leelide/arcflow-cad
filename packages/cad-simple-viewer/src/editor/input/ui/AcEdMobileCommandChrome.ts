@@ -4,6 +4,7 @@ import {
 } from '../../../app/AcApDocsUrl.js'
 import { AcApI18n } from '../../../i18n/AcApI18n.js'
 import {
+  type AcUiMobileNumpadPromptKind,
   type AcUiMobileSessionMetricTexts,
   AcUiMobileSessionPanel,
   type AcUiMobileSessionPanelLabels
@@ -61,6 +62,10 @@ export interface AcEdMobileCommandChromeState {
   showMetrics: boolean
   /** Enables the compact CAD numeric pad toggle for distance/point/angle entry. */
   allowNumericPad?: boolean
+  /** Contextual kind of numeric input (`'point'` vs scalar distance/angle/factor). */
+  numpadPromptKind?: AcUiMobileNumpadPromptKind
+  /** When true, preserves current keypad open state and mode across prompts. */
+  preserveNumpadState?: boolean
   /** Replace the metric row with a text field for {@link AcEdInputManager.getString}. */
   showStringInput?: boolean
   /** Initial value for the string field. */
@@ -140,6 +145,8 @@ export class AcEdMobileCommandChrome {
         allowNone: state.allowNone,
         showMetrics: state.showMetrics,
         allowNumericPad: state.allowNumericPad,
+        numpadPromptKind: state.numpadPromptKind,
+        preserveNumpadState: state.preserveNumpadState,
         showStringInput: state.showStringInput,
         stringValue: state.stringValue,
         stringPlaceholder: state.stringPlaceholder,
@@ -266,6 +273,8 @@ function chromeLabels(): AcUiMobileSessionPanelLabels {
     numpadDirectionHint: t('main.mobileCommand.numpadDirectionHint'),
     numpadPointHint: t('main.mobileCommand.numpadPointHint'),
     numpadModeDist: t('main.mobileCommand.numpadModeDist'),
+    numpadModeAngle: t('main.mobileCommand.numpadModeAngle'),
+    numpadModeScalar: t('main.mobileCommand.numpadModeScalar'),
     numpadModePolar: t('main.mobileCommand.numpadModePolar'),
     numpadModeCoords: t('main.mobileCommand.numpadModeCoords'),
     numpadDistLabel: t('main.mobileCommand.numpadDistLabel'),
@@ -273,6 +282,7 @@ function chromeLabels(): AcUiMobileSessionPanelLabels {
     numpadXLabel: t('main.mobileCommand.numpadXLabel'),
     numpadYLabel: t('main.mobileCommand.numpadYLabel'),
     numpadRelative: t('main.mobileCommand.numpadRelative'),
+    numpadAbsolute: t('main.mobileCommand.numpadAbsolute'),
     numpadDistPreview: t('main.mobileCommand.numpadDistPreview'),
     numpadPolarPreview: t('main.mobileCommand.numpadPolarPreview'),
     numpadCoordsPreview: t('main.mobileCommand.numpadCoordsPreview'),

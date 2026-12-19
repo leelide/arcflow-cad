@@ -360,6 +360,11 @@ describe('AcApSettingManager layers', () => {
     expect(settings.tabletNavOrientation).toBe('horizontal')
     expect(settings.tabletNavX).toBeNull()
     expect(settings.tabletNavY).toBeNull()
+    expect(settings.tabletDoubleTapZoomEnabled).toBe(true)
+    expect(settings.tabletBoxLongPressMs).toBe(320)
+    expect(settings.tabletDirectCommitOnOsnap).toBe(true)
+    expect(settings.tabletAutoPenLock).toBe(false)
+    expect(settings.tabletPenBarrelAction).toBe('confirm')
 
     settings.uiMode = 'tablet'
     settings.tabletRadialDiscEnabled = true
@@ -376,6 +381,11 @@ describe('AcApSettingManager layers', () => {
     settings.tabletNavOrientation = 'vertical'
     settings.tabletNavX = 240
     settings.tabletNavY = 96
+    settings.tabletDoubleTapZoomEnabled = false
+    settings.tabletBoxLongPressMs = 260
+    settings.tabletDirectCommitOnOsnap = false
+    settings.tabletAutoPenLock = true
+    settings.tabletPenBarrelAction = 'toggle-ortho'
     AcApSettingManager.resetInstanceForTesting()
 
     const reloaded = AcApSettingManager.instance
@@ -394,5 +404,10 @@ describe('AcApSettingManager layers', () => {
     expect(reloaded.tabletNavOrientation).toBe('vertical')
     expect(reloaded.tabletNavX).toBe(240)
     expect(reloaded.tabletNavY).toBe(96)
+    expect(reloaded.tabletDoubleTapZoomEnabled).toBe(false)
+    expect(reloaded.tabletBoxLongPressMs).toBe(260)
+    expect(reloaded.tabletDirectCommitOnOsnap).toBe(false)
+    expect(reloaded.tabletAutoPenLock).toBe(true)
+    expect(reloaded.tabletPenBarrelAction).toBe('toggle-ortho')
   })
 })

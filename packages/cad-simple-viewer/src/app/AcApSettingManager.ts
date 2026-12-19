@@ -62,6 +62,13 @@ export type AcApTabletNavPlacement = 'floating' | 'docked'
 /** Preferred layout direction of the independent Tablet Select/Pan/Pen-Mode strip. */
 export type AcApTabletNavOrientation = 'horizontal' | 'vertical'
 
+/** Preferred action when pressing the stylus barrel/side button on tablet. */
+export type AcApTabletPenBarrelAction =
+  | 'none'
+  | 'confirm'
+  | 'toggle-ortho'
+  | 'toggle-osnap'
+
 /**
  * Configuration settings for the CAD application.
  *
@@ -211,6 +218,20 @@ export interface AcApSettings {
   tabletNavX: number | null
   /** Free-dragged Y coordinate (CSS px) for the Select/Pan/Drop pod, or null for default anchor. */
   tabletNavY: number | null
+  /** Whether double-tapping empty canvas triggers Zoom Extents on tablet. */
+  tabletDoubleTapZoomEnabled: boolean
+  /** Long-press delay (ms) for touch box selection and snap loupe (`200`..`600`). */
+  tabletBoxLongPressMs: number
+  /** When true, drag-release stylus picks with an active OSNAP point commit directly instead of staging direction. */
+  tabletDirectCommitOnOsnap: boolean
+  /** When true, recent stylus activity temporarily suppresses single-finger canvas picks/points. */
+  tabletAutoPenLock: boolean
+  /** Action bound to the stylus barrel/side button during commands. */
+  tabletPenBarrelAction: AcApTabletPenBarrelAction
+  /** Whether unsaved drawings are periodically backed up to IndexedDB as recoverable drafts. */
+  tabletAutoDraftEnabled: boolean
+  /** Whether non-plotting (No-Plot) layers are drawn by default when opening drawings. */
+  tabletDrawNoPlotLayers: boolean
 }
 
 /**
@@ -334,7 +355,14 @@ const DEFAULT_VALUES: AcApSettings = {
   tabletNavPlacement: 'floating',
   tabletNavOrientation: 'horizontal',
   tabletNavX: null,
-  tabletNavY: null
+  tabletNavY: null,
+  tabletDoubleTapZoomEnabled: true,
+  tabletBoxLongPressMs: 320,
+  tabletDirectCommitOnOsnap: true,
+  tabletAutoPenLock: false,
+  tabletPenBarrelAction: 'confirm',
+  tabletAutoDraftEnabled: true,
+  tabletDrawNoPlotLayers: false
 }
 
 function normalizeGridSpacingValue(value: unknown, fallback = 10): number {
@@ -409,6 +437,25 @@ function normalizeTabletNavOrientation(
   value: unknown
 ): AcApTabletNavOrientation {
   return value === 'vertical' ? 'vertical' : 'horizontal'
+}
+
+function normalizeTabletBoxLongPressMs(value: unknown): number {
+  const n = typeof value === 'number' ? value : Number(value)
+  if (!Number.isFinite(n)) return 320
+  return Math.min(600, Math.max(200, Math.round(n)))
+}
+
+function normalizeTabletPenBarrelAction(
+  value: unknown
+): AcApTabletPenBarrelAction {
+  if (
+    value === 'none' ||
+    value === 'toggle-ortho' ||
+    value === 'toggle-osnap'
+  ) {
+    return value
+  }
+  return 'confirm'
 }
 
 /** Default localStorage key for persisting user preferences */
@@ -683,6 +730,24 @@ export class AcApSettingManager<T extends AcApSettings = AcApSettings> {
         didMigrate = true
       }
     }
+    if (migrated.tabletBoxLongPressMs !== undefined) {
+      const normalized = normalizeTabletBoxLongPressMs(
+        migrated.tabletBoxLongPressMs
+      )
+      if (migrated.tabletBoxLongPressMs !== normalized) {
+        migrated.tabletBoxLongPressMs = normalized
+        didMigrate = true
+      }
+    }
+    if (migrated.tabletPenBarrelAction !== undefined) {
+      const normalized = normalizeTabletPenBarrelAction(
+        migrated.tabletPenBarrelAction
+      )
+      if (migrated.tabletPenBarrelAction !== normalized) {
+        migrated.tabletPenBarrelAction = normalized
+        didMigrate = true
+      }
+    }
     if (didMigrate) {
       localStorage.setItem(
         AcApSettingManager._storageKey,
@@ -768,7 +833,11 @@ export class AcApSettingManager<T extends AcApSettings = AcApSettings> {
                   ? (normalizeOptionalRgbColor(value) as T[K])
                   : key === 'uiMode'
                     ? (normalizeUiModeValue(value) as T[K])
-                    : value
+                    : key === 'tabletBoxLongPressMs'
+                      ? (normalizeTabletBoxLongPressMs(value) as T[K])
+                      : key === 'tabletPenBarrelAction'
+                        ? (normalizeTabletPenBarrelAction(value) as T[K])
+                        : value
     const persist = options?.persist !== false
     this._session[key] = resolvedValue
     if (persist) {
@@ -1371,6 +1440,76 @@ export class AcApSettingManager<T extends AcApSettings = AcApSettings> {
   /** Sets free-dragged Y coordinate (CSS px) for the Select/Pan/Drop pod. */
   set tabletNavY(value: number | null) {
     this.set('tabletNavY', normalizeTabletDockCoord(value))
+  }
+
+  /** Gets whether double-tapping empty canvas triggers Zoom Extents on tablet. */
+  get tabletDoubleTapZoomEnabled() {
+    return this.get('tabletDoubleTapZoomEnabled')
+  }
+
+  /** Sets whether double-tapping empty canvas triggers Zoom Extents on tablet. */
+  set tabletDoubleTapZoomEnabled(value: boolean) {
+    this.set('tabletDoubleTapZoomEnabled', Boolean(value))
+  }
+
+  /** Gets the long-press delay (ms) for touch box selection and snap loupe. */
+  get tabletBoxLongPressMs() {
+    return this.get('tabletBoxLongPressMs')
+  }
+
+  /** Sets the long-press delay (ms) for touch box selection and snap loupe. */
+  set tabletBoxLongPressMs(value: number) {
+    this.set('tabletBoxLongPressMs', normalizeTabletBoxLongPressMs(value))
+  }
+
+  /** Gets whether drag-release stylus picks with OSNAP active commit directly. */
+  get tabletDirectCommitOnOsnap() {
+    return this.get('tabletDirectCommitOnOsnap')
+  }
+
+  /** Sets whether drag-release stylus picks with OSNAP active commit directly. */
+  set tabletDirectCommitOnOsnap(value: boolean) {
+    this.set('tabletDirectCommitOnOsnap', Boolean(value))
+  }
+
+  /** Gets whether recent stylus input temporarily guards against finger picks. */
+  get tabletAutoPenLock() {
+    return this.get('tabletAutoPenLock')
+  }
+
+  /** Sets whether recent stylus input temporarily guards against finger picks. */
+  set tabletAutoPenLock(value: boolean) {
+    this.set('tabletAutoPenLock', Boolean(value))
+  }
+
+  /** Gets the action bound to the stylus barrel/side button. */
+  get tabletPenBarrelAction() {
+    return this.get('tabletPenBarrelAction')
+  }
+
+  /** Sets the action bound to the stylus barrel/side button. */
+  set tabletPenBarrelAction(value: AcApTabletPenBarrelAction) {
+    this.set('tabletPenBarrelAction', normalizeTabletPenBarrelAction(value))
+  }
+
+  /** Gets whether automatic IndexedDB draft backup is enabled. */
+  get tabletAutoDraftEnabled() {
+    return this.get('tabletAutoDraftEnabled')
+  }
+
+  /** Sets whether automatic IndexedDB draft backup is enabled. */
+  set tabletAutoDraftEnabled(value: boolean) {
+    this.set('tabletAutoDraftEnabled', Boolean(value))
+  }
+
+  /** Gets whether non-plotting layers are drawn when opening drawings. */
+  get tabletDrawNoPlotLayers() {
+    return this.get('tabletDrawNoPlotLayers')
+  }
+
+  /** Sets whether non-plotting layers are drawn when opening drawings. */
+  set tabletDrawNoPlotLayers(value: boolean) {
+    this.set('tabletDrawNoPlotLayers', Boolean(value))
   }
 
   /**

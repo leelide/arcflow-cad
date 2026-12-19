@@ -11,6 +11,7 @@ export class AcEdPromptBoxOptions extends AcEdPromptOptions<AcGeBox2d> {
   private _useDashedLine: boolean = false
   private _disableOSnap: boolean = false
   private _allowNone: boolean = false
+  private _forceMode?: 'window' | 'crossing'
 
   constructor(firstCornerMessage: string, secondCornerMessage: string) {
     super(firstCornerMessage)
@@ -81,6 +82,20 @@ export class AcEdPromptBoxOptions extends AcEdPromptOptions<AcGeBox2d> {
   set disableOSnap(flag: boolean) {
     if (!this.isReadOnly) {
       this._disableOSnap = flag
+    }
+  }
+
+  /**
+   * When set, locks box selection mode to `'window'` or `'crossing'` regardless
+   * of drag direction (used by STRETCH to guarantee Crossing mode).
+   */
+  get forceMode(): 'window' | 'crossing' | undefined {
+    return this._forceMode
+  }
+
+  set forceMode(mode: 'window' | 'crossing' | undefined) {
+    if (!this.isReadOnly) {
+      this._forceMode = mode
     }
   }
 }

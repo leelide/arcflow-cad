@@ -88,6 +88,7 @@ import {
   AcEdMobileCommandChrome,
   type AcEdMobileKeywordChip
 } from './AcEdMobileCommandChrome.js'
+import type { AcUiMobileNumpadPromptKind } from '../../../ui/AcUiMobileSessionPanel.js'
 import {
   acedComputeSessionMetrics,
   type AcEdMobileSessionMetrics
@@ -184,7 +185,13 @@ export class AcEdInputManager {
     }
   }
   /** Clears leftover mobile chrome when a command ends. */
+  private readonly _onCommandWillStart = () => {
+    this._inCommandSession = true
+    this._preserveNumpadForCommand = false
+  }
   private readonly _onCommandEnded = () => {
+    this._inCommandSession = false
+    this._preserveNumpadForCommand = false
     this.clearConfirmedPointMarks()
     if (this._mobileChrome.isOpen) {
       this.endMobilePrompt()
@@ -225,6 +232,12 @@ export class AcEdInputManager {
   private _activeRejector: ((err?: Error) => void) | null = null
   /** Confirm callback of the active prompt session (`✓` or staged point commit). */
   private _activeConfirmHandler: (() => void) | null = null
+  /** Undo-keyword callback of the active prompt session, when an Undo option is exposed. */
+  private _activeUndoKeywordHandler: (() => void) | null = null
+  /** True while inside an active command lifecycle (`commandWillStart`..`commandEnded`). */
+  private _inCommandSession = false
+  /** Preserves numeric keypad open/closed state across consecutive prompts of one command. */
+  private _preserveNumpadForCommand = false
   /** True while two-step stylus picking holds an unconfirmed staged target point. */
   private _stagedPenPointActive = false
   /** Latest WCS point aimed by canvas hover / stylus / touch during a prompt. */
@@ -283,6 +296,7 @@ export class AcEdInputManager {
     // Safety net: if a prompt failed to clean up, close the mobile session
     // panel when the command finishes so the bottom chrome cannot linger.
     // Also clear confirmed-point plus marks for the finished command.
+    editorEvents.commandWillStart.addEventListener(this._onCommandWillStart)
     editorEvents.commandEnded.addEventListener(this._onCommandEnded)
   }
 
@@ -309,6 +323,9 @@ export class AcEdInputManager {
     )
     this.view.events.viewResize.removeEventListener(
       this._boundRepositionConfirmedPointMarks
+    )
+    this._editorEvents.commandWillStart.removeEventListener(
+      this._onCommandWillStart
     )
     this._editorEvents.commandEnded.removeEventListener(this._onCommandEnded)
     this._sessionAccessoryController.dispose()
@@ -431,6 +448,7 @@ export class AcEdInputManager {
    */
   cancelActiveInput() {
     this._activeConfirmHandler = null
+    this.setActiveUndoKeywordHandler(null)
     this._lastAimPointWcs = null
     this.setStagedPenPointActive(false)
     const rejector = this._activeRejector
@@ -452,6 +470,29 @@ export class AcEdInputManager {
       return this.submitPromptText('')
     }
     return false
+  }
+
+  /** Whether the active prompt currently offers an enabled `Undo` keyword option. */
+  get hasActiveUndoKeyword(): boolean {
+    return this._activeUndoKeywordHandler != null
+  }
+
+  /** Triggers the active prompt's `Undo` keyword if one is currently available. */
+  triggerActiveUndoKeyword(): boolean {
+    if (!this._activeUndoKeywordHandler) return false
+    this._activeUndoKeywordHandler()
+    return true
+  }
+
+  private setActiveUndoKeywordHandler(handler: (() => void) | null): void {
+    const had = this._activeUndoKeywordHandler != null
+    this._activeUndoKeywordHandler = handler
+    const has = handler != null
+    if (had !== has && typeof CustomEvent !== 'undefined') {
+      this.view.container.dispatchEvent(
+        new CustomEvent('ml-undo-keyword-change', { detail: { available: has } })
+      )
+    }
   }
 
   /** Whether the active prompt can open the CAD distance/coordinate keypad. */
@@ -509,6 +550,7 @@ export class AcEdInputManager {
     allowNone: boolean
     showMetrics: boolean
     allowNumericPad?: boolean
+    numpadPromptKind?: AcUiMobileNumpadPromptKind
     showStringInput?: boolean
     stringValue?: string
     stringPlaceholder?: string
@@ -519,6 +561,12 @@ export class AcEdInputManager {
     onSubmitInput?: (value: string) => boolean
   }): void {
     this._activeConfirmHandler = args.onConfirm
+    const undoKw = (args.keywords ?? []).find(
+      kw => kw.enabled && kw.globalName.toLowerCase() === 'undo'
+    )
+    this.setActiveUndoKeywordHandler(
+      undoKw ? () => args.onKeyword(undoKw.globalName) : null
+    )
     this.syncDesktopCommandLineVisibility()
     if (!acedInteractionStrategy().point.usesSessionChrome) return
     this._mobileChrome.show(
@@ -528,6 +576,9 @@ export class AcEdInputManager {
         allowNone: args.allowNone,
         showMetrics: args.showMetrics,
         allowNumericPad: args.allowNumericPad,
+        numpadPromptKind: args.numpadPromptKind,
+        preserveNumpadState:
+          this._inCommandSession && this._preserveNumpadForCommand,
         showStringInput: args.showStringInput,
         stringValue: args.stringValue,
         stringPlaceholder: args.stringPlaceholder
@@ -548,8 +599,11 @@ export class AcEdInputManager {
   /** Closes the mobile command chrome and restores desktop CLI visibility. */
   private endMobilePrompt(): void {
     this._activeConfirmHandler = null
+    this.setActiveUndoKeywordHandler(null)
     this._lastAimPointWcs = null
     this.setStagedPenPointActive(false)
+    this._preserveNumpadForCommand =
+      this._inCommandSession && this._mobileChrome.isNumpadOpen
     this._mobileChrome.hide()
     this.syncDesktopCommandLineVisibility()
     this._sessionAccessoryController.remountActiveSessionAccessory()
@@ -2282,7 +2336,8 @@ export class AcEdInputManager {
 
     const drawPreview = (pos: AcGePoint2dLike) => {
       const cwcsP2 = this.view.worldToScreen(pos)
-      const mode = this.view.getSelectionMode(cwcsP1, cwcsP2)
+      const mode =
+        options.forceMode ?? this.view.getSelectionMode(cwcsP1, cwcsP2)
       const style = this.view.getSelectionPreviewStyle(mode, 'add')
       const left = Math.min(cwcsP2.x, cwcsP1.x)
       const top = Math.min(cwcsP2.y, cwcsP1.y)
@@ -2311,7 +2366,9 @@ export class AcEdInputManager {
     const p2 = await this.getPointInternal(options2, cleanup, drawPreview)
 
     const box = new AcGeBox2d().expandByPoint(p1).expandByPoint(p2)
-    const mode = this.view.getSelectionMode(cwcsP1, this.view.worldToScreen(p2))
+    const mode =
+      options.forceMode ??
+      this.view.getSelectionMode(cwcsP1, this.view.worldToScreen(p2))
     return new AcEdPromptBoxResult(AcEdPromptStatus.OK, box, undefined, mode)
   }
 
@@ -2370,7 +2427,8 @@ export class AcEdInputManager {
         const curWcs = this.view.screenToWorld(curCanvas)
         const p1 = this.view.worldToScreen(startWcs)
         const p2 = this.view.worldToScreen(curWcs)
-        const mode = this.view.getSelectionMode(startCanvas, curCanvas)
+        const mode =
+          options.forceMode ?? this.view.getSelectionMode(startCanvas, curCanvas)
         const style = this.view.getSelectionPreviewStyle(mode, 'add')
         Object.assign(previewEl.style, {
           left: `${Math.min(p1.x, p2.x)}px`,
@@ -2404,7 +2462,8 @@ export class AcEdInputManager {
         const box = new AcGeBox2d()
           .expandByPoint(startWcs)
           .expandByPoint(endWcs)
-        const mode = this.view.getSelectionMode(startCanvas, endCanvas)
+        const mode =
+          options.forceMode ?? this.view.getSelectionMode(startCanvas, endCanvas)
         cleanup()
         resolve(
           new AcEdPromptBoxResult(AcEdPromptStatus.OK, box, undefined, mode)
@@ -2531,6 +2590,7 @@ export class AcEdInputManager {
 
       disposeGesture = acedAttachMobileBoxGesture({
         element: this.view.canvas,
+        longPressMs: () => AcApSettingManager.instance.tabletBoxLongPressMs,
         setNavigationEnabled: enabled => {
           this.view.setNavigationEnabled(enabled)
         },
@@ -3040,6 +3100,16 @@ export class AcEdInputManager {
           (options.inputCount === 2 || basePoint != null))
       const allowPickCommit = options.allowPickCommit !== false
       const isStringPrompt = options.handler instanceof AcEdStringHandler
+      const numpadPromptKind: AcUiMobileNumpadPromptKind =
+        options.handler instanceof AcEdDistanceHandler
+          ? 'distance'
+          : options.handler instanceof AcEdAngleHandler
+            ? 'angle'
+            : options.handler instanceof AcEdNumericalHandler ||
+                options.handler instanceof AcEdDoubleHandler ||
+                options.handler instanceof AcEdIntegerHandler
+              ? 'scalar'
+              : 'point'
 
       const getDynamicValue: AcEdFloatingInputDynamicValueCallback<T> = pos => {
         if (!showStringInput) {
@@ -3166,6 +3236,7 @@ export class AcEdInputManager {
         allowNone,
         showMetrics,
         allowNumericPad: !isStringPrompt,
+        numpadPromptKind,
         showStringInput,
         stringValue:
           showStringInput && defaultBehavior.useDefaultValue

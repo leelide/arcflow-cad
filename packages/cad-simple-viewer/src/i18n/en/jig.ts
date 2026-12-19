@@ -521,6 +521,16 @@ export default {
         local: 'Undo',
         global: 'Undo'
       },
+      switchToExtend: {
+        display: 'eXtend(X)',
+        local: 'eXtend',
+        global: 'eXtend'
+      },
+      switchToTrim: {
+        display: 'Trim(X)',
+        local: 'Trim',
+        global: 'Trim'
+      },
       quick: {
         display: 'Quick(Q)',
         local: 'Quick',
@@ -1110,6 +1120,11 @@ export default {
         display: 'ThreePoint(T)',
         local: 'ThreePoint',
         global: 'ThreePoint'
+      },
+      flipArc: {
+        display: 'Flip Arc(F)',
+        local: 'Flip',
+        global: 'Flip'
       }
     }
   },
@@ -1843,6 +1858,16 @@ export default {
         display: 'Radius(R)',
         local: 'Radius',
         global: 'Radius'
+      },
+      width: {
+        display: 'Width(W)',
+        local: 'Width',
+        global: 'Width'
+      },
+      halfwidth: {
+        display: 'Halfwidth(H)',
+        local: 'Halfwidth',
+        global: 'Halfwidth'
       }
     },
     arcAngle: 'Specify arc angle',
@@ -1851,13 +1876,18 @@ export default {
     arcSecondPoint: 'Specify second point on arc',
     arcEndPoint: 'Specify arc end point',
     arcRadius: 'Specify arc radius',
-    segmentLength: 'Specify length of line'
+    segmentLength: 'Specify length of line',
+    startWidth: 'Specify starting width',
+    endWidth: 'Specify ending width',
+    startHalfwidth: 'Specify starting half-width',
+    endHalfwidth: 'Specify ending half-width'
   },
   rect: {
     firstPoint: 'Specify first corner point',
     nextPoint: 'Specify other corner point',
     firstPointWithOptions: 'Specify first corner point or',
     otherCornerWithOptions: 'Specify other corner point or',
+    dimensionQuadrant: 'Specify quadrant corner point or <Confirm>',
     chamferFirst: 'Specify first chamfer distance',
     chamferSecond: 'Specify second chamfer distance',
     filletRadius: 'Specify fillet radius',

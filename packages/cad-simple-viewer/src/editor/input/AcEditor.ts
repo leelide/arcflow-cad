@@ -200,6 +200,16 @@ export class AcEditor {
     return this._inputManager.confirmActiveInput()
   }
 
+  /** Whether the active prompt currently exposes an enabled `Undo` keyword. */
+  get hasActiveUndoKeyword(): boolean {
+    return this._inputManager.hasActiveUndoKeyword
+  }
+
+  /** Triggers the active prompt's `Undo` keyword if available. */
+  triggerActiveUndoKeyword(): boolean {
+    return this._inputManager.triggerActiveUndoKeyword()
+  }
+
   /** Whether a two-step stylus pick currently holds a staged target point. */
   get hasStagedPenPoint(): boolean {
     return this._inputManager.hasStagedPenPoint

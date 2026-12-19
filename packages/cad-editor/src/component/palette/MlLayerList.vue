@@ -91,6 +91,50 @@
             t('main.toolPalette.layerManager.toolbar.setCurrent')
           }}</span>
         </el-button>
+        <el-button
+          v-if="hasSelectedEntities"
+          text
+          :size="isTabletMode ? 'default' : 'small'"
+          class="ml-layer-manager-toolbar-btn"
+          data-testid="layer-assign-selected"
+          :title="t('main.toolPalette.layerManager.toolbar.assignSelected')"
+          :aria-label="t('main.toolPalette.layerManager.toolbar.assignSelected')"
+          :disabled="!selectedLayer || isDraftingNewLayer"
+          @click="handleAssignSelected"
+        >
+          <el-icon :size="16"><Check /></el-icon>
+          <span v-if="isTabletMode" class="ml-layer-manager-toolbar-label">{{
+            t('main.toolPalette.layerManager.toolbar.assignSelected')
+          }}</span>
+        </el-button>
+        <el-button
+          text
+          :size="isTabletMode ? 'default' : 'small'"
+          class="ml-layer-manager-toolbar-btn"
+          data-testid="layer-turn-all-on"
+          :title="t('main.toolPalette.layerManager.toolbar.turnAllOn')"
+          :aria-label="t('main.toolPalette.layerManager.toolbar.turnAllOn')"
+          @click="handleTurnAllOn"
+        >
+          <el-icon :size="16"><View /></el-icon>
+          <span v-if="isTabletMode" class="ml-layer-manager-toolbar-label">{{
+            t('main.toolPalette.layerManager.toolbar.turnAllOn')
+          }}</span>
+        </el-button>
+        <el-button
+          text
+          :size="isTabletMode ? 'default' : 'small'"
+          class="ml-layer-manager-toolbar-btn"
+          data-testid="layer-thaw-all"
+          :title="t('main.toolPalette.layerManager.toolbar.thawAll')"
+          :aria-label="t('main.toolPalette.layerManager.toolbar.thawAll')"
+          @click="handleThawAll"
+        >
+          <el-icon :size="16"><Sunny /></el-icon>
+          <span v-if="isTabletMode" class="ml-layer-manager-toolbar-label">{{
+            t('main.toolPalette.layerManager.toolbar.thawAll')
+          }}</span>
+        </el-button>
       </div>
     </div>
 
@@ -162,14 +206,18 @@
 
 <script setup lang="ts">
 import {
+  Check,
   Filter,
   FolderAdd,
   Plus,
-  Search
+  Search,
+  Sunny,
+  View
 } from '@element-plus/icons-vue'
 import {
   AcApDocManager,
-  AcApLayerService
+  AcApLayerService,
+  acapRunDatabaseEdit
 } from '@mlightcad/cad-simple-viewer'
 import { AcCmColor, AcCmTransparency } from '@mlightcad/data-model'
 import {
@@ -685,6 +733,57 @@ const handleSetCurrent = () => {
         }),
     type: ok ? 'success' : 'error'
   })
+}
+
+const hasSelectedEntities = computed(() => {
+  try {
+    return (props.editor.curView?.selectionSet?.count ?? 0) > 0
+  } catch {
+    return false
+  }
+})
+
+const handleAssignSelected = () => {
+  const layerName = selectedLayerName.value
+  const db = props.editor.curDocument?.database
+  const view = props.editor.curView
+  if (!layerName || !db || !view || view.selectionSet.count === 0) return
+
+  let movedCount = 0
+  const blockTable = db.tables.blockTable
+  acapRunDatabaseEdit(db, 'Layer', () => {
+    for (const id of view.selectionSet.ids) {
+      const entity = blockTable.getEntityById(id)
+      if (!entity || entity.layer === layerName) continue
+      entity.layer = layerName
+      movedCount += 1
+    }
+  })
+  if (movedCount > 0) {
+    ElMessage({
+      message: t('main.toolPalette.layerManager.messages.assignedLayer', {
+        count: movedCount,
+        name: layerName
+      }),
+      type: 'success'
+    })
+  }
+}
+
+const handleTurnAllOn = () => {
+  for (const layer of layers) {
+    if (!layer.isOn) {
+      setLayerOn(layer.name, true)
+    }
+  }
+}
+
+const handleThawAll = () => {
+  for (const layer of layers) {
+    if (layer.isFrozen) {
+      setLayerFrozen(layer.name, false)
+    }
+  }
 }
 </script>
 
