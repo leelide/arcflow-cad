@@ -48,6 +48,7 @@ import {
   AcApCircleCmd,
   AcApCloseCmd,
   AcApCommandLineCmd,
+  AcApMViewCmd,
   AcApCommandLineHideCmd,
   AcApConvertToBmpCmd,
   AcApConvertToDxfCmd,
@@ -2460,6 +2461,7 @@ export class AcApDocManager {
     addSystemCommand('cachefont', 'cachefont', new AcApCacheFontCmd())
     addSystemCommand('circle', 'circle', new AcApCircleCmd())
     addSystemCommand('close', 'close', new AcApCloseCmd())
+    addSystemCommand('mview', 'mview', new AcApMViewCmd())
     addSystemCommand('commandline', 'commandline', new AcApCommandLineCmd())
     addSystemCommand(
       'commandlinehide',

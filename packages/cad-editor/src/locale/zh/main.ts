@@ -1395,6 +1395,11 @@ export default {
   },
   tablet: {
     allTools: '全部工具',
+    home: '首頁',
+    newLayout: '新增配置',
+    renameLayout: '重新命名配置',
+    deleteLayout: '刪除配置',
+    createViewport: '建立視口 (MVIEW)',
     desktopMode: '桌面版',
     backupCli: '指令',
     backupCliTooltip: '顯示/隱藏備用命令列',

@@ -302,103 +302,6 @@
           class="ml-tablet-dock-group ml-tablet-dock-pinned"
         >
           <button
-            v-if="isWriteMode"
-            type="button"
-            class="ml-tablet-dock-item"
-            data-testid="tablet-dock-sel-move"
-            :title="t('main.tablet.actions.move')"
-            @click="runCommand('move')"
-          >
-            <span class="ml-tablet-dock-icon" aria-hidden="true">
-              <component :is="rawIcons.move" />
-            </span>
-            <span class="ml-tablet-dock-label">{{
-              t('main.tablet.moveShort')
-            }}</span>
-          </button>
-
-          <button
-            v-if="isWriteMode"
-            type="button"
-            class="ml-tablet-dock-item"
-            data-testid="tablet-dock-sel-copy"
-            :title="t('main.tablet.actions.copy')"
-            @click="runCommand('copy')"
-          >
-            <span class="ml-tablet-dock-icon" aria-hidden="true">
-              <svg
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="2"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-              >
-                <path d="M8 8m0 2a2 2 0 0 1 2 -2h8a2 2 0 0 1 2 2v8a2 2 0 0 1 -2 2h-8a2 2 0 0 1 -2 -2z" />
-                <path d="M16 8v-2a2 2 0 0 0 -2 -2h-8a2 2 0 0 0 -2 2v8a2 2 0 0 0 2 2h2" />
-              </svg>
-            </span>
-            <span class="ml-tablet-dock-label">{{
-              t('main.tablet.copyShort')
-            }}</span>
-          </button>
-
-          <button
-            v-if="isWriteMode"
-            type="button"
-            class="ml-tablet-dock-item"
-            data-testid="tablet-dock-sel-rotate"
-            :title="t('main.tablet.actions.rotate')"
-            @click="runCommand('rotate')"
-          >
-            <span class="ml-tablet-dock-icon" aria-hidden="true">
-              <svg
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="2"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-              >
-                <path d="M21 12a9 9 0 1 1-2.64-6.36" />
-                <path d="M21 3v6h-6" />
-              </svg>
-            </span>
-            <span class="ml-tablet-dock-label">{{
-              t('main.tablet.rotateShort')
-            }}</span>
-          </button>
-
-          <button
-            v-if="isWriteMode"
-            type="button"
-            class="ml-tablet-dock-item is-danger"
-            data-testid="tablet-dock-sel-erase"
-            :title="t('main.tablet.actions.erase')"
-            @click="runCommand('erase')"
-          >
-            <span class="ml-tablet-dock-icon" aria-hidden="true">
-              <svg
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="2"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-              >
-                <path d="M4 7h16" />
-                <path d="M10 11v6" />
-                <path d="M14 11v6" />
-                <path d="M5 7l1 12a2 2 0 0 0 2 2h8a2 2 0 0 0 2 -2l1 -12" />
-                <path d="M9 7v-3a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v3" />
-              </svg>
-            </span>
-            <span class="ml-tablet-dock-label">{{
-              t('main.tablet.eraseShort')
-            }}</span>
-          </button>
-
-          <button
             type="button"
             class="ml-tablet-dock-item"
             data-testid="tablet-dock-properties"
@@ -439,64 +342,55 @@
         </div>
 
         <div v-else class="ml-tablet-dock-group ml-tablet-dock-pinned">
-          <template v-if="navPlacement === 'docked'">
-            <button
-              type="button"
-              class="ml-tablet-dock-item"
-              :class="{ 'is-active': viewMode === AcEdViewMode.SELECTION }"
-              data-testid="tablet-mode-select"
-              :aria-pressed="viewMode === AcEdViewMode.SELECTION"
-              :title="t('main.tablet.selectMode')"
-              @click="switchMode(AcEdViewMode.SELECTION)"
-            >
-              <span class="ml-tablet-dock-icon" aria-hidden="true">
-                <svg
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="1.9"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                >
-                  <path d="m4 4 7 16 2.5-6.5L20 11 4 4z" />
-                </svg>
-              </span>
-              <span class="ml-tablet-dock-label">{{
-                t('main.tablet.selectMode')
-              }}</span>
-            </button>
+          <button
+            type="button"
+            class="ml-tablet-dock-item"
+            :class="{ 'is-active': additiveSelection }"
+            data-testid="tablet-nav-additive"
+            :aria-pressed="additiveSelection"
+            :title="t('main.tablet.additiveSelectHint')"
+            @click="toggleAdditiveSelection"
+          >
+            <span class="ml-tablet-dock-icon" aria-hidden="true">
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+              >
+                <path d="M12 5v14M5 12h14" />
+              </svg>
+            </span>
+            <span class="ml-tablet-dock-label">{{
+              t('main.tablet.additiveShort')
+            }}</span>
+          </button>
 
-            <button
-              type="button"
-              class="ml-tablet-dock-item"
-              :class="{ 'is-active': viewMode === AcEdViewMode.PAN }"
-              data-testid="tablet-mode-pan"
-              :aria-pressed="viewMode === AcEdViewMode.PAN"
-              :title="t('main.tablet.panMode')"
-              @click="switchMode(AcEdViewMode.PAN)"
-            >
-              <span class="ml-tablet-dock-icon" aria-hidden="true">
-                <svg
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="1.9"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                >
-                  <path d="M18 11V6a2 2 0 0 0-4 0" />
-                  <path d="M14 10V4a2 2 0 0 0-4 0v6" />
-                  <path d="M10 10.5V6a2 2 0 0 0-4 0v8" />
-                  <path
-                    d="M6 14v-1a2 2 0 0 0-4 0v2c0 4.4 3.6 8 8 8h2c3.3 0 6-2.7 6-6v-6a2 2 0 0 0-4 0"
-                  />
-                </svg>
-              </span>
-              <span class="ml-tablet-dock-label">{{
-                t('main.tablet.panMode')
-              }}</span>
-            </button>
-          </template>
+          <button
+            type="button"
+            class="ml-tablet-dock-item"
+            :class="{ 'is-active': boxOnceMode }"
+            data-testid="tablet-nav-box-once"
+            :aria-pressed="boxOnceMode"
+            :title="t('main.tablet.boxOnceHint')"
+            @click="toggleBoxOnceMode"
+          >
+            <span class="ml-tablet-dock-icon" aria-hidden="true">
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.9"
+                stroke-dasharray="3 2"
+              >
+                <rect x="4" y="5" width="16" height="14" rx="1.5" />
+              </svg>
+            </span>
+            <span class="ml-tablet-dock-label">{{
+              t('main.tablet.boxOnceShort')
+            }}</span>
+          </button>
 
           <button
             type="button"
@@ -559,45 +453,26 @@
 
         <span class="ml-tablet-dock-sep" aria-hidden="true" />
 
-        <!-- Long-press + 4-way swipe Category Switcher (tap opens full category picker) -->
-        <button
-          type="button"
-          class="ml-tablet-dock-cat-trigger"
-          :class="{
-            'is-holding': catHoldActive,
-            'is-menu-open': catMenuOpen
-          }"
+        <!-- Direct 1-tap Category Tabs -->
+        <div
+          class="ml-tablet-dock-cat-tabs"
+          role="tablist"
           data-testid="tablet-dock-category-switcher"
-          :title="t('main.tablet.catHoldSwipeHint')"
-          :aria-expanded="catMenuOpen"
-          @pointerdown.stop.prevent="onCategoryPointerDown"
-          @keydown.left.prevent="stepCategory(-1)"
-          @keydown.up.prevent="stepCategory(-1)"
-          @keydown.right.prevent="stepCategory(1)"
-          @keydown.down.prevent="stepCategory(1)"
         >
-          <span class="ml-tablet-dock-cat-name">{{ activeCategoryLabel }}</span>
-          <span class="ml-tablet-dock-cat-dots" aria-hidden="true">
-            <span
-              v-for="tab in categoryTabs"
-              :key="tab.id"
-              class="ml-tablet-dock-cat-dot"
-              :class="{ 'is-active': activeCategory === tab.id }"
-            />
-          </span>
-        </button>
-
-        <button
-          v-if="isWriteMode"
-          type="button"
-          class="ml-tablet-dock-cat-swap"
-          :class="{ 'is-modify': activeCategory === 'modify' }"
-          data-testid="tablet-dock-quick-swap"
-          :title="t('main.tablet.quickSwapDrawModify')"
-          @click.stop="toggleDrawModifyCategory"
-        >
-          {{ t('main.tablet.quickSwapDrawModify') }}
-        </button>
+          <button
+            v-for="tab in categoryTabs"
+            :key="tab.id"
+            type="button"
+            role="tab"
+            class="ml-tablet-dock-cat-tab"
+            :class="{ 'is-active': activeCategory === tab.id }"
+            :aria-selected="activeCategory === tab.id"
+            :data-testid="`tablet-dock-cat-${tab.id}`"
+            @click.stop="selectCategoryFromMenu(tab.id)"
+          >
+            {{ tab.label }}
+          </button>
+        </div>
 
         <!-- Active Category Tool Buttons -->
         <div class="ml-tablet-dock-group">
@@ -1189,9 +1064,9 @@
     </section>
   </div>
 
-  <!-- Independent Repositionable Interaction Pod (Select / Pan / Pen Drop Mode) -->
+  <!-- Floating Nav Pod removed so canvas stays unobstructed; + 加選 & 框選 live inside the dock -->
   <div
-    v-if="!suppressed && navPlacement === 'floating'"
+    v-if="false"
     ref="navPodRef"
     class="ml-tablet-nav-pod"
     :class="`is-${navOrientation}`"
@@ -1801,6 +1676,13 @@ const drawItems = computed<DockItem[]>(() => [
     label: t('main.tablet.actions.mtext'),
     svg: rawIcons.mtext,
     run: () => runCommand('mtext')
+  },
+  {
+    id: 'hatch',
+    command: 'hatch',
+    label: t('main.tablet.actions.hatch'),
+    paths: ['M4 4h16v16H4z', 'm4 12 8-8m-8 16 16-16m-8 16 8-8'],
+    run: () => runCommand('hatch')
   }
 ])
 
@@ -1873,6 +1755,27 @@ const modifyItems = computed<DockItem[]>(() => [
     label: t('main.tablet.actions.fillet'),
     svg: rawIcons.fillet,
     run: () => runCommand('fillet')
+  },
+  {
+    id: 'chamfer',
+    command: 'chamfer',
+    label: t('main.tablet.actions.chamfer'),
+    paths: ['M4 18V9l5-5h11', 'M4 9h5V4'],
+    run: () => runCommand('chamfer')
+  },
+  {
+    id: 'join',
+    command: 'join',
+    label: t('main.tablet.actions.join'),
+    paths: ['M4 12h6m4 0h6', 'm9 9 3 3-3 3'],
+    run: () => runCommand('join')
+  },
+  {
+    id: 'explode',
+    command: 'explode',
+    label: t('main.tablet.actions.explode'),
+    paths: ['M12 12 5 5m7 7 7-7m-7 7-7 7m7-7 7 7'],
+    run: () => runCommand('explode')
   },
   {
     id: 'erase',
@@ -2115,19 +2018,6 @@ const activeCategoryLabel = computed(() => {
   )
 })
 
-function stepCategory(delta: -1 | 1): DockCategory {
-  const tabs = categoryTabs.value
-  if (tabs.length === 0) return activeCategory.value
-  const currentIdx = Math.max(
-    0,
-    tabs.findIndex(tab => tab.id === activeCategory.value)
-  )
-  const nextIdx = (currentIdx + delta + tabs.length) % tabs.length
-  const next = tabs[nextIdx].id
-  activeCategory.value = next
-  return next
-}
-
 const catSwipePreviewArrow = computed(() => {
   if (catSwipeDir.value === 0) return '⇄'
   return catSwipeArrow.value
@@ -2148,95 +2038,6 @@ const catSwipePreviewLabel = computed(() => {
 function selectCategoryFromMenu(id: DockCategory) {
   activeCategory.value = id
   catMenuOpen.value = false
-}
-
-let catHoldTimer: ReturnType<typeof setTimeout> | null = null
-
-function onCategoryPointerDown(e: PointerEvent) {
-  if (e.button !== 0 && e.button !== -1) return
-  const pointerId = e.pointerId
-  const startX = e.clientX
-  const startY = e.clientY
-  let lastDx = 0
-  let lastDy = 0
-  catHoldActive.value = false
-  catSwipeDir.value = 0
-
-  if (catHoldTimer) clearTimeout(catHoldTimer)
-  catHoldTimer = setTimeout(() => {
-    catHoldTimer = null
-    catHoldActive.value = true
-    catMenuOpen.value = false
-  }, 180)
-
-  const onMove = (ev: PointerEvent) => {
-    if (ev.pointerId !== pointerId) return
-    lastDx = ev.clientX - startX
-    lastDy = ev.clientY - startY
-    const dist = Math.hypot(lastDx, lastDy)
-    if (!catHoldActive.value && dist >= 16) {
-      // Allow deliberate slide even slightly before 180ms when finger drags cleanly
-      if (catHoldTimer) {
-        clearTimeout(catHoldTimer)
-        catHoldTimer = null
-      }
-      catHoldActive.value = true
-      catMenuOpen.value = false
-    }
-    if (!catHoldActive.value || dist < 16) {
-      catSwipeDir.value = 0
-      return
-    }
-    if (Math.abs(lastDx) >= Math.abs(lastDy)) {
-      catSwipeDir.value = lastDx >= 0 ? 1 : -1
-      catSwipeArrow.value = lastDx >= 0 ? '→' : '←'
-    } else {
-      catSwipeDir.value = lastDy >= 0 ? 1 : -1
-      catSwipeArrow.value = lastDy >= 0 ? '↓' : '↑'
-    }
-  }
-
-  const cleanup = () => {
-    if (catHoldTimer) {
-      clearTimeout(catHoldTimer)
-      catHoldTimer = null
-    }
-    window.removeEventListener('pointermove', onMove)
-    window.removeEventListener('pointerup', onUp)
-    window.removeEventListener('pointercancel', onCancel)
-  }
-
-  const onUp = (ev: PointerEvent) => {
-    if (ev.pointerId !== pointerId) return
-    lastDx = ev.clientX - startX
-    lastDy = ev.clientY - startY
-    const dist = Math.hypot(lastDx, lastDy)
-    const dir = catSwipeDir.value
-    const wasHold = catHoldActive.value
-    cleanup()
-    catHoldActive.value = false
-    catSwipeDir.value = 0
-    if (dir !== 0) {
-      stepCategory(dir)
-      return
-    }
-    if (!wasHold && dist < 14) {
-      guideOpen.value = false
-      adjustOpen.value = false
-      catMenuOpen.value = !catMenuOpen.value
-    }
-  }
-
-  const onCancel = (ev: PointerEvent) => {
-    if (ev.pointerId !== pointerId) return
-    cleanup()
-    catHoldActive.value = false
-    catSwipeDir.value = 0
-  }
-
-  window.addEventListener('pointermove', onMove)
-  window.addEventListener('pointerup', onUp)
-  window.addEventListener('pointercancel', onCancel)
 }
 
 function setNavPlacement(mode: AcApTabletNavPlacement) {
@@ -2448,11 +2249,6 @@ function triggerUndoStep() {
   guideOpen.value = false
   adjustOpen.value = false
   AcApDocManager.instance.curView.editor.triggerActiveUndoKeyword()
-}
-
-function toggleDrawModifyCategory() {
-  if (!isWriteMode.value) return
-  activeCategory.value = activeCategory.value === 'draw' ? 'modify' : 'draw'
 }
 
 function toggleAdditiveSelection() {
@@ -2690,10 +2486,6 @@ watch(
 )
 
 onUnmounted(() => {
-  if (catHoldTimer) {
-    clearTimeout(catHoldTimer)
-    catHoldTimer = null
-  }
   unsubscribeSelectionState?.()
   unsubscribeSelectionState = undefined
   sizeObserver?.disconnect()
@@ -2944,6 +2736,39 @@ onUnmounted(() => {
   white-space: nowrap;
 }
 
+.ml-tablet-dock-cat-tab {
+  min-height: 26px;
+  padding: 3px 6px;
+  border-radius: 7px;
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  background: rgba(148, 163, 184, 0.08);
+  color: var(--el-text-color-secondary, #cbd5e1);
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.ml-tablet-dock-cat-tab.is-active {
+  background: var(--el-color-primary, #08a5de);
+  border-color: var(--el-color-primary, #08a5de);
+  color: #ffffff;
+}
+
+.ml-tablet-dock-cat-tabs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+  width: 100%;
+}
+
+.ml-tablet-quick-dock.is-top .ml-tablet-dock-cat-tabs {
+  display: flex;
+  flex-direction: row;
+  width: auto;
+}
+
 .ml-tablet-dock-cat-trigger {
   display: flex;
   flex-direction: column;
@@ -2979,7 +2804,40 @@ onUnmounted(() => {
   border-color: #7dd3fc;
 }
 
-.ml-tablet-quick-dock.is-top .ml-tablet-dock-cat-trigger {
+.ml-tablet-quick-dock.is-top .ml-tablet-dock-cat-tab {
+  min-height: 26px;
+  padding: 3px 6px;
+  border-radius: 7px;
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  background: rgba(148, 163, 184, 0.08);
+  color: var(--el-text-color-secondary, #cbd5e1);
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.ml-tablet-dock-cat-tab.is-active {
+  background: var(--el-color-primary, #08a5de);
+  border-color: var(--el-color-primary, #08a5de);
+  color: #ffffff;
+}
+
+.ml-tablet-dock-cat-tabs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+  width: 100%;
+}
+
+.ml-tablet-quick-dock.is-top .ml-tablet-dock-cat-tabs {
+  display: flex;
+  flex-direction: row;
+  width: auto;
+}
+
+.ml-tablet-dock-cat-trigger {
   flex-direction: row;
   width: auto;
   min-height: calc(28px * var(--ml-dock-scale, 1));

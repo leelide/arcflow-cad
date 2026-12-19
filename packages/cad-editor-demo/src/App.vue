@@ -26,6 +26,7 @@
         :theme="viewerTheme"
         :disable-export="disableExport"
         @create="onViewerCreate"
+        @return-home="handleReturnHome"
         :base-url="BASE_URL"
       />
     </div>
@@ -358,6 +359,12 @@ const handleNewDrawing = (options: LandingOpenOptions) => {
     store.isNewDrawing = true
     applyOpenOptions(options)
   })
+}
+
+const handleReturnHome = () => {
+  store.selectedFile = null
+  store.selectedUrl = null
+  store.isNewDrawing = false
 }
 
 onMounted(() => {

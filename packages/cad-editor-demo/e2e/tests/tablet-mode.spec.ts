@@ -389,31 +389,23 @@ test.describe('ArcFlow Landing & Tablet Mode', () => {
     })
     expect(touchZoomSpeed).toBe(1)
 
-    // Tools Drawer opens cleanly with full CAD tabs
-    await page.getByTestId('tablet-all-tools').click()
-    await expect(page.locator('.ml-tablet-drawer')).toBeVisible()
-    await page.locator('.ml-tablet-drawer-close').click()
-    await expect(page.locator('.ml-tablet-drawer')).toHaveCount(0)
-
-    // Familiar Tablet Quick Dock lets users switch Select/Pan and open Quick Guide
+    // Home button and Quick Dock are visible without obstructing canvas
+    await expect(page.getByTestId('tablet-home-btn')).toBeVisible()
     await expect(page.getByTestId('tablet-quick-dock')).toBeVisible()
-    await page.getByTestId('tablet-mode-pan').click()
-    await expect(page.getByTestId('tablet-mode-pan')).toHaveAttribute(
-      'aria-pressed',
-      'true'
-    )
-    await page.getByTestId('tablet-mode-select').click()
-    await expect(page.getByTestId('tablet-mode-select')).toHaveAttribute(
-      'aria-pressed',
-      'true'
-    )
     await page.getByTestId('tablet-dock-guide').click()
     await expect(page.getByTestId('tablet-guide-card')).toBeVisible()
     await page.getByTestId('tablet-dock-guide').click()
     await expect(page.getByTestId('tablet-guide-card')).toHaveCount(0)
 
-    // Running LINE switches Quick Dock into 'command' context and supports two-step stylus pick
-    await page.getByTestId('tablet-dock-pen-mode').click()
+    // Switch to two-step stylus pick via Settings
+    await page.getByTestId('tablet-open-settings').click()
+    await expect(page.locator('.ml-tablet-drawer')).toBeVisible()
+    await page
+      .getByTestId('tablet-settings-precision')
+      .locator('button', { hasText: /Target Reticle|靶心預覽/ })
+      .click()
+    await page.locator('.ml-tablet-drawer-close').click()
+    await expect(page.locator('.ml-tablet-drawer')).toHaveCount(0)
 
     await page.evaluate(() => {
       const manager = (
@@ -588,70 +580,15 @@ test.describe('ArcFlow Landing & Tablet Mode', () => {
     })
     expect(idleRafId).toBeNull()
 
-    // Quick tap category pill opens picker menu; long-press + 4-way swipe switches categories
-    const catPill = page.getByTestId('tablet-dock-category-switcher')
-    await catPill.click()
-    await expect(page.getByTestId('tablet-category-menu')).toBeVisible()
-    await page.getByTestId('tablet-tab-view').click()
+    // Direct 1-tap category tabs switch Draw / Modify / Measure / View cleanly
+    await page.getByTestId('tablet-dock-cat-view').click()
     await expect(page.getByTestId('tablet-dock-fit')).toBeVisible()
-    await catPill.click()
-    await page.getByTestId('tablet-tab-draw').click()
+    await page.getByTestId('tablet-dock-cat-modify').click()
+    await expect(page.getByTestId('tablet-dock-move')).toBeVisible()
+    await page.getByTestId('tablet-dock-cat-measure').click()
+    await expect(page.getByTestId('tablet-dock-measure')).toBeVisible()
+    await page.getByTestId('tablet-dock-cat-draw').click()
     await expect(page.getByTestId('tablet-dock-line')).toBeVisible()
-
-    const swipeCategory = async (
-      dx: number,
-      dy: number,
-      expectedItemId: string,
-      pointerId: number
-    ) => {
-      const pillBox = await catPill.boundingBox()
-      if (!pillBox) throw new Error('Category switcher bounding box unavailable')
-      const startX = pillBox.x + pillBox.width / 2
-      const startY = pillBox.y + pillBox.height / 2
-      await catPill.dispatchEvent('pointerdown', {
-        pointerId,
-        pointerType: 'touch',
-        button: 0,
-        clientX: startX,
-        clientY: startY
-      })
-      await page.waitForTimeout(210)
-      await page.evaluate(
-        ({ id, x, y }) => {
-          window.dispatchEvent(
-            new PointerEvent('pointermove', {
-              bubbles: true,
-              pointerId: id,
-              pointerType: 'touch',
-              clientX: x,
-              clientY: y
-            })
-          )
-        },
-        { id: pointerId, x: startX + dx, y: startY + dy }
-      )
-      await expect(page.getByTestId('tablet-category-swipe-hud')).toBeVisible()
-      await page.evaluate(
-        ({ id, x, y }) => {
-          window.dispatchEvent(
-            new PointerEvent('pointerup', {
-              bubbles: true,
-              pointerId: id,
-              pointerType: 'touch',
-              clientX: x,
-              clientY: y
-            })
-          )
-        },
-        { id: pointerId, x: startX + dx, y: startY + dy }
-      )
-      await expect(page.getByTestId(expectedItemId)).toBeVisible()
-    }
-
-    await swipeCategory(0, 60, 'tablet-dock-move', 411)
-    await swipeCategory(60, 0, 'tablet-dock-measure', 412)
-    await swipeCategory(0, -60, 'tablet-dock-move', 413)
-    await swipeCategory(-60, 0, 'tablet-dock-line', 414)
 
     // Drag handle repositions toolbar freely and enlarged scaling stays clamped inside viewport
     const dragDockBy = async (dx: number, dy: number, pointerId: number) => {
@@ -713,65 +650,10 @@ test.describe('ArcFlow Landing & Tablet Mode', () => {
     const resetBox = await quickDock.boundingBox()
     expect(resetBox?.x ?? 999).toBeLessThan(30)
 
-    // Movable Select/Pan/Drop pod can be dragged, rotated, or docked into Quick Dock
-    const navPod = page.getByTestId('tablet-nav-pod')
-    await expect(navPod).toBeVisible()
-    const navBoxBefore = await navPod.boundingBox()
-    if (!navBoxBefore) throw new Error('Nav pod bounding box unavailable')
-    const navHandle = page.getByTestId('tablet-nav-drag-handle')
-    const navHandleBox = await navHandle.boundingBox()
-    if (!navHandleBox) throw new Error('Nav handle bounding box unavailable')
-    const navStartX = navHandleBox.x + navHandleBox.width / 2
-    const navStartY = navHandleBox.y + navHandleBox.height / 2
-    await navHandle.dispatchEvent('pointerdown', {
-      pointerId: 421,
-      pointerType: 'touch',
-      button: 0,
-      clientX: navStartX,
-      clientY: navStartY
-    })
-    await page.evaluate(
-      ({ x, y }) => {
-        window.dispatchEvent(
-          new PointerEvent('pointermove', {
-            bubbles: true,
-            pointerId: 421,
-            pointerType: 'touch',
-            clientX: x - 140,
-            clientY: y + 120
-          })
-        )
-        window.dispatchEvent(
-          new PointerEvent('pointerup', {
-            bubbles: true,
-            pointerId: 421,
-            pointerType: 'touch',
-            clientX: x - 140,
-            clientY: y + 120
-          })
-        )
-      },
-      { x: navStartX, y: navStartY }
-    )
-    const navBoxAfter = await navPod.boundingBox()
-    expect(navBoxAfter?.x ?? 9999).toBeLessThan(navBoxBefore.x - 80)
-    expect(navBoxAfter?.y ?? 0).toBeGreaterThan(navBoxBefore.y + 80)
+    // Floating Nav Pod is removed so canvas stays unobstructed
+    await expect(page.getByTestId('tablet-nav-pod')).toHaveCount(0)
 
-    await page.getByTestId('tablet-nav-orient-toggle').click()
-    const navVertBox = await navPod.boundingBox()
-    expect(navVertBox?.height ?? 0).toBeGreaterThan(navVertBox?.width ?? 999)
-    await page.getByTestId('tablet-nav-orient-toggle').click()
-
-    await page.getByTestId('tablet-dock-adjust').click()
-    await page.getByTestId('tablet-adjust-nav-docked').click()
-    await expect(navPod).toHaveCount(0)
-    await expect(quickDock.getByTestId('tablet-mode-select')).toBeVisible()
-    await page.getByTestId('tablet-adjust-nav-floating').click()
-    await expect(navPod).toBeVisible()
-    await page.getByTestId('tablet-adjust-nav-reset').click()
-    await page.getByTestId('tablet-dock-adjust').click()
-
-    // Top-right settings gear opens unified Settings Center + searchable Tools Hub
+    // Top-right settings gear opens unified Settings Center
     await page.getByTestId('tablet-open-settings').click()
     await expect(page.locator('.ml-tablet-drawer')).toBeVisible()
     await expect(page.getByTestId('tablet-settings-layout')).toBeVisible()
@@ -796,12 +678,12 @@ test.describe('ArcFlow Landing & Tablet Mode', () => {
 
     // Drawing in default drag-release mode with LINE base point stages aim safely,
     // responds live to mid-command ORTHO toggle, and commits exact distance
+    await page.getByTestId('tablet-dock-line').click()
     await page.getByTestId('tablet-dock-pen-mode').click() // back to drag-release
     await expect(page.getByTestId('tablet-dock-pen-mode')).toHaveAttribute(
       'aria-pressed',
       'false'
     )
-    await page.getByTestId('tablet-dock-line').click()
     await page.evaluate(
       ({ x, y }) => {
         const c = document.querySelector('.ml-cad-container canvas')
@@ -907,7 +789,8 @@ test.describe('ArcFlow Landing & Tablet Mode', () => {
       }
     }, orthoBeforeCount)
     expect(orthoSeg?.len ?? 0).toBeCloseTo(80, 2)
-    expect(orthoSeg?.dy ?? 999).toBeLessThan(1e-6)
+    // Ortho now snaps in 15° increments (pulled slightly above +X -> 15°)
+    expect(orthoSeg?.dy ?? 0).toBeCloseTo(80 * Math.sin((15 * Math.PI) / 180), 2)
 
     // Visual Len + Ang keypad composes polar length + angle without typing @ or <
     const polarBeforeCount = await page.evaluate(() => {
@@ -1120,28 +1003,24 @@ test.describe('ArcFlow Landing & Tablet Mode', () => {
     await page.getByTestId('tablet-nav-additive').click()
     await expect(page.getByTestId('tablet-nav-additive')).toHaveAttribute('aria-pressed', 'false')
 
-    // 2. Quick 1-tap Draw <-> Modify category toggle + unified sketch binding
-    const quickSwap = page.getByTestId('tablet-dock-quick-swap')
-    await expect(quickSwap).toBeVisible()
-    await quickSwap.click()
+    // 2. Direct 1-tap category tabs switch Draw / Modify / Measure cleanly
+    await page.getByTestId('tablet-dock-cat-modify').click()
     await expect(page.getByTestId('tablet-dock-extend')).toBeVisible()
     await expect(page.getByTestId('tablet-dock-fillet')).toBeVisible()
-    await quickSwap.click()
+    await page.getByTestId('tablet-dock-cat-draw').click()
     await expect(page.getByTestId('tablet-dock-dimaligned')).toBeVisible()
 
     // 3. OFFSET scalar distance prompt keeps single-value keypad mode (not forced X,Y)
-    await quickSwap.click()
+    await page.getByTestId('tablet-dock-cat-modify').click()
     await page.getByTestId('tablet-dock-offset').click()
     await expect(page.getByTestId('tablet-dock-distance')).toBeVisible()
     await page.getByTestId('tablet-dock-distance').click()
     await expect(page.locator('[data-numpad-mode="dist"]')).toBeVisible()
     await expect(page.locator('[data-numpad-mode="coords"]')).toBeHidden()
     await page.getByTestId('tablet-dock-cancel').click()
-    await quickSwap.click()
 
-    // 4. Unified sketch command in Measure category works (no unregistered markupfreehand)
-    await page.getByTestId('tablet-dock-category-switcher').click()
-    await page.getByTestId('tablet-tab-measure').click()
+    // 4. Unified markupfreehand command in Measure category works
+    await page.getByTestId('tablet-dock-cat-measure').click()
     await page.getByTestId('tablet-dock-markup-freehand').click()
     await expect(page.locator('.ml-mobile-cmd-panel')).toBeVisible()
     await page.getByTestId('tablet-dock-cancel').click()

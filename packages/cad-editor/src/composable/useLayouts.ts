@@ -54,12 +54,23 @@ export function useLayouts(editor: AcApDocManager) {
 
   acdbHostApplicationServices().layoutManager.events.layoutSwitched.addEventListener(
     args => {
-      // Prefer BTR id over layout name: open-time `$TILEMODE` sync can leave
-      // Model and a sheet both briefly looking "selected" if only names are
-      // compared after a dictionary alias rename.
       syncActiveFromBtrId(args.layout.blockTableRecordId)
     }
   )
+
+  const layoutEvents = acdbHostApplicationServices().layoutManager.events
+  layoutEvents.layoutCreated.addEventListener(() => {
+    const db = editor.curDocument?.database
+    if (db) reset(db)
+  })
+  layoutEvents.layoutRemoved.addEventListener(() => {
+    const db = editor.curDocument?.database
+    if (db) reset(db)
+  })
+  layoutEvents.layoutRenamed.addEventListener(() => {
+    const db = editor.curDocument?.database
+    if (db) reset(db)
+  })
 
   // SETVAR CTAB updates currentSpaceId before layoutSwitched is bridged;
   // keep tabs correct even if the bridge is delayed or skipped.

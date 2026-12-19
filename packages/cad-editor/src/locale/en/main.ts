@@ -1465,6 +1465,11 @@ export default {
   },
   tablet: {
     allTools: 'Tools',
+    home: 'Home',
+    newLayout: 'New Layout',
+    renameLayout: 'Rename Layout',
+    deleteLayout: 'Delete Layout',
+    createViewport: 'New Viewport (MVIEW)',
     desktopMode: 'Desktop',
     backupCli: 'CLI',
     backupCliTooltip: 'Toggle Backup Command Line',

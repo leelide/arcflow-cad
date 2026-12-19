@@ -127,7 +127,7 @@ export function getPolarmode(database?: AcDbDatabase): number {
  */
 export function getPolarang(database?: AcDbDatabase): number {
   const db = getDatabase(database)
-  return getSysVarNumber(AcDbSystemVariables.POLARANG, db, 90)
+  return getSysVarNumber(AcDbSystemVariables.POLARANG, db, 15)
 }
 
 /**

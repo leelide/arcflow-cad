@@ -9,8 +9,8 @@
         <button
           type="button"
           class="ml-tablet-btn ml-tablet-btn-primary"
-          data-testid="tablet-all-tools"
-          @click="openToolsDrawer('draw')"
+          data-testid="tablet-home-btn"
+          @click="returnToHome"
         >
           <svg
             class="ml-tablet-svg"
@@ -21,11 +21,13 @@
             stroke="currentColor"
             stroke-width="2"
             stroke-linecap="round"
+            stroke-linejoin="round"
             aria-hidden="true"
           >
-            <path d="M4 6h16M4 12h16M4 18h16" />
+            <path d="M3 10.5 12 3l9 7.5" />
+            <path d="M5 10v10h14V10" />
           </svg>
-          <span>{{ t('main.tablet.allTools') }}</span>
+          <span>{{ t('main.tablet.home') }}</span>
         </button>
         <div class="ml-tablet-doc" :title="displayName">
           <span class="ml-tablet-doc-name">{{ displayName }}</span>
@@ -193,6 +195,54 @@
           <span class="ml-tablet-layout-option-name">{{ layout.name }}</span>
           <span v-if="layout.isActive" class="ml-tablet-layout-dot" />
         </button>
+        <div class="ml-tablet-layout-divider" />
+        <button
+          type="button"
+          role="menuitem"
+          class="ml-tablet-layout-option"
+          data-testid="tablet-layout-new"
+          @click="createNewLayout"
+        >
+          <span class="ml-tablet-layout-option-name"
+            >+ {{ t('main.tablet.newLayout') }}</span
+          >
+        </button>
+        <button
+          v-if="!isModelLayoutActive"
+          type="button"
+          role="menuitem"
+          class="ml-tablet-layout-option"
+          data-testid="tablet-layout-mview"
+          @click="createLayoutViewport"
+        >
+          <span class="ml-tablet-layout-option-name">{{
+            t('main.tablet.createViewport')
+          }}</span>
+        </button>
+        <button
+          v-if="!isModelLayoutActive"
+          type="button"
+          role="menuitem"
+          class="ml-tablet-layout-option"
+          data-testid="tablet-layout-rename"
+          @click="renameActiveLayout"
+        >
+          <span class="ml-tablet-layout-option-name">{{
+            t('main.tablet.renameLayout')
+          }}</span>
+        </button>
+        <button
+          v-if="!isModelLayoutActive && layouts.length > 1"
+          type="button"
+          role="menuitem"
+          class="ml-tablet-layout-option is-danger"
+          data-testid="tablet-layout-delete"
+          @click="deleteActiveLayout"
+        >
+          <span class="ml-tablet-layout-option-name">{{
+            t('main.tablet.deleteLayout')
+          }}</span>
+        </button>
       </div>
       <button
         type="button"
@@ -293,12 +343,18 @@
 <script setup lang="ts">
 import {
   acapActivateLayoutByBtrId,
+  acapActivateLayoutByName,
+  acapCreateDefaultLayoutViewport,
   AcApDocManager,
   AcApSettingManager,
   AcEdOpenMode,
   eventBus
 } from '@mlightcad/cad-simple-viewer'
-import type { AcDbObjectId } from '@mlightcad/data-model'
+import {
+  acdbHostApplicationServices,
+  type AcDbObjectId
+} from '@mlightcad/data-model'
+import { ElMessageBox } from 'element-plus'
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
@@ -320,6 +376,10 @@ import MlTabletToolsDrawer from './MlTabletToolsDrawer.vue'
 withDefaults(defineProps<{ openMode?: AcEdOpenMode }>(), {
   openMode: AcEdOpenMode.Write
 })
+
+const emit = defineEmits<{
+  'return-home': []
+}>()
 
 const { t } = useI18n()
 const features = useSettings()
@@ -376,7 +436,6 @@ const hideQuickDock = computed(
 )
 const showLayoutSwitcher = computed(
   () =>
-    layouts.length > 1 &&
     !hasBlockingOverlay.value &&
     !(isPaletteOpen.value && viewportWidth.value < 768)
 )
@@ -404,8 +463,17 @@ function openProperties() {
 }
 
 const activeLayoutName = computed(
-  () => layouts.find(layout => layout.isActive)?.name ?? layouts[0]?.name ?? ''
+  () => layouts.find(layout => layout.isActive)?.name ?? layouts[0]?.name ?? 'Model'
 )
+
+const isModelLayoutActive = computed(
+  () => activeLayoutName.value.toLowerCase() === 'model'
+)
+
+function returnToHome() {
+  layoutMenuOpen.value = false
+  emit('return-home')
+}
 
 function openToolsDrawer(
   tab:
@@ -457,6 +525,64 @@ function activateLayout(id: AcDbObjectId) {
   layoutMenuOpen.value = false
   const db = AcApDocManager.instance.curDocument?.database
   if (db) acapActivateLayoutByBtrId(db, id)
+}
+
+function createNewLayout() {
+  layoutMenuOpen.value = false
+  const db = AcApDocManager.instance.curDocument?.database
+  if (!db) return
+  const layoutMgr = acdbHostApplicationServices().layoutManager
+  let idx = 1
+  while (layoutMgr.layoutExists(`Layout${idx}`, db)) {
+    idx++
+  }
+  const name = `Layout${idx}`
+  const created = layoutMgr.createLayout(name, db)
+  if (created?.btr?.objectId) {
+    acapCreateDefaultLayoutViewport(db, created.btr.objectId)
+  }
+  acapActivateLayoutByName(db, name)
+}
+
+function createLayoutViewport() {
+  layoutMenuOpen.value = false
+  run('mview')
+}
+
+async function renameActiveLayout() {
+  layoutMenuOpen.value = false
+  const db = AcApDocManager.instance.curDocument?.database
+  const oldName = activeLayoutName.value
+  if (!db || !oldName || oldName.toLowerCase() === 'model') return
+  try {
+    const res = await ElMessageBox.prompt(
+      t('main.tablet.renameLayout'),
+      oldName,
+      {
+        inputValue: oldName,
+        confirmButtonText: t('main.tablet.confirmShort'),
+        cancelButtonText: t('main.tablet.cancelShort')
+      }
+    )
+    const nextName = res.value.trim()
+    if (!nextName || nextName === oldName) return
+    acdbHostApplicationServices().layoutManager.renameLayout(
+      oldName,
+      nextName,
+      db
+    )
+  } catch {
+    // User cancelled
+  }
+}
+
+function deleteActiveLayout() {
+  layoutMenuOpen.value = false
+  const db = AcApDocManager.instance.curDocument?.database
+  const name = activeLayoutName.value
+  if (!db || !name || name.toLowerCase() === 'model') return
+  acapActivateLayoutByName(db, 'Model')
+  acdbHostApplicationServices().layoutManager.deleteLayout(name, db)
 }
 
 const gestureMessages: Record<
@@ -883,6 +1009,16 @@ onUnmounted(() => {
   background: var(--el-color-primary, #08a5de);
   color: #fff;
   font-weight: 600;
+}
+
+.ml-tablet-layout-option.is-danger {
+  color: #f87171;
+}
+
+.ml-tablet-layout-divider {
+  height: 1px;
+  margin: 4px 0;
+  background: rgba(148, 163, 184, 0.22);
 }
 
 .ml-tablet-layout-option-name {

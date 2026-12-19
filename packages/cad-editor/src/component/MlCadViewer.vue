@@ -156,6 +156,11 @@ const emit = defineEmits<{
    * Fired right before CAD viewer is destroyed
    */
   (e: 'destroy'): void
+
+  /**
+   * Fired when user requests returning to the home/file-selection screen
+   */
+  (e: 'return-home'): void
 }>()
 
 // Define component props with their purposes
@@ -761,6 +766,13 @@ eventBus.on('failed-to-open-file', params => {
   })
 })
 
+const handleReturnHome = () => {
+  if (hasUnsavedChanges.value) {
+    void flushDraftBackup()
+  }
+  emit('return-home')
+}
+
 // Mirror AutoCAD's LAYERCLOSE behavior: only close when the layer tab is open.
 eventBus.on('close-layer-manager', () => {
   if (!store.dialogs.layerManager) return
@@ -821,6 +833,7 @@ const closeNotificationCenter = () => {
           <ml-tablet-workspace
             v-if="editorRef && isTabletMode"
             :open-mode="effectiveOpenMode"
+            @return-home="handleReturnHome"
           />
 
           <!-- Layer manager palette and entity properties palette for controlling entity visibility and properties -->
