@@ -1,4 +1,5 @@
 export * from './acapActivateLayout.js'
+export * from './acapDefaultFallbackChain.js'
 export * from './acApPreloadedFileBuffer.js'
 export * from './AcApBrand.js'
 export * from './AcApClipboard.js'

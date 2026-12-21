@@ -2,7 +2,7 @@
   <ml-base-dialog
     v-model:modelValue="visible"
     :title="t('dialog.textStyleDlg.title')"
-    :width="600"
+    :width="isTabletMode ? '92vw' : 600"
     @open="handleOpen"
     @ok="handleOk"
     @cancel="handleCancel"
@@ -299,7 +299,7 @@ import {
 import { computed, nextTick, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import { useTextStyle } from '../../composable'
+import { useIsMobile, useTextStyle } from '../../composable'
 import MlBaseDialog from '../common/MlBaseDialog.vue'
 import MlFieldsetGroup from '../common/MlFieldsetGroup.vue'
 
@@ -312,6 +312,7 @@ const emit = defineEmits<{
 }>()
 
 const { t } = useI18n()
+const { isTabletMode } = useIsMobile()
 
 const {
   TEXT_STYLE_PREVIEW: previewText,
@@ -681,5 +682,30 @@ async function handleDelete() {
 .ml-text-style-dlg__actions :deep(.el-button > span) {
   width: 100%;
   justify-content: center;
+}
+
+@media (max-width: 760px) {
+  .ml-text-style-dlg__layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .ml-text-style-dlg__left-stack {
+    grid-template-rows: minmax(110px, 140px) auto;
+  }
+
+  .ml-text-style-dlg__pair-grid {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 6px;
+  }
+
+  .ml-text-style-dlg__actions {
+    flex-direction: row;
+    flex-wrap: wrap;
+  }
+
+  .ml-text-style-dlg__action-btn {
+    width: auto;
+    flex: 1 1 auto;
+  }
 }
 </style>

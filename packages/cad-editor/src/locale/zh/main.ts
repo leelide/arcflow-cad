@@ -860,7 +860,16 @@ export default {
       options: '選項…'
     },
     cannoscale: {
-      tooltip: '注釋比例 (CANNOSCALE)'
+      tooltip: '注釋比例 (CANNOSCALE)',
+      manageCustom: '自訂比例清單...',
+      dialogTitle: '注釋比例清單',
+      scaleName: '比例名稱 (如 1:25)',
+      paperUnits: '圖紙單位',
+      drawingUnits: '圖面單位',
+      addScale: '新增比例',
+      deleteScale: '刪除',
+      invalidScale: '請輸入有效比例名稱與大於 0 的比例單位',
+      addedScale: '已新增並套用注釋比例「{name}」'
     },
     annoallvisible: {
       on: '隱藏不支援目前比例的注釋性物件',
@@ -968,7 +977,10 @@ export default {
         setCurrent: '置為目前',
         assignSelected: '移至此層',
         turnAllOn: '全部開啟',
-        thawAll: '全部解凍'
+        thawAll: '全部解凍',
+        presets: '預設圖層',
+        loadAllPresets: '載入全部室內預設圖層 (9 層 + 常用線型)',
+        loadPresetLinetypes: '載入常用線型 (CENTER / DASHED / HIDDEN...)'
       },
       prompts: {
         newFilterTitle: '新增篩選器',
@@ -994,7 +1006,11 @@ export default {
         selectLayerFirst: '請先選擇一個圖層',
         setCurrentSuccess: '目前圖層已設為 "{name}"',
         setCurrentFailed: '設定目前圖層失敗',
-        assignedLayer: '已將 {count} 個物件移至圖層「{name}」'
+        assignedLayer: '已將 {count} 個物件移至圖層「{name}」',
+        presetsCreated: '已建立 {count} 個室內預設圖層',
+        presetsAlreadyExist: '所有選擇的預設圖層皆已存在',
+        linetypesLoaded: '已載入 {count} 種常用線型',
+        linetypesAlreadyExist: '所有常用線型皆已載入'
       },
       layerList: {
         name: '名稱',
@@ -1125,6 +1141,9 @@ export default {
       emptyFonts: '沒有缺失字型',
       emptyImages: '沒有缺失圖片',
       matchFontType: '匹配字型類型（SHX / 網格）',
+      defaultFallbackFont: '預設替代字體',
+      defaultFallbackHint: '未指定時自動使用「{font}」替代缺失字型',
+      applyDefaultFallback: '全部用預設字體替代',
       missedFont: '缺失字型',
       replacedFont: '替換字型',
       selectFont: '選擇替換字型',
@@ -1510,6 +1529,8 @@ export default {
     osnapTan: '切點',
     settingsLayoutTitle: '版面、工具列與互動模式配置',
     settingsPrecisionTitle: '繪圖、鎖點與觸控筆控制',
+    annotationScaleLabel: '注釋比例 (CANNOSCALE)',
+    annoAllVisibleToggle: '顯示全部注釋性物件 (ANNOALLVISIBLE)',
     settingsGesturesTitle: '手勢捷徑與輔助功能',
     orthoShort: '正交',
     osnapShort: '鎖點',

@@ -2,7 +2,7 @@
   <ml-base-dialog
     v-model:modelValue="visible"
     :title="t('dialog.dimStyleDlg.title')"
-    :width="580"
+    :width="isTabletMode ? '92vw' : 580"
     @open="reload"
   >
     <div class="ml-dim-style">
@@ -61,6 +61,15 @@
           <el-button @click="compareOpen = true">
             {{ t('dialog.dimStyleDlg.compare') }}
           </el-button>
+          <el-button @click="loadIsoPreset">
+            {{ t('dialog.dimStyleDlg.loadIso') }}
+          </el-button>
+          <el-button :disabled="!canRenameOrDelete" @click="renameSelected">
+            {{ t('dialog.dimStyleDlg.rename') }}
+          </el-button>
+          <el-button :disabled="!canDeleteSelected" @click="deleteSelected">
+            {{ t('dialog.dimStyleDlg.delete') }}
+          </el-button>
           <el-button @click="visible = false">{{
             t('dialog.dimStyleDlg.close')
           }}</el-button>
@@ -104,7 +113,7 @@
     v-if="editOpen"
     v-model:modelValue="editOpen"
     :title="editTitle"
-    :width="720"
+    :width="isTabletMode ? '94vw' : 720"
     :z-index="2200"
     @ok="confirmEdit"
   >
@@ -1386,6 +1395,22 @@
                   />
                 </div>
               </div>
+              <div class="ml-dim-style__row">
+                <span class="ml-dim-style__row-label">
+                  {{ t('dialog.dimStyleDlg.textTab.verticalOffset') }}
+                </span>
+                <div class="ml-dim-style__row-control">
+                  <el-input-number
+                    :model-value="numberValue('dimtvp')"
+                    class="ml-dim-style__number"
+                    size="small"
+                    :step="0.25"
+                    :precision="4"
+                    controls-position="right"
+                    @update:model-value="setNumberField('dimtvp', $event)"
+                  />
+                </div>
+              </div>
             </ml-fieldset-group>
           </div>
 
@@ -1698,7 +1723,7 @@
     v-if="compareOpen"
     v-model:modelValue="compareOpen"
     :title="t('dialog.dimStyleDlg.compareTitle')"
-    :width="560"
+    :width="isTabletMode ? '92vw' : 560"
     :z-index="2200"
   >
     <div class="ml-dim-style__compare">
@@ -1752,8 +1777,10 @@
 <script lang="ts" setup>
 import {
   AcApDocManager,
+  acapRunDatabaseEdit,
   DIM_STYLE_FIELDS,
   type DimStyleField,
+  ensureIsoDimStylePreset,
   getDimStyleOverride,
   readDimStyleFields,
   setDimStyleOverride,
@@ -1768,10 +1795,11 @@ import {
   AcDbDimStyleTableRecord,
   type AcGiLineWeight
 } from '@mlightcad/data-model'
+import { ElMessage, ElMessageBox } from 'element-plus'
 import { computed, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import { useDialogManager } from '../../composable'
+import { useDialogManager, useIsMobile } from '../../composable'
 import { colorName } from '../../locale'
 import MlBaseDialog from '../common/MlBaseDialog.vue'
 import MlColorDropdown from '../common/MlColorDropdown.vue'
@@ -1782,6 +1810,7 @@ import MlDimStylePreview from './MlDimStylePreview.vue'
 
 const visible = defineModel<boolean>('modelValue', { default: false })
 const { t } = useI18n()
+const { isTabletMode } = useIsMobile()
 
 const filter = ref<'all' | 'used'>('all')
 const previewRevision = ref(0)
@@ -2067,20 +2096,28 @@ function setStringField(field: DimStyleField, value: string) {
   form[field] = value
 }
 
-/** Arrow block choices: block-name value and AutoCAD-style display name. */
+/** Arrow block choices: all 20 AutoCAD arrow types with localized labels. */
 const ARROW_BLOCKS: { value: string; key: string }[] = [
   { value: '', key: 'closedFilled' },
   { value: '_NONE', key: 'none' },
   { value: '_CLOSED', key: 'closed' },
   { value: '_CLOSEDBLANK', key: 'closedBlank' },
   { value: '_OPEN', key: 'open' },
+  { value: '_OPEN90', key: 'open90' },
+  { value: '_OPEN30', key: 'open30' },
+  { value: '_SMALL', key: 'small' },
   { value: '_DOT', key: 'dot' },
   { value: '_DOTSMALL', key: 'dotSmall' },
+  { value: '_DOTBLANK', key: 'dotBlank' },
   { value: '_BOXBLANK', key: 'box' },
   { value: '_BOXFILLED', key: 'boxFilled' },
   { value: '_ARCHTICK', key: 'archTick' },
   { value: '_OBLIQUE', key: 'oblique' },
-  { value: '_ORIGIN', key: 'origin' }
+  { value: '_ORIGIN', key: 'origin' },
+  { value: '_ORIGIN2', key: 'origin2' },
+  { value: '_DATUMBLANK', key: 'datumBlank' },
+  { value: '_DATUMFILLED', key: 'datumFilled' },
+  { value: '_INTEGRAL', key: 'integral' }
 ]
 
 /** Static i18n labels keyed by block name, so lint sees literal keys. */
@@ -2091,13 +2128,21 @@ function arrowBlockLabels(): Record<string, string> {
     _CLOSED: 'dialog.dimStyleDlg.symbolsTab.arrows.closed',
     _CLOSEDBLANK: 'dialog.dimStyleDlg.symbolsTab.arrows.closedBlank',
     _OPEN: 'dialog.dimStyleDlg.symbolsTab.arrows.open',
+    _OPEN90: 'dialog.dimStyleDlg.symbolsTab.arrows.open90',
+    _OPEN30: 'dialog.dimStyleDlg.symbolsTab.arrows.open30',
+    _SMALL: 'dialog.dimStyleDlg.symbolsTab.arrows.small',
     _DOT: 'dialog.dimStyleDlg.symbolsTab.arrows.dot',
     _DOTSMALL: 'dialog.dimStyleDlg.symbolsTab.arrows.dotSmall',
+    _DOTBLANK: 'dialog.dimStyleDlg.symbolsTab.arrows.dotBlank',
     _BOXBLANK: 'dialog.dimStyleDlg.symbolsTab.arrows.box',
     _BOXFILLED: 'dialog.dimStyleDlg.symbolsTab.arrows.boxFilled',
     _ARCHTICK: 'dialog.dimStyleDlg.symbolsTab.arrows.archTick',
     _OBLIQUE: 'dialog.dimStyleDlg.symbolsTab.arrows.oblique',
-    _ORIGIN: 'dialog.dimStyleDlg.symbolsTab.arrows.origin'
+    _ORIGIN: 'dialog.dimStyleDlg.symbolsTab.arrows.origin',
+    _ORIGIN2: 'dialog.dimStyleDlg.symbolsTab.arrows.origin2',
+    _DATUMBLANK: 'dialog.dimStyleDlg.symbolsTab.arrows.datumBlank',
+    _DATUMFILLED: 'dialog.dimStyleDlg.symbolsTab.arrows.datumFilled',
+    _INTEGRAL: 'dialog.dimStyleDlg.symbolsTab.arrows.integral'
   } as Record<string, string>
   for (const [value, key] of Object.entries(keys)) {
     // eslint-disable-next-line @intlify/vue-i18n/no-dynamic-keys -- labels are data-driven literals
@@ -2752,6 +2797,151 @@ function setCurrent() {
   currentName.value = selected.value
 }
 
+const canRenameOrDelete = computed(() => {
+  const name = selected.value.trim()
+  return Boolean(name) && name.toLowerCase() !== 'standard'
+})
+
+const canDeleteSelected = computed(() => {
+  const name = selected.value.trim()
+  if (!canRenameOrDelete.value) return false
+  if (name.toLowerCase() === currentName.value.trim().toLowerCase()) {
+    return false
+  }
+  return !usedNames.value.has(name)
+})
+
+function rebuildDimensionsForStyle(db: AcDbDatabase, styleName: string) {
+  const target = styleName.trim().toLowerCase()
+  let rebuilt = 0
+  acapRunDatabaseEdit(db, 'DimStyle', () => {
+    for (const block of db.tables.blockTable.newIterator()) {
+      const blockName = block.name ?? ''
+      if (
+        blockName.startsWith('*') &&
+        !/^(\*Model_Space|\*Paper_Space)/i.test(blockName)
+      ) {
+        continue
+      }
+      for (const entity of block.newIterator()) {
+        if (!(entity instanceof AcDbDimension)) continue
+        const effective = (entity.dimensionStyleName || db.dimstyle || '')
+          .trim()
+          .toLowerCase()
+        if (effective === target) {
+          // Clear cached `_dimStyle` so recompute picks up updated style fields.
+          const cachedStyleName = entity.dimensionStyleName
+          entity.dimensionStyleName = cachedStyleName
+          entity.recomputeDimBlock()
+          rebuilt += 1
+        }
+      }
+    }
+  })
+  if (rebuilt > 0) {
+    AcApDocManager.instance.regen()
+  }
+}
+
+function loadIsoPreset() {
+  const db = database()
+  if (!db) return
+  const record = ensureIsoDimStylePreset(db, {
+    name: 'ISO-25',
+    setCurrent: true
+  })
+  setDimStyleOverride(db, null)
+  reload()
+  selected.value = record.name
+  rebuildDimensionsForStyle(db, record.name)
+  ElMessage.success(t('dialog.dimStyleDlg.isoLoaded'))
+}
+
+async function renameSelected() {
+  const db = database()
+  const oldName = selected.value.trim()
+  if (!db || !canRenameOrDelete.value) return
+
+  let nextName = ''
+  try {
+    const result = await ElMessageBox.prompt(
+      t('dialog.dimStyleDlg.renamePrompt'),
+      t('dialog.dimStyleDlg.renameTitle'),
+      {
+        inputValue: oldName,
+        confirmButtonText: t('dialog.baseDialog.ok'),
+        cancelButtonText: t('dialog.baseDialog.cancel'),
+        inputPattern: /\S+/
+      }
+    )
+    nextName = result.value.trim()
+  } catch {
+    return
+  }
+
+  if (!nextName || nextName === oldName) return
+  if (
+    nextName.toLowerCase() !== oldName.toLowerCase() &&
+    db.tables.dimStyleTable.getAt(nextName)
+  ) {
+    ElMessage.warning(t('dialog.dimStyleDlg.renameExists', { name: nextName }))
+    return
+  }
+
+  const record = db.tables.dimStyleTable.getAt(oldName)
+  if (!record) return
+
+  acapRunDatabaseEdit(db, 'DimStyle', () => {
+    record.name = nextName
+    if (db.dimstyle.toLowerCase() === oldName.toLowerCase()) {
+      db.dimstyle = nextName
+    }
+    for (const block of db.tables.blockTable.newIterator()) {
+      const blockName = block.name ?? ''
+      if (
+        blockName.startsWith('*') &&
+        !/^(\*Model_Space|\*Paper_Space)/i.test(blockName)
+      ) {
+        continue
+      }
+      for (const entity of block.newIterator()) {
+        if (
+          entity instanceof AcDbDimension &&
+          (entity.dimensionStyleName || '').toLowerCase() ===
+            oldName.toLowerCase()
+        ) {
+          entity.dimensionStyleName = nextName
+          entity.recomputeDimBlock()
+        }
+      }
+    }
+  })
+  reload()
+  selected.value = nextName
+  AcApDocManager.instance.regen()
+}
+
+async function deleteSelected() {
+  const db = database()
+  const name = selected.value.trim()
+  if (!db || !canDeleteSelected.value) return
+  try {
+    await ElMessageBox.confirm(
+      t('dialog.dimStyleDlg.deleteConfirm', { name }),
+      t('dialog.dimStyleDlg.deleteTitle'),
+      {
+        confirmButtonText: t('dialog.dimStyleDlg.delete'),
+        cancelButtonText: t('dialog.baseDialog.cancel'),
+        type: 'warning'
+      }
+    )
+  } catch {
+    return
+  }
+  db.tables.dimStyleTable.remove(name)
+  reload()
+}
+
 function beginNew() {
   newName.value = ''
   newStart.value = selected.value || styleNames.value[0] || ''
@@ -2807,8 +2997,11 @@ function confirmEdit() {
   const name = editMode.value === 'new' ? newName.value.trim() : selected.value
   const record = db.tables.dimStyleTable.getAt(name)
   if (record) {
-    writeDimStyleFields(record, values)
-    record.annotative = annotativeFlag.value
+    acapRunDatabaseEdit(db, 'DimStyle', () => {
+      writeDimStyleFields(record, values)
+      record.annotative = annotativeFlag.value
+    })
+    rebuildDimensionsForStyle(db, name)
   }
   reload()
 }
@@ -3200,5 +3393,43 @@ const tolAlignment = ref<'decimal' | 'operational'>('decimal')
   text-align: left;
   padding: 4px;
   font-size: 12px;
+}
+
+@media (max-width: 760px) {
+  .ml-dim-style__body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .ml-dim-style__names {
+    height: 132px;
+  }
+
+  .ml-dim-style__actions {
+    flex-direction: row;
+    flex-wrap: wrap;
+  }
+
+  .ml-dim-style__actions :deep(.el-button) {
+    flex: 1 1 calc(50% - 4px);
+    min-width: 0;
+  }
+
+  .ml-dim-style__lines {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .ml-dim-style__row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+  }
+
+  .ml-dim-style__frame-check {
+    margin-left: 0;
+  }
+
+  .ml-dim-style__row-control :deep(.el-select),
+  .ml-dim-style__number {
+    width: 100%;
+  }
 }
 </style>

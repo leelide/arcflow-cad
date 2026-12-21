@@ -564,6 +564,45 @@
 
                 <div class="ml-tablet-setting-row">
                   <span class="ml-tablet-setting-label">{{
+                    t('main.tablet.annotationScaleLabel')
+                  }}</span>
+                  <div class="ml-tablet-osnap-chips">
+                    <button
+                      v-for="scale in tabletAnnotationScales"
+                      :key="scale"
+                      type="button"
+                      class="ml-tablet-osnap-chip"
+                      :class="{ 'is-active': currentCannoScale === scale }"
+                      :data-testid="`tablet-cannoscale-${scale}`"
+                      @click="setSysVar(AcDbSystemVariables.CANNOSCALE, scale)"
+                    >
+                      {{ scale }}
+                    </button>
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  class="ml-tablet-switch-row"
+                  :class="{ 'is-active': isAnnoAllVisible }"
+                  data-testid="tablet-setting-annoallvisible"
+                  @click="
+                    setSysVar(
+                      AcDbSystemVariables.ANNOALLVISIBLE,
+                      isAnnoAllVisible ? 0 : 1
+                    )
+                  "
+                >
+                  <span class="ml-tablet-switch-text">{{
+                    t('main.tablet.annoAllVisibleToggle')
+                  }}</span>
+                  <span class="ml-tablet-switch-pill" aria-hidden="true">
+                    <span class="ml-tablet-switch-knob" />
+                  </span>
+                </button>
+
+                <div class="ml-tablet-setting-row">
+                  <span class="ml-tablet-setting-label">{{
                     t('main.tablet.penPickMode')
                   }}</span>
                   <div class="ml-tablet-segmented">
@@ -1027,6 +1066,7 @@ import {
 } from '@mlightcad/cad-simple-viewer'
 import {
   acdbHasOsnapMode,
+  acdbListAnnotationScales,
   AcDbOsnapMode,
   AcDbSystemVariables,
   acdbToggleOsnapMode
@@ -1382,7 +1422,7 @@ const close = () => emit('update:modelValue', false)
 
 const currentDb = () => AcApDocManager.instance.curDocument?.database
 
-function setSysVar(name: string, value: number) {
+function setSysVar(name: string, value: number | string) {
   const db = currentDb()
   if (db) acedSetLiveSysVar(name, value, db)
 }
@@ -1404,6 +1444,19 @@ const isOrthoOn = computed(() => Number(systemVars.orthomode ?? 0) !== 0)
 const isPolarOn = computed(
   () => (Number(systemVars.polarmode ?? 0) & POLARMODE_POLAR_TRACKING) !== 0
 )
+const currentCannoScale = computed(() => systemVars.cannoscale || '1:1')
+const isAnnoAllVisible = computed(
+  () => Number(systemVars.annoallvisible ?? 1) !== 0
+)
+const tabletAnnotationScales = computed(() => {
+  const db = currentDb()
+  const scales = db ? acdbListAnnotationScales(db).map(s => s.scaleName) : []
+  const merged = scales.length > 0 ? scales : ['1:1', '1:10', '1:20', '1:50', '1:100']
+  if (currentCannoScale.value && !merged.includes(currentCannoScale.value)) {
+    return [currentCannoScale.value, ...merged]
+  }
+  return merged
+})
 
 const osnapModeOptions = computed(() => [
   { key: 'end', bit: AcDbOsnapMode.EndPoint, label: t('main.tablet.osnapEnd') },

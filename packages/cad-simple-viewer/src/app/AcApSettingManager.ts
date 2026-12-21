@@ -120,6 +120,11 @@ export interface AcApSettings {
   touchNavigation3d: AcApTouchNavigation3d
   /** Font mapping configuration for text rendering */
   fontMapping: AcApFontMapping
+  /**
+   * Automatic default fallback font used when a CAD font is missing or left
+   * unselected (defaults to `'simsun'` for Traditional & Simplified CJK).
+   */
+  defaultFallbackFont: string
   /** Object snap modes */
   osnapModes: number
   /** When true, never show the mobile precise point-pick tutorial again. */
@@ -266,7 +271,7 @@ export interface AcApSettingManagerConfigureOptions {
   storageKey?: string
 }
 
-const DEFAULT_TW_FONT_MAPPING: AcApFontMapping = {
+const DEFAULT_CJK_FONT_MAPPING: AcApFontMapping = {
   pmingliu: 'simsun',
   PMingLiU: 'simsun',
   PMINGLIU: 'simsun',
@@ -286,6 +291,22 @@ const DEFAULT_TW_FONT_MAPPING: AcApFontMapping = {
   標楷體: 'simsun',
   kaiu: 'simsun',
   KaiU: 'simsun',
+  simsun: 'simsun',
+  SimSun: 'simsun',
+  SIMSUN: 'simsun',
+  nsimsun: 'simsun',
+  NSimSun: 'simsun',
+  NSIMSUN: 'simsun',
+  'simsun.ttc': 'simsun',
+  新宋體: 'simsun',
+  新宋体: 'simsun',
+  宋體: 'simsun',
+  宋体: 'simsun',
+  stsong: 'simsun',
+  STSong: 'simsun',
+  'songti tc': 'simsun',
+  'songti sc': 'simsun',
+  'arial unicode ms': 'simsun',
   'microsoft jhenghei': 'msyh',
   'Microsoft JhengHei': 'msyh',
   'microsoft jhenghei ui': 'msyh',
@@ -293,6 +314,40 @@ const DEFAULT_TW_FONT_MAPPING: AcApFontMapping = {
   microsoftjhenghei: 'msyh',
   微軟正黑體: 'msyh',
   正黑體: 'msyh',
+  'microsoft yahei': 'msyh',
+  'Microsoft YaHei': 'msyh',
+  微軟雅黑: 'msyh',
+  微软雅黑: 'msyh',
+  simhei: 'msyh',
+  SimHei: 'msyh',
+  SIMHEI: 'msyh',
+  黑體: 'msyh',
+  黑体: 'msyh',
+  heiti: 'msyh',
+  'heiti tc': 'msyh',
+  'heiti sc': 'msyh',
+  'pingfang tc': 'msyh',
+  'pingfang sc': 'msyh',
+  'noto sans tc': 'msyh',
+  'noto sans sc': 'msyh',
+  'noto sans cjk tc': 'msyh',
+  'noto sans cjk sc': 'msyh',
+  simkai: 'simkai',
+  SimKai: 'simkai',
+  kaiti: 'simkai',
+  KaiTi: 'simkai',
+  'kaiti tc': 'simkai',
+  'kaiti sc': 'simkai',
+  楷體: 'simkai',
+  楷体: 'simkai',
+  simfang: 'simfang',
+  SimFang: 'simfang',
+  fangsong: 'simfang',
+  FangSong: 'simfang',
+  stfangso: 'simfang',
+  仿宋: 'simfang',
+  仿宋體: 'simfang',
+  仿宋体: 'simfang',
   chineset: 'chineset',
   CHINESET: 'chineset',
   'chineset.shx': 'chineset',
@@ -305,7 +360,15 @@ const DEFAULT_TW_FONT_MAPPING: AcApFontMapping = {
   china: 'chineset',
   CHINA: 'chineset',
   chinesebig: 'chineset',
-  etcad: 'chineset'
+  etcad: 'chineset',
+  big5: 'chineset',
+  BIG5: 'chineset',
+  hztxt1: 'gbcbig',
+  HZTXT1: 'gbcbig',
+  hzdx: 'gbcbig',
+  HZDX: 'gbcbig',
+  gbhzfs: 'gbcbig',
+  GBHZFS: 'gbcbig'
 }
 
 /** Default values for all application settings */
@@ -323,7 +386,8 @@ const DEFAULT_VALUES: AcApSettings = {
   navigationQuality: 'quality',
   mouseBindings: acapDefaultMouseBindings(),
   touchNavigation3d: acapDefaultTouchNavigation3d(),
-  fontMapping: { ...DEFAULT_TW_FONT_MAPPING },
+  fontMapping: { ...DEFAULT_CJK_FONT_MAPPING },
+  defaultFallbackFont: 'simsun',
   osnapModes: acdbOsnapModesToMask([
     AcDbOsnapMode.EndPoint,
     AcDbOsnapMode.MidPoint,
@@ -1175,6 +1239,21 @@ export class AcApSettingManager<T extends AcApSettings = AcApSettings> {
     }
     mapping[originalFont] = mappedFont
     this.set('fontMapping', mapping)
+  }
+
+  /**
+   * Default automatic fallback font used when a drawing font is missing
+   * or left unselected (`'simsun'` by default).
+   */
+  get defaultFallbackFont(): string {
+    const raw = this.get('defaultFallbackFont')
+    const trimmed = typeof raw === 'string' ? raw.trim() : ''
+    return trimmed || 'simsun'
+  }
+
+  set defaultFallbackFont(value: string) {
+    const trimmed = typeof value === 'string' ? value.trim() : ''
+    this.set('defaultFallbackFont', trimmed || 'simsun')
   }
 
   /**

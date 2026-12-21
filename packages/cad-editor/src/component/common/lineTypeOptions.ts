@@ -16,7 +16,15 @@ export interface LineTypeOption {
   /** Optional inline SVG preview generated from the backing line type record. */
   previewSvgString?: string
   /** Optional fallback pattern hint used when a live line type record is absent. */
-  pattern?: 'solid' | 'dashed' | 'hidden' | 'center'
+  pattern?:
+    | 'solid'
+    | 'dashed'
+    | 'hidden'
+    | 'center'
+    | 'dot'
+    | 'dashdot'
+    | 'phantom'
+    | 'border'
   /** Backing CAD line type record used to derive a preview from dash segments. */
   lineType?: AcGiBaseLineStyle
   /**
@@ -69,8 +77,12 @@ function inferNamedPattern(option?: LineTypeOption) {
 
   const normalized =
     `${option?.value ?? ''} ${option?.label ?? ''}`.toLowerCase()
+  if (normalized.includes('phantom')) return 'phantom'
+  if (normalized.includes('border')) return 'border'
+  if (normalized.includes('dashdot')) return 'dashdot'
   if (normalized.includes('center')) return 'center'
   if (normalized.includes('hidden')) return 'hidden'
+  if (normalized.includes('dot')) return 'dot'
   if (normalized.includes('dash')) return 'dashed'
   return 'solid'
 }
@@ -216,6 +228,14 @@ export function resolveLineTypeBackground(option?: LineTypeOption) {
       return 'repeating-linear-gradient(90deg, currentColor 0 8px, transparent 8px 14px)'
     case 'center':
       return 'repeating-linear-gradient(90deg, currentColor 0 24px, transparent 24px 32px, currentColor 32px 40px, transparent 40px 52px)'
+    case 'dashdot':
+      return 'repeating-linear-gradient(90deg, currentColor 0 16px, transparent 16px 22px, currentColor 22px 25px, transparent 25px 31px)'
+    case 'phantom':
+      return 'repeating-linear-gradient(90deg, currentColor 0 22px, transparent 22px 27px, currentColor 27px 33px, transparent 33px 38px, currentColor 38px 44px, transparent 44px 50px)'
+    case 'border':
+      return 'repeating-linear-gradient(90deg, currentColor 0 14px, transparent 14px 19px, currentColor 19px 33px, transparent 33px 38px, currentColor 38px 41px, transparent 41px 46px)'
+    case 'dot':
+      return 'repeating-linear-gradient(90deg, currentColor 0 3px, transparent 3px 9px)'
     default:
       return SOLID_LINE_BACKGROUND
   }

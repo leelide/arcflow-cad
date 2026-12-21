@@ -218,7 +218,13 @@ export class AcTrFillMaterialManager extends AcTrMaterialManager<AcTrFillMateria
       )
       material = this.createMeshBasicMaterial(rgb, threeSide, useVertexColors)
     } else {
-      material = this.createHatchShaderMaterial(traits, rgb, options, threeSide)
+      material = this.createHatchShaderMaterial(
+        traits,
+        rgb,
+        options,
+        threeSide,
+        useVertexColors
+      )
     }
 
     this.applyTransparency(material, traits)
@@ -285,7 +291,8 @@ export class AcTrFillMaterialManager extends AcTrMaterialManager<AcTrFillMateria
     traits: AcGiSubEntityTraits,
     rgb: number,
     options: AcTrFillMaterialOptions,
-    threeSide: THREE.Side
+    threeSide: THREE.Side,
+    useVertexColors = false
   ): THREE.Material {
     const style = traits.fillType
 
@@ -358,6 +365,11 @@ export class AcTrFillMaterialManager extends AcTrMaterialManager<AcTrFillMateria
         dashLengths,
         patternLength
       })
+    }
+
+    if (patternLines.length === 0) {
+      log.warn('All hatch pattern lines had zero offset, falling back to solid fill')
+      return this.createMeshBasicMaterial(rgb, threeSide, useVertexColors)
     }
 
     const backgroundRgb = this.resolveHatchBackgroundRgb(traits, style)

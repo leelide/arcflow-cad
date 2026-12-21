@@ -134,7 +134,7 @@
                 <el-option
                   v-for="opt in row.options || []"
                   :key="String(opt.value)"
-                  :label="entityPropEnum(opt.label)"
+                  :label="formatEnumOptionLabel(opt.label)"
                   :value="opt.value"
                 />
               </el-select>
@@ -368,7 +368,7 @@ import type {
 } from './blockQuickActions'
 import type { MlEntityPropertyUpdate } from './entityPropertyEdit'
 
-const { t } = useI18n()
+const { t, te } = useI18n()
 const { isTabletMode } = useIsMobile()
 const features = useSettings()
 
@@ -553,13 +553,20 @@ function getPropertyName(row: MlDisplayPropertyRow): string {
   return row.skipTranslation ? row.name : entityPropName(row.name)
 }
 
+function formatEnumOptionLabel(label: string): string {
+  if (!label) return ''
+  return te(`entity.enum.${label}`) ? entityPropEnum(label) : label
+}
+
 function formatDisplayValue(row: MlDisplayPropertyRow): string {
   const v = row.accessor.get()
   switch (row.type) {
     case 'boolean':
       return v ? 'True' : 'False'
     case 'enum':
-      return entityPropEnum(row.options?.find(o => o.value === v)?.label ?? '')
+      return formatEnumOptionLabel(
+        row.options?.find(o => o.value === v)?.label ?? ''
+      )
     case 'color':
       return v ? (v as AcCmColor).toString() : ''
     case 'lineweight':

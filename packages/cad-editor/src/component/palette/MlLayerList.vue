@@ -135,6 +135,49 @@
             t('main.toolPalette.layerManager.toolbar.thawAll')
           }}</span>
         </el-button>
+        <el-dropdown
+          trigger="click"
+          @command="handlePresetCommand"
+        >
+          <el-button
+            text
+            :size="isTabletMode ? 'default' : 'small'"
+            class="ml-layer-manager-toolbar-btn"
+            data-testid="layer-presets-dropdown"
+            :title="t('main.toolPalette.layerManager.toolbar.presets')"
+            :aria-label="t('main.toolPalette.layerManager.toolbar.presets')"
+          >
+            <el-icon :size="16"><Collection /></el-icon>
+            <span class="ml-layer-manager-toolbar-label">{{
+              t('main.toolPalette.layerManager.toolbar.presets')
+            }}</span>
+          </el-button>
+          <template #dropdown>
+            <el-dropdown-menu>
+              <el-dropdown-item command="all">
+                {{ t('main.toolPalette.layerManager.toolbar.loadAllPresets') }}
+              </el-dropdown-item>
+              <el-dropdown-item command="linetypes">
+                {{
+                  t('main.toolPalette.layerManager.toolbar.loadPresetLinetypes')
+                }}
+              </el-dropdown-item>
+              <el-dropdown-item
+                v-for="preset in ACAP_INTERIOR_LAYER_PRESETS"
+                :key="preset.id"
+                :command="`layer:${preset.id}`"
+                :divided="preset.id === ACAP_INTERIOR_LAYER_PRESETS[0]?.id"
+              >
+                <span class="ml-layer-preset-item">
+                  <span>{{ formatPresetLabel(preset) }}</span>
+                  <span class="ml-layer-preset-meta">
+                    {{ preset.linetype }}
+                  </span>
+                </span>
+              </el-dropdown-item>
+            </el-dropdown-menu>
+          </template>
+        </el-dropdown>
       </div>
     </div>
 
@@ -207,6 +250,7 @@
 <script setup lang="ts">
 import {
   Check,
+  Collection,
   Filter,
   FolderAdd,
   Plus,
@@ -215,13 +259,20 @@ import {
   View
 } from '@element-plus/icons-vue'
 import {
+  ACAP_INTERIOR_LAYER_PRESETS,
   AcApDocManager,
+  type AcApLayerPreset,
   AcApLayerService,
-  acapRunDatabaseEdit
+  acapRunDatabaseEdit,
+  ensureInteriorLayerPresets,
+  ensurePresetLinetypes
 } from '@mlightcad/cad-simple-viewer'
 import { AcCmColor, AcCmTransparency } from '@mlightcad/data-model'
 import {
   ElButton,
+  ElDropdown,
+  ElDropdownItem,
+  ElDropdownMenu,
   ElIcon,
   ElInput,
   ElMessage,
@@ -247,7 +298,7 @@ import type {
 } from '../common/MlLayerTable'
 import MlLayerTable from '../common/MlLayerTable.vue'
 
-const { t } = useI18n()
+const { t, locale } = useI18n()
 const { isTabletMode } = useIsMobile()
 const features = useSettings()
 
@@ -791,6 +842,51 @@ const handleThawAll = () => {
     }
   }
 }
+
+const isZhLocale = () => String(locale.value).toLowerCase().startsWith('zh')
+
+const formatPresetLabel = (preset: AcApLayerPreset) =>
+  isZhLocale() ? `${preset.nameZh} (${preset.descZh})` : `${preset.nameEn} (${preset.descEn})`
+
+const handlePresetCommand = (command: string) => {
+  const db = props.editor.curDocument?.database
+  if (!db) return
+
+  if (command === 'linetypes') {
+    const { added } = ensurePresetLinetypes(db)
+    ElMessage({
+      message:
+        added.length > 0
+          ? t('main.toolPalette.layerManager.messages.linetypesLoaded', {
+              count: added.length
+            })
+          : t('main.toolPalette.layerManager.messages.linetypesAlreadyExist'),
+      type: added.length > 0 ? 'success' : 'info'
+    })
+    return
+  }
+
+  const ids =
+    command === 'all'
+      ? undefined
+      : command.startsWith('layer:')
+        ? [command.slice('layer:'.length)]
+        : undefined
+
+  const { created } = ensureInteriorLayerPresets(db, {
+    ids,
+    locale: locale.value
+  })
+  ElMessage({
+    message:
+      created.length > 0
+        ? t('main.toolPalette.layerManager.messages.presetsCreated', {
+            count: created.length
+          })
+        : t('main.toolPalette.layerManager.messages.presetsAlreadyExist'),
+    type: created.length > 0 ? 'success' : 'info'
+  })
+}
 </script>
 
 <style>
@@ -995,6 +1091,19 @@ const handleThawAll = () => {
 
 .ml-layer-manager-panel.is-tablet.is-compact .ml-layer-manager-toolbar {
   padding: 3px 8px;
+}
+
+.ml-layer-preset-item {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-width: 220px;
+}
+
+.ml-layer-preset-meta {
+  font-size: 11px;
+  color: var(--el-text-color-secondary);
 }
 
 .ml-layer-manager-panel.is-tablet.is-compact .ml-layer-manager-toolbar-btn {

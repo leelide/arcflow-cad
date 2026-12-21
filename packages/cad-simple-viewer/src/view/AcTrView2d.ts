@@ -56,7 +56,11 @@ import Stats from 'three/examples/jsm/libs/stats.module.js'
 import { CSS2DRenderer } from 'three/examples/jsm/renderers/CSS2DRenderer.js'
 
 import { AcApOpenViewMode } from '../app/AcApOpenDatabaseOptions.js'
-import { AcApDocManager, AcApSettingManager } from '../app/index.js'
+import {
+  acapBuildDefaultFallbackChain,
+  AcApDocManager,
+  AcApSettingManager
+} from '../app/index.js'
 import { AcApZoomCmd } from '../command/AcApZoomCmd.js'
 import { isMarkupHtmlTextEditing } from '../command/markup/AcApMarkupTextEdit.js'
 import { notifyMeasurementLayoutChanged } from '../command/measure/AcApMeasurementStore.js'
@@ -619,12 +623,13 @@ export class AcTrView2d extends AcEdBaseView {
   private ensureDeferredFontsReady(): Promise<void> {
     if (!this._deferredFontsReady) {
       const t0 = performance.now()
-      // Only STYLE-table faces gate glyph bake. The default/symbol preset is
-      // started at open but never awaited here: mtext-renderer awaits the
-      // fallback chain per draw when the text actually needs it (CJK on a
-      // style without a CJK face), so a drawing whose text styles cover their
-      // own characters no longer waits for simsun/hztxt.
-      const ready = this.awaitTextStyleFontsReady().then(
+      // Await both STYLE-table faces and the open-time CJK preset chain so
+      // fallback fonts (e.g. `simsun`, `chineset`, `gbcbig`) are loaded
+      // before initial glyph finalize when a drawing misses Chinese fonts.
+      const ready = Promise.all([
+        this.awaitTextStyleFontsReady(),
+        AcApDocManager.tryGetInstance()?.awaitPresetFontsReady()
+      ]).then(
         () => undefined,
         () => undefined
       )
@@ -956,6 +961,18 @@ export class AcTrView2d extends AcEdBaseView {
       }
       if (args.key === 'fontMapping') {
         this._renderer.setFontMapping(AcApSettingManager.instance.fontMapping)
+      }
+      if (args.key === 'defaultFallbackFont') {
+        const nextChain = acapBuildDefaultFallbackChain(
+          typeof args.value === 'string' ? args.value : undefined
+        )
+        FontManager.instance.setDefaultFonts(nextChain)
+        void AcTrMTextRenderer.getInstance().setDefaultFonts(nextChain)
+        const docManager = AcApDocManager.tryGetInstance()
+        docManager?.resetPresetFontsForOpen()
+        if (nextChain[0]) {
+          void docManager?.loadFonts([nextChain[0]])
+        }
       }
       if (args.key === 'isShowViewCubeCompass' || args.key === 'uiMode') {
         this._viewCubeCompassController?.sync()
@@ -6314,11 +6331,10 @@ export class AcTrView2d extends AcEdBaseView {
       return
     }
 
-    // Default/symbol preset faces are requested in the background under lazy
-    // loading (mtext-renderer awaitFontsBeforeDraw only waits on content/style
-    // fonts). Regenerating for every default face load would thrash after open;
-    // style fonts that finish late still take the regen path below.
-    if (fontName) {
+    // Skip redrawing for unused background preset faces, UNLESS the drawing
+    // currently has missed fonts waiting on a CJK fallback (e.g. `simsun` /
+    // `chineset` / `gbcbig`) that just finished loading.
+    if (fontName && Object.keys(this._renderer.missedFonts).length === 0) {
       const defaults = FontManager.instance.defaultFonts
       const normalized = fontName.toLowerCase()
       if (

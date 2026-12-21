@@ -63,13 +63,30 @@
           <span class="ml-linetype-text">{{ item.label }}</span>
         </div>
       </el-option>
+
+      <template v-if="showPresetFooter" #footer>
+        <div class="ml-linetype-select__footer">
+          <el-button
+            text
+            size="small"
+            class="ml-linetype-select__preset-btn"
+            @click.stop="handleLoadPresetLinetypes"
+          >
+            {{ t('main.toolPalette.layerManager.toolbar.loadPresetLinetypes') }}
+          </el-button>
+        </div>
+      </template>
     </el-select>
   </div>
 </template>
 
 <script setup lang="ts">
-import { AcApDocManager } from '@mlightcad/cad-simple-viewer'
-import { ElOption, ElSelect, type SelectInstance } from 'element-plus'
+import {
+  AcApDocManager,
+  ensurePresetLinetypes,
+  listMissingPresetLinetypes
+} from '@mlightcad/cad-simple-viewer'
+import { ElButton, ElOption, ElSelect, type SelectInstance } from 'element-plus'
 import {
   type Component,
   computed,
@@ -109,7 +126,7 @@ interface LineTypeSelectProps {
 }
 
 const props = defineProps<LineTypeSelectProps>()
-const { locale } = useI18n()
+const { locale, t } = useI18n()
 
 function localizeSymbolicLineTypeLabel(
   value: string,
@@ -134,20 +151,30 @@ const emit = defineEmits<{
 
 const selectRef = ref<SelectInstance>()
 const isDropdownOpen = ref(false)
+const linetypeRevision = ref(0)
 const activeDatabase = shallowRef(
   AcApDocManager.instance?.curDocument?.database
 )
 
-const resolvedOptions = computed(() =>
-  (props.options ?? buildLineTypeOptions(activeDatabase.value)).map(item => ({
-    ...item,
-    label: localizeSymbolicLineTypeLabel(item.value, item.label)
-    // Intentionally omit eager per-option SVG strings. Large linetype tables
-    // (800+ complex TEXT styles) plus multiple selects explode DOM/memory.
-    // CSS dash previews stay cheap while closed; SVG is resolved on demand
-    // for the selected value and for open-menu rows that need text glyphs.
-  }))
-)
+const resolvedOptions = computed(() => {
+  linetypeRevision.value
+  return (props.options ?? buildLineTypeOptions(activeDatabase.value)).map(
+    item => ({
+      ...item,
+      label: localizeSymbolicLineTypeLabel(item.value, item.label)
+      // Intentionally omit eager per-option SVG strings. Large linetype tables
+      // (800+ complex TEXT styles) plus multiple selects explode DOM/memory.
+      // CSS dash previews stay cheap while closed; SVG is resolved on demand
+      // for the selected value and for open-menu rows that need text glyphs.
+    })
+  )
+})
+
+const showPresetFooter = computed(() => {
+  linetypeRevision.value
+  if (props.options || props.disabled || !activeDatabase.value) return false
+  return listMissingPresetLinetypes(activeDatabase.value).length > 0
+})
 const selectedOption = computed(() =>
   resolvedOptions.value.find(item => item.value === props.modelValue)
 )
@@ -195,7 +222,20 @@ function onSelect(value: string) {
  */
 function onVisibleChange(visible: boolean) {
   isDropdownOpen.value = visible
+  if (visible) {
+    activeDatabase.value = AcApDocManager.instance?.curDocument?.database
+    linetypeRevision.value += 1
+  }
   emit('visible-change', visible)
+}
+
+function handleLoadPresetLinetypes() {
+  const db =
+    activeDatabase.value ?? AcApDocManager.instance?.curDocument?.database
+  if (!db) return
+  ensurePresetLinetypes(db)
+  activeDatabase.value = db
+  linetypeRevision.value += 1
 }
 
 onMounted(() => {
@@ -309,5 +349,16 @@ defineExpose({
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.ml-linetype-select__footer {
+  display: flex;
+  justify-content: center;
+}
+
+.ml-linetype-select__preset-btn {
+  width: 100%;
+  justify-content: center;
+  font-size: 12px;
 }
 </style>

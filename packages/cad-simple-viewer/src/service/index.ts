@@ -7,6 +7,9 @@
  * and shared edit/undo utilities ({@link acapRunServiceEdit}).
  */
 export * from './AcApServiceEdit.js'
+export * from './AcApDimAnnotationService.js'
+export * from './AcApDrawingPresets.js'
+export * from './AcApHatchRepair.js'
 export * from './AcApLayerIsoState.js'
 export * from './AcApLayerService.js'
 export * from './AcApLayerStore.js'

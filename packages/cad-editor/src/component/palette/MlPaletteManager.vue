@@ -139,7 +139,8 @@ import {
   AcApDocManager,
   AcApLayerService,
   AcApUiRegistry,
-  AcEdOpenMode
+  AcEdOpenMode,
+  enrichEntityProperties
 } from '@mlightcad/cad-simple-viewer'
 import {
   AcDbDatabase,
@@ -480,7 +481,7 @@ const propertyRows = computed(() => {
     // Use getEntityById which works for entities in any layout (model space or paper space)
     const entity = blockTable.getEntityById(id)
     if (!entity) continue
-    list.push(entity.properties)
+    list.push(enrichEntityProperties(db, entity))
     locked.push(AcApLayerService.isEntityOnLockedLayer(db, entity))
     ids.push(id)
   }

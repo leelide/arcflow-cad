@@ -22,6 +22,33 @@
         v-if="store.dialogs.activeMissingResourceTab === 'font'"
         class="ml-missing-resources__panel"
       >
+        <div class="ml-missing-resources__fallback-bar">
+          <span class="ml-missing-resources__fallback-label">
+            {{ t('main.toolPalette.missingResources.defaultFallbackFont') }}
+          </span>
+          <el-select
+            v-model="defaultFallbackFont"
+            filterable
+            size="small"
+            class="ml-missing-resources__fallback-select"
+            data-testid="default-fallback-font-select"
+            @change="handleDefaultFallbackChange"
+          >
+            <el-option
+              v-for="name in fallbackFontOptions"
+              :key="name"
+              :label="name"
+              :value="name"
+            />
+          </el-select>
+        </div>
+        <div class="ml-missing-resources__fallback-hint">
+          {{
+            t('main.toolPalette.missingResources.defaultFallbackHint', {
+              font: defaultFallbackFont
+            })
+          }}
+        </div>
         <el-checkbox
           v-if="fontRows.length > 0"
           v-model="matchFontType"
@@ -48,9 +75,8 @@
               <div class="ml-missing-resources__cell-actions">
                 <el-select
                   :model-value="row.mappedFont"
-                  :placeholder="
-                    t('main.toolPalette.missingResources.selectFont')
-                  "
+                  :placeholder="defaultFallbackFont"
+                  filterable
                   @update:model-value="
                     (value: string) => updateMappedFont(row.missedFont, value)
                   "
@@ -90,6 +116,15 @@
     </div>
 
     <div v-if="showApplyBar" class="ml-missing-resources__footer">
+      <el-button
+        v-if="fontRows.length > 0"
+        size="small"
+        :loading="applying"
+        data-testid="apply-default-fallback-btn"
+        @click="handleApplyDefaultFallback"
+      >
+        {{ t('main.toolPalette.missingResources.applyDefaultFallback') }}
+      </el-button>
       <el-button
         type="primary"
         size="small"
@@ -143,9 +178,37 @@ const { fonts: fontMapping, images: imageTableData, xrefs } = useMissedData()
 
 const fontFileInput = ref<HTMLInputElement | null>(null)
 const availableFontInfos = ref<AcApFontInfo[]>([])
-const matchFontType = ref(true)
+// Default to showing all fonts so CJK mesh fonts (e.g. simsun) can replace missing SHX fonts.
+const matchFontType = ref(false)
+const defaultFallbackFont = ref(
+  AcApSettingManager.instance.defaultFallbackFont || 'simsun'
+)
 const applying = ref(false)
 const pendingFontMissed = ref<string | null>(null)
+
+const DEFAULT_FALLBACK_PRESETS = [
+  'simsun',
+  'msyh',
+  'simkai',
+  'simhei',
+  'simfang',
+  'chineset',
+  'gbcbig',
+  'hztxt'
+]
+
+const fallbackFontOptions = computed(() => {
+  const remoteNames = availableFontInfos.value.map(font => font.name[0])
+  const localNames = localCachedFonts.value.map(font => font.name)
+  return [
+    ...new Set([
+      defaultFallbackFont.value,
+      ...DEFAULT_FALLBACK_PRESETS,
+      ...localNames,
+      ...remoteNames
+    ])
+  ].filter(Boolean)
+})
 
 interface LocalCachedFont {
   name: string
@@ -182,11 +245,30 @@ const showApplyBar = computed(() => {
 })
 
 const canApply = computed(() => {
+  if (fontRows.value.length > 0 && Boolean(defaultFallbackFont.value.trim())) {
+    return true
+  }
   for (const [missed, mapped] of fontMapping) {
     if (missed.trim() && mapped.trim()) return true
   }
   return false
 })
+
+const handleDefaultFallbackChange = (value: string) => {
+  const next = value.trim() || 'simsun'
+  defaultFallbackFont.value = next
+  AcApSettingManager.instance.defaultFallbackFont = next
+}
+
+const handleApplyDefaultFallback = async () => {
+  const fallback = defaultFallbackFont.value.trim() || 'simsun'
+  for (const row of fontRows.value) {
+    if (!row.mappedFont.trim()) {
+      fontMapping.set(row.missedFont, fallback)
+    }
+  }
+  await handleApply()
+}
 
 const refreshAvailableFonts = async () => {
   availableFontInfos.value =
@@ -330,8 +412,10 @@ const handleApply = async () => {
 
     fontMapping.forEach((mappedFont, missedFont) => {
       const originalFont = missedFont.trim()
-      const replacementFont = mappedFont.trim()
+      const replacementFont =
+        mappedFont.trim() || defaultFallbackFont.value.trim() || 'simsun'
       if (originalFont && replacementFont) {
+        fontMapping.set(originalFont, replacementFont)
         nextFontMapping[originalFont] = replacementFont
         fontsToLoad.add(replacementFont)
         replacedFont = true
@@ -340,6 +424,8 @@ const handleApply = async () => {
 
     if (!replacedFont) return
 
+    settingManager.defaultFallbackFont =
+      defaultFallbackFont.value.trim() || 'simsun'
     settingManager.fontMapping = nextFontMapping
     docManager.curView.renderer.setFontMapping(nextFontMapping)
     try {
@@ -460,9 +546,34 @@ const handleApply = async () => {
   min-width: 0;
 }
 
+.ml-missing-resources__fallback-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 8px 0;
+}
+
+.ml-missing-resources__fallback-label {
+  flex: 0 0 auto;
+  font-weight: 500;
+}
+
+.ml-missing-resources__fallback-select {
+  flex: 1;
+  min-width: 0;
+}
+
+.ml-missing-resources__fallback-hint {
+  padding: 0 8px;
+  font-size: 11px;
+  line-height: 1.4;
+  color: var(--el-text-color-secondary);
+}
+
 .ml-missing-resources__footer {
   display: flex;
   justify-content: flex-end;
+  gap: 6px;
   flex: 0 0 auto;
   padding: 0 8px 8px;
   border-top: 1px solid var(--el-border-color-lighter);

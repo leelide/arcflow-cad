@@ -626,6 +626,24 @@ export class AcTrMTextRenderer {
   }
 
   /**
+   * Default automatic fallback font used when a text style or inline font
+   * is missing (`'simsun'` by default).
+   */
+  private _defaultFallbackFont = 'simsun'
+
+  /**
+   * Updates the automatic default fallback font name.
+   */
+  setDefaultFallbackFont(fontName: string): void {
+    const trimmed = fontName.trim()
+    this._defaultFallbackFont = trimmed || 'simsun'
+  }
+
+  get defaultFallbackFont(): string {
+    return this._defaultFallbackFont
+  }
+
+  /**
    * Updates the font mapping applied to style and inline `\f` font names
    * before dispatching text to main-thread or Web Worker renderers.
    */

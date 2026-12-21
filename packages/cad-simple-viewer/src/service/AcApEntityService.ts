@@ -16,6 +16,7 @@ import {
   createRotationMatrix,
   createScaleMatrix
 } from '../util/AcApGeTransform.js'
+import { enrichEntityProperties } from './AcApDimAnnotationService.js'
 import { isEntityOnLockedLayer } from './AcApLockedLayer.js'
 import { acapRunServiceEdit, ENTITY_EDIT_LABEL } from './AcApServiceEdit.js'
 
@@ -63,11 +64,12 @@ const ENTITY_PROPERTY_EDIT_LABEL = 'Properties'
  * Finds a property (writable or not) of `entity` by group and name.
  */
 function findEntityProperty(
+  db: AcDbDatabase,
   entity: AcDbEntity,
   groupName: string,
   propertyName: string
 ): AcDbEntityRuntimeProperty | undefined {
-  return entity.properties.groups
+  return enrichEntityProperties(db, entity).groups
     .find(group => group.groupName === groupName)
     ?.properties.find(property => property.name === propertyName)
 }
@@ -425,10 +427,10 @@ export class AcApEntityService {
       new Set(objectIds).forEach(objectId => {
         const existing = this.db.tables.blockTable.getEntityById(objectId)
         if (!existing || isEntityOnLockedLayer(this.db, existing)) return
-        if (!findEntityProperty(existing, groupName, propertyName)) return
+        if (!findEntityProperty(this.db, existing, groupName, propertyName)) return
         const entity = this.db.openEntityForWrite(objectId)
         if (!entity) return
-        const property = findEntityProperty(entity, groupName, propertyName)
+        const property = findEntityProperty(this.db, entity, groupName, propertyName)
         if (!property?.accessor.set) return
         property.accessor.set(value)
         if (groupName !== 'general') regenerateDimension(entity)

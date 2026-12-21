@@ -4,8 +4,12 @@ import { GeometryEpsilon, PolyBool } from '@velipso/polybool'
 /**
  * Returns whether two 2-D points are exactly equal.
  */
-function isSamePoint2d(a: AcGePoint2dLike, b: AcGePoint2dLike): boolean {
-  return a.x === b.x && a.y === b.y
+function isNearPoint2d(
+  a: AcGePoint2dLike,
+  b: AcGePoint2dLike,
+  tol = 1e-9
+): boolean {
+  return Math.hypot(a.x - b.x, a.y - b.y) <= tol
 }
 
 /**
@@ -46,13 +50,13 @@ function openRing(points: AcGePoint2dLike[]): AcGePoint2dLike[] {
     if (
       !Number.isFinite(point.x) ||
       !Number.isFinite(point.y) ||
-      (ring.length > 0 && isSamePoint2d(ring[ring.length - 1], point))
+      (ring.length > 0 && isNearPoint2d(ring[ring.length - 1], point))
     ) {
       continue
     }
     ring.push(point)
   }
-  while (ring.length > 1 && isSamePoint2d(ring[0], ring[ring.length - 1])) {
+  while (ring.length > 1 && isNearPoint2d(ring[0], ring[ring.length - 1])) {
     ring.pop()
   }
   return ring

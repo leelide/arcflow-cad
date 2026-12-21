@@ -172,12 +172,13 @@ export class AcTrPolygon extends AcTrEntity {
 
     const geometries: THREE.BufferGeometry[] = []
     this.buildHatchGeometry(boundariesForGeometry, hierarchy, geometries)
+    const validGeometries = geometries.filter(hasFillVertices)
 
     let geometry: THREE.BufferGeometry | undefined
-    if (geometries.length === 1) {
-      geometry = geometries[0]
-    } else if (geometries.length > 1) {
-      geometry = mergeGeometries(geometries) ?? undefined
+    if (validGeometries.length === 1) {
+      geometry = validGeometries[0]
+    } else if (validGeometries.length > 1) {
+      geometry = mergeGeometries(validGeometries) ?? validGeometries[0]
     }
 
     if (geometry && hasFillVertices(geometry)) {
@@ -359,7 +360,12 @@ export class AcTrPolygon extends AcTrEntity {
           }
           shape.holes.push(new THREE.Path(toVector2(hole)))
         }
+        const beforeCount = geometries.length
         createGeometry(shape)
+        if (geometries.length === beforeCount && shape.holes.length > 0) {
+          // If earcut failed with holes attached, retry outer ring so hatch stays visible.
+          createGeometry(new THREE.Shape(toVector2(outerRegion)))
+        }
       }
     }
 

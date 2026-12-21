@@ -925,7 +925,16 @@ export default {
       options: 'Options (Background & Grid)...'
     },
     cannoscale: {
-      tooltip: 'Annotation scale (CANNOSCALE)'
+      tooltip: 'Annotation scale (CANNOSCALE)',
+      manageCustom: 'Custom Scale List...',
+      dialogTitle: 'Annotation Scale List',
+      scaleName: 'Scale Name (e.g. 1:25)',
+      paperUnits: 'Paper Units',
+      drawingUnits: 'Drawing Units',
+      addScale: 'Add Scale',
+      deleteScale: 'Delete',
+      invalidScale: 'Enter a scale name and positive paper/drawing units',
+      addedScale: 'Added and applied annotation scale "{name}"'
     },
     annoallvisible: {
       on: 'Hide annotative objects that do not support the current scale',
@@ -1033,7 +1042,10 @@ export default {
         setCurrent: 'Set Current',
         assignSelected: 'Move Selected',
         turnAllOn: 'All On',
-        thawAll: 'Thaw All'
+        thawAll: 'Thaw All',
+        presets: 'Presets',
+        loadAllPresets: 'Load All Interior Layers (9 layers + linetypes)',
+        loadPresetLinetypes: 'Load Standard Linetypes (CENTER / DASHED / HIDDEN...)'
       },
       prompts: {
         newFilterTitle: 'New Filter',
@@ -1059,7 +1071,11 @@ export default {
         selectLayerFirst: 'Select a layer first',
         setCurrentSuccess: 'Current layer set to "{name}"',
         setCurrentFailed: 'Failed to set current layer',
-        assignedLayer: 'Moved {count} object(s) to layer "{name}"'
+        assignedLayer: 'Moved {count} object(s) to layer "{name}"',
+        presetsCreated: 'Created {count} preset interior layer(s)',
+        presetsAlreadyExist: 'All selected preset layers already exist',
+        linetypesLoaded: 'Loaded {count} standard linetype(s)',
+        linetypesAlreadyExist: 'All standard linetypes are already loaded'
       },
       layerList: {
         name: 'Name',
@@ -1190,6 +1206,9 @@ export default {
       emptyFonts: 'No missing fonts',
       emptyImages: 'No missing images',
       matchFontType: 'Match font type (SHX / mesh)',
+      defaultFallbackFont: 'Default Fallback Font',
+      defaultFallbackHint: 'Unselected missing fonts automatically fall back to "{font}"',
+      applyDefaultFallback: 'Replace All with Default',
       missedFont: 'Missed Font',
       replacedFont: 'Replaced Font',
       selectFont: 'Select font to replace',
@@ -1580,6 +1599,8 @@ export default {
     osnapTan: 'Tangent',
     settingsLayoutTitle: 'Layout, Toolbar & Interaction Placement',
     settingsPrecisionTitle: 'Drafting Precision & Stylus Behavior',
+    annotationScaleLabel: 'Annotation Scale (CANNOSCALE)',
+    annoAllVisibleToggle: 'Show All Annotative Objects (ANNOALLVISIBLE)',
     settingsGesturesTitle: 'Touch Gestures & Helpers',
     orthoShort: 'Ortho',
     osnapShort: 'Snap',

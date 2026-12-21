@@ -48,7 +48,6 @@ import {
   AcApCircleCmd,
   AcApCloseCmd,
   AcApCommandLineCmd,
-  AcApMViewCmd,
   AcApCommandLineHideCmd,
   AcApConvertToBmpCmd,
   AcApConvertToDxfCmd,
@@ -107,6 +106,7 @@ import {
   AcApMLineCmd,
   AcApMoveCmd,
   AcApMTextCmd,
+  AcApMViewCmd,
   AcApObjectScaleCmd,
   AcApOffsetCmd,
   AcApOpenCmd,
@@ -161,6 +161,7 @@ import {
   eventBus
 } from '../editor/index.js'
 import { AcApPluginManager } from '../plugin/AcApPluginManager.js'
+import { acapRepairDatabaseHatches } from '../service/AcApHatchRepair.js'
 import {
   acapCollectPaperViewportsBox,
   acapResolveLayoutFrameBox
@@ -191,7 +192,6 @@ import {
   AcApOpenDatabaseOptions,
   AcApOpenViewMode
 } from './AcApOpenDatabaseOptions.js'
-import { AcApSettingManager } from './AcApSettingManager.js'
 import {
   acapInstallOpenFileDialog,
   type AcApOpenDocumentDefaultsResolver,
@@ -201,6 +201,7 @@ import {
 import { AcApOpenFileProfiler } from './AcApOpenFileProfiler.js'
 import { AcApOpenFileProgressController } from './AcApOpenFileProgressController.js'
 import { acapInstallRolloverTipsSync } from './AcApRolloverTips.js'
+import { AcApSettingManager } from './AcApSettingManager.js'
 import {
   checkWebworkerReadiness,
   DEFAULT_WEBWORKER_FILE_URLS,
@@ -398,8 +399,8 @@ export interface AcApWebworkerFiles {
   mtextRender?: string | URL
 }
 
-/** AutoCAD-era default font fallback chain used when glyphs are missing. */
-const DEFAULT_FONTS_PRESET = 'modern' as const
+import { acapBuildDefaultFallbackChain } from './acapDefaultFallbackChain.js'
+export { acapBuildDefaultFallbackChain }
 
 /**
  * Options for creating AcApDocManager instance
@@ -772,7 +773,7 @@ export class AcApDocManager {
     } else {
       AcTrMTextRenderer.getInstance().setRenderMode('worker')
     }
-    FontManager.instance.setDefaultFonts(DEFAULT_FONTS_PRESET)
+    FontManager.instance.setDefaultFonts(acapBuildDefaultFallbackChain())
     FontManager.instance.lazyFontLoading = true
     FontManager.instance.awaitFontsBeforeDraw = true
     void AcTrMTextRenderer.getInstance().setLazyFontLoading(true)
@@ -1713,6 +1714,14 @@ export class AcApDocManager {
       )
     })
     return this._presetFontsForOpenPromise
+  }
+
+  /**
+   * Clears the cached open-time preset font promise so subsequent opens or
+   * setting changes reload the active default fallback font chain.
+   */
+  resetPresetFontsForOpen(): void {
+    this._presetFontsForOpenPromise = null
   }
 
   /**
@@ -3128,6 +3137,7 @@ export class AcApDocManager {
       // layouts with an empty blockTableRecordId (R14 LibreDWG) are visible and
       // selectable. setActiveLayout heals again (idempotent) before activate.
       acapHealModelLayoutLink(db)
+      acapRepairDatabaseHatches(db)
       // Header parsing stores `$TILEMODE` but leaves currentSpaceId on model.
       // Sync once at open (not in setActiveLayout) so later Model-tab visits
       // survive session reactivation. Do this before documentActivated so
