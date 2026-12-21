@@ -58,6 +58,7 @@ export interface AcUiMobileSessionPanelLabels {
   numpadPolarPreview?: string
   numpadCoordsPreview?: string
   numpadSwapField?: string
+  numpadInvalidInput?: string
   send?: string
 }
 
@@ -87,6 +88,8 @@ export interface AcUiMobileSessionPanelState {
   allowNumericPad?: boolean
   /** Contextual kind of numeric input (`'point'` vs scalar distance/angle/factor). */
   numpadPromptKind?: AcUiMobileNumpadPromptKind
+  /** Whether a base point is active for relative/polar numpad modes. */
+  hasBasePoint?: boolean
   /** When true, keeps current keypad open/closed state and mode across prompts. */
   preserveNumpadState?: boolean
   /**
@@ -183,6 +186,7 @@ export class AcUiMobileSessionPanel {
   private numpadRelCoords = false
   private numpadSwapBtn!: HTMLButtonElement
   private numpadPreviewEl!: HTMLDivElement
+  private numpadErrorEl!: HTMLDivElement
   private activeFieldInput!: HTMLInputElement
   private numpadPromptKind: AcUiMobileNumpadPromptKind = 'point'
   private recentDistances: string[] = []
@@ -219,6 +223,7 @@ export class AcUiMobileSessionPanel {
   private showStringInput = false
   private allowNumericPad = false
   private numpadOpen = false
+  private numpadOpenBeforeHide = false
   private hasBasePoint = false
   private frozenTexts: AcUiMobileSessionMetricTexts | null = null
   private frozenHasBasePoint = false
@@ -513,19 +518,28 @@ export class AcUiMobileSessionPanel {
     callbacks: AcUiMobileSessionPanelCallbacks
   ): void {
     this.callbacks = callbacks
+    const wasOpen = this.open
     this.open = true
     this.showStringInput = state.showStringInput === true
     this.allowNumericPad = !this.showStringInput && state.allowNumericPad === true
     this.numpadPromptKind = state.numpadPromptKind ?? 'point'
     this.showMetrics = this.showStringInput ? false : state.showMetrics
-    if (this.showMetrics && this.frozenTexts) {
+    const hasExplicitBase = state.hasBasePoint !== undefined
+    const initialHasBase = state.hasBasePoint === true
+    if (
+      this.showMetrics &&
+      this.frozenTexts &&
+      (!hasExplicitBase || initialHasBase === this.frozenHasBasePoint)
+    ) {
       this.setMetricTexts(this.frozenTexts, this.frozenHasBasePoint)
     } else {
-      this.setMetricTexts(ZERO_TEXTS, false)
+      this.setMetricTexts(ZERO_TEXTS, initialHasBase)
     }
     const keepPadState =
       state.preserveNumpadState === true && this.allowNumericPad && !this.showStringInput
-    const prevOpen = this.numpadOpen
+    const prevOpen = wasOpen ? this.numpadOpen : this.numpadOpenBeforeHide
+    this.numpadOpenBeforeHide = false
+    this.setNumpadError('')
     this.resetNumpadInputs(keepPadState)
     this.setNumpadOpen(keepPadState ? prevOpen : false)
     this.root.hidden = false
@@ -708,11 +722,13 @@ export class AcUiMobileSessionPanel {
    * ({@link clearAccessory} via the session-accessory controller).
    */
   hide(): void {
+    this.numpadOpenBeforeHide = this.numpadOpen
     this.open = false
     this.callbacks = null
     this.showStringInput = false
     this.allowNumericPad = false
     this.hasBasePoint = false
+    this.setNumpadError('')
     this.resetNumpadInputs()
     this.setNumpadOpen(false)
     this.stringInput.value = ''
@@ -1105,7 +1121,24 @@ export class AcUiMobileSessionPanel {
     mode: 'dist' | 'polar' | 'coords',
     focusField?: HTMLInputElement
   ): void {
+    const prevMode = this.numpadMode
     this.numpadMode = mode
+    this.setNumpadError('')
+    if (
+      prevMode === 'dist' &&
+      mode === 'polar' &&
+      this.numpadInput.value.trim() &&
+      !this.numpadPolarDistInput.value.trim()
+    ) {
+      this.numpadPolarDistInput.value = this.numpadInput.value
+    } else if (
+      prevMode === 'polar' &&
+      mode === 'dist' &&
+      this.numpadPolarDistInput.value.trim() &&
+      !this.numpadInput.value.trim()
+    ) {
+      this.numpadInput.value = this.numpadPolarDistInput.value
+    }
     if (focusField) {
       this.activeFieldInput = focusField
     } else if (mode === 'dist') {
@@ -1144,7 +1177,7 @@ export class AcUiMobileSessionPanel {
           ? this.numpadYInput
           : this.numpadXInput
       )
-    } else {
+    } else if (this.hasBasePoint) {
       this.setNumpadMode('polar', this.numpadPolarAngleInput)
     }
   }
@@ -1271,6 +1304,12 @@ export class AcUiMobileSessionPanel {
     this.renderDistPresetChips()
   }
 
+  private setNumpadError(message: string): void {
+    if (!this.numpadErrorEl) return
+    this.numpadErrorEl.textContent = message
+    this.numpadErrorEl.hidden = !message
+  }
+
   private submitNumpadValue(): void {
     const raw = this.composeNumpadSubmission()
     if (!raw) {
@@ -1281,15 +1320,28 @@ export class AcUiMobileSessionPanel {
     }
     const accepted = this.callbacks?.onSubmitInput?.(raw) ?? false
     if (accepted) {
+      this.setNumpadError('')
       if (this.numpadMode === 'dist') {
         this.recordRecentDistance(raw)
       }
       this.resetNumpadInputs(true)
+    } else {
+      const t = this.labelsFn()
+      this.setNumpadError(
+        t.numpadInvalidInput ?? 'Invalid value — check number or enter > 0'
+      )
     }
   }
 
   private appendNumpadToken(token: string): void {
     const target = this.activeFieldInput ?? this.numpadInput
+    this.setNumpadError('')
+    if (token === '.') {
+      const segment = target.value.split(/[+\-*/<,]/).pop() ?? ''
+      if (segment.includes('.')) {
+        return
+      }
+    }
     if (token.startsWith('<')) {
       const current = target.value
       const idx = current.lastIndexOf('<')
@@ -1416,6 +1468,12 @@ export class AcUiMobileSessionPanel {
     previewEl.hidden = true
     this.numpadPreviewEl = previewEl
 
+    const errorEl = document.createElement('div')
+    errorEl.className = 'ml-mobile-cmd-numpad-error'
+    errorEl.setAttribute('role', 'alert')
+    errorEl.hidden = true
+    this.numpadErrorEl = errorEl
+
     const distPresetsRow = document.createElement('div')
     distPresetsRow.className = 'ml-mobile-cmd-numpad-chips'
     this.numpadDistPresetsRow = distPresetsRow
@@ -1516,15 +1574,19 @@ export class AcUiMobileSessionPanel {
         if (key === '⏎') {
           this.submitNumpadValue()
         } else if (key === '⌫') {
+          this.setNumpadError('')
           target.value = target.value.slice(0, -1)
           this.refreshNumpadPreview()
         } else if (key === 'C') {
+          this.setNumpadError('')
           target.value = ''
           this.refreshNumpadPreview()
         } else if (key === 'AC') {
+          this.setNumpadError('')
           this.resetNumpadInputs(true)
           this.refreshNumpadPreview()
         } else if (key === '±') {
+          this.setNumpadError('')
           target.value = target.value.startsWith('-')
             ? target.value.slice(1)
             : `-${target.value}`
@@ -1543,6 +1605,7 @@ export class AcUiMobileSessionPanel {
       modeTabsRow,
       hintEl,
       bar,
+      errorEl,
       previewEl,
       distPresetsRow,
       polarPresetsRow,
@@ -2239,6 +2302,18 @@ const MOBILE_CMD_CSS = `
   .ml-mobile-cmd-numpad-preview[hidden] {
     display: none;
   }
+  .ml-mobile-cmd-numpad-error {
+    font-size: 11.5px;
+    font-weight: 600;
+    color: #fca5a5;
+    background: rgba(239, 68, 68, 0.14);
+    border: 1px solid rgba(248, 113, 113, 0.42);
+    border-radius: 7px;
+    padding: 4px 8px;
+  }
+  .ml-mobile-cmd-numpad-error[hidden] {
+    display: none;
+  }
   .ml-mobile-cmd-numpad-hint {
     font-size: 11px;
     line-height: 1.3;
@@ -2567,7 +2642,10 @@ const MOBILE_CMD_CSS = `
       right: 12px;
     }
     .ml-mobile-cmd-panel.is-side-left {
-      left: 12px;
+      left: max(12px, var(--ml-tablet-left-dock-offset, 12px));
+      max-width: calc(
+        100vw - max(12px, var(--ml-tablet-left-dock-offset, 12px)) - 12px
+      );
       right: auto;
     }
     .ml-mobile-cmd-panel.is-side-right.is-collapsed,

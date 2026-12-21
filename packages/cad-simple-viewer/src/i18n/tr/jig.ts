@@ -630,6 +630,7 @@ export default {
     regionUnsupported:
       'Bölge sınırları henüz desteklenmiyor; bunun yerine çoklu çizgi oluşturuluyor.',
     invalidBoundary: 'Seçilen nesneler kapalı bir sınır oluşturmuyor.',
+    noClosedBoundary: 'Bu noktada kapalı bir sınır bulunamadı.',
     selectObjects: 'Nesneleri seçin veya',
     found: '{count} bulundu',
     foundTotal: '{count} bulundu, toplam {total}',

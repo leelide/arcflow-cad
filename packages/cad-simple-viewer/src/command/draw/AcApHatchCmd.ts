@@ -1817,7 +1817,11 @@ export class AcApHatchCmd extends AcEdCommand {
         sourceLoops,
         loopInfos
       )
-      if (!loops.length) continue
+      if (!loops.length) {
+        this.notify(AcApI18n.t('jig.hatch.noClosedBoundary'), 'warning')
+        this.showMessage(AcApI18n.t('jig.hatch.noClosedBoundary'), 'warning')
+        continue
+      }
       this.appendHatch(context, loops)
     }
 
@@ -1912,6 +1916,12 @@ export class AcApHatchCmd extends AcEdCommand {
           )
           if (loops.length) {
             this.appendHatch(context, loops)
+          } else {
+            this.notify(AcApI18n.t('jig.hatch.noClosedBoundary'), 'warning')
+            this.showMessage(
+              AcApI18n.t('jig.hatch.noClosedBoundary'),
+              'warning'
+            )
           }
           continue
         }

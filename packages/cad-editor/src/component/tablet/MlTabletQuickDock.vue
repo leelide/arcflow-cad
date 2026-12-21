@@ -341,117 +341,11 @@
           </button>
         </div>
 
-        <div v-else class="ml-tablet-dock-group ml-tablet-dock-pinned">
-          <button
-            type="button"
-            class="ml-tablet-dock-item"
-            :class="{ 'is-active': additiveSelection }"
-            data-testid="tablet-nav-additive"
-            :aria-pressed="additiveSelection"
-            :title="t('main.tablet.additiveSelectHint')"
-            @click="toggleAdditiveSelection"
-          >
-            <span class="ml-tablet-dock-icon" aria-hidden="true">
-              <svg
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="2"
-                stroke-linecap="round"
-              >
-                <path d="M12 5v14M5 12h14" />
-              </svg>
-            </span>
-            <span class="ml-tablet-dock-label">{{
-              t('main.tablet.additiveShort')
-            }}</span>
-          </button>
-
-          <button
-            type="button"
-            class="ml-tablet-dock-item"
-            :class="{ 'is-active': boxOnceMode }"
-            data-testid="tablet-nav-box-once"
-            :aria-pressed="boxOnceMode"
-            :title="t('main.tablet.boxOnceHint')"
-            @click="toggleBoxOnceMode"
-          >
-            <span class="ml-tablet-dock-icon" aria-hidden="true">
-              <svg
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="1.9"
-                stroke-dasharray="3 2"
-              >
-                <rect x="4" y="5" width="16" height="14" rx="1.5" />
-              </svg>
-            </span>
-            <span class="ml-tablet-dock-label">{{
-              t('main.tablet.boxOnceShort')
-            }}</span>
-          </button>
-
-          <button
-            type="button"
-            class="ml-tablet-dock-item"
-            :class="{ 'is-active': features.tabletPenOnlyMode }"
-            data-testid="tablet-dock-pen-only"
-            :aria-pressed="features.tabletPenOnlyMode"
-            :title="t('main.tablet.actions.penOnly')"
-            @click="togglePenOnlyMode"
-          >
-            <span class="ml-tablet-dock-icon" aria-hidden="true">
-              <svg
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="1.9"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-              >
-                <path d="M12 20h9" />
-                <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" />
-              </svg>
-            </span>
-            <span class="ml-tablet-dock-label">{{
-              t('main.tablet.penOnlyShort')
-            }}</span>
-          </button>
-
-          <button
-            v-if="isWriteMode && navPlacement === 'docked'"
-            type="button"
-            class="ml-tablet-dock-item"
-            :class="{ 'is-active': penPickMode === 'two-step' }"
-            data-testid="tablet-dock-pen-mode"
-            :aria-pressed="penPickMode === 'two-step'"
-            :title="t('main.tablet.penPickMode')"
-            @click="togglePenPickMode"
-          >
-            <span class="ml-tablet-dock-icon" aria-hidden="true">
-              <svg
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="1.9"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-              >
-                <circle cx="12" cy="12" r="8" />
-                <circle cx="12" cy="12" r="2.5" />
-                <path d="M12 2v3M12 19v3M2 12h3M19 12h3" />
-              </svg>
-            </span>
-            <span class="ml-tablet-dock-label">{{
-              penPickMode === 'two-step'
-                ? t('main.tablet.penTwoStepShort')
-                : t('main.tablet.penDragReleaseShort')
-            }}</span>
-          </button>
-        </div>
-
-        <span class="ml-tablet-dock-sep" aria-hidden="true" />
+        <span
+          v-if="dockContext === 'command' || dockContext === 'selection'"
+          class="ml-tablet-dock-sep"
+          aria-hidden="true"
+        />
 
         <!-- Direct 1-tap Category Tabs -->
         <div
@@ -507,6 +401,120 @@
             <span class="ml-tablet-dock-label">{{ item.shortLabel ?? item.label }}</span>
           </button>
         </div>
+
+        <!-- Quick Mode Toggles (idle) -->
+        <template v-if="dockContext === 'idle'">
+          <span class="ml-tablet-dock-sep" aria-hidden="true" />
+          <div class="ml-tablet-dock-group ml-tablet-dock-pinned">
+            <button
+              type="button"
+              class="ml-tablet-dock-item"
+              :class="{ 'is-active': features.tabletPenOnlyMode }"
+              data-testid="tablet-dock-pen-only"
+              :aria-pressed="features.tabletPenOnlyMode"
+              :title="t('main.tablet.actions.penOnly')"
+              @click="togglePenOnlyMode"
+            >
+              <span class="ml-tablet-dock-icon" aria-hidden="true">
+                <svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.9"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                >
+                  <path d="M12 20h9" />
+                  <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" />
+                </svg>
+              </span>
+              <span class="ml-tablet-dock-label">{{
+                t('main.tablet.penOnlyShort')
+              }}</span>
+            </button>
+
+            <button
+              type="button"
+              class="ml-tablet-dock-item"
+              :class="{ 'is-active': additiveSelection }"
+              data-testid="tablet-nav-additive"
+              :aria-pressed="additiveSelection"
+              :title="t('main.tablet.additiveSelectHint')"
+              @click="toggleAdditiveSelection"
+            >
+              <span class="ml-tablet-dock-icon" aria-hidden="true">
+                <svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                >
+                  <path d="M12 5v14M5 12h14" />
+                </svg>
+              </span>
+              <span class="ml-tablet-dock-label">{{
+                t('main.tablet.additiveShort')
+              }}</span>
+            </button>
+
+            <button
+              type="button"
+              class="ml-tablet-dock-item"
+              :class="{ 'is-active': boxOnceMode }"
+              data-testid="tablet-nav-box-once"
+              :aria-pressed="boxOnceMode"
+              :title="t('main.tablet.boxOnceHint')"
+              @click="toggleBoxOnceMode"
+            >
+              <span class="ml-tablet-dock-icon" aria-hidden="true">
+                <svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.9"
+                  stroke-dasharray="3 2"
+                >
+                  <rect x="4" y="5" width="16" height="14" rx="1.5" />
+                </svg>
+              </span>
+              <span class="ml-tablet-dock-label">{{
+                t('main.tablet.boxOnceShort')
+              }}</span>
+            </button>
+
+            <button
+              v-if="isWriteMode && navPlacement === 'docked'"
+              type="button"
+              class="ml-tablet-dock-item"
+              :class="{ 'is-active': penPickMode === 'two-step' }"
+              data-testid="tablet-dock-pen-mode"
+              :aria-pressed="penPickMode === 'two-step'"
+              :title="t('main.tablet.penPickMode')"
+              @click="togglePenPickMode"
+            >
+              <span class="ml-tablet-dock-icon" aria-hidden="true">
+                <svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.9"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                >
+                  <circle cx="12" cy="12" r="8" />
+                  <circle cx="12" cy="12" r="2.5" />
+                  <path d="M12 2v3M12 19v3M2 12h3M19 12h3" />
+                </svg>
+              </span>
+              <span class="ml-tablet-dock-label">{{
+                penPickMode === 'two-step'
+                  ? t('main.tablet.penTwoStepShort')
+                  : t('main.tablet.penDragReleaseShort')
+              }}</span>
+            </button>
+          </div>
+        </template>
 
         <!-- Bar customization & Guide (always accessible at bar end) -->
         <span class="ml-tablet-dock-sep" aria-hidden="true" />
@@ -1272,9 +1280,9 @@ import {
   type AcApTabletNavPlacement,
   type AcApTabletPenPickMode,
   acapToggleGridEnabled,
-  AcEdOpenMode,
   acedIsTabletAdditiveSelection,
   acedIsTabletBoxOnceMode,
+  AcEdOpenMode,
   acedSetLiveSysVar,
   acedSetTabletAdditiveSelection,
   acedSetTabletBoxOnceMode,
@@ -1505,13 +1513,17 @@ const wrapStyle = computed<Record<string, string>>(() => {
   const pos = effectiveDockPos.value
   if (pos) {
     const clamped = clampDockCoords(pos.x, pos.y)
+    const maxH = Math.max(120, viewportH.value - clamped.y - 48)
     styles.left = `${clamped.x}px`
     styles.top = `${clamped.y}px`
     styles.right = 'auto'
     styles.bottom = 'auto'
-    styles.maxWidth = `calc(100vw - ${clamped.x + 8}px)`
-    styles.maxHeight = `calc(100vh - ${clamped.y + 8}px)`
-    styles['--ml-dock-max-h'] = `calc(100vh - ${clamped.y + 8}px)`
+    styles.maxWidth = `calc(100vw - ${clamped.x + 10}px)`
+    styles.maxHeight = `${maxH}px`
+    styles['--ml-dock-max-h'] = `${maxH}px`
+  } else {
+    const maxH = Math.max(120, viewportH.value - 54 - 52)
+    styles['--ml-dock-max-h'] = `${maxH}px`
   }
   return styles
 })
@@ -1657,8 +1669,8 @@ const drawItems = computed<DockItem[]>(() => [
     svg: rawIcons.dimAligned,
     run: () => runCommand('dimaligned')
   },
-  ...(lastEndedCommand.value === 'dimlinear' ||
-  lastEndedCommand.value === 'dimaligned'
+  ...(lastEndedCommand.value.toLowerCase() === 'dimlinear' ||
+  lastEndedCommand.value.toLowerCase() === 'dimaligned'
     ? [
         {
           id: 'dimcontinue',
@@ -1796,7 +1808,7 @@ const modifyItems = computed<DockItem[]>(() => [
 const measureItems = computed<DockItem[]>(() => [
   {
     id: 'measure',
-    command: 'measure distance',
+    command: 'measuredistance',
     label: t('main.tablet.actions.measureDist'),
     shortLabel: t('main.tablet.measureShort'),
     paths: [
@@ -1805,21 +1817,21 @@ const measureItems = computed<DockItem[]>(() => [
       'M11 9 13 11',
       'M8 12 10 14'
     ],
-    run: () => runCommand('measure distance')
+    run: () => runCommand('measuredistance')
   },
   {
     id: 'measure-area',
-    command: 'measure area',
+    command: 'measurearea',
     label: t('main.tablet.actions.measureArea'),
     paths: ['M4 6h16v12H4z', 'M4 12h16M12 6v12'],
-    run: () => runCommand('measure area')
+    run: () => runCommand('measurearea')
   },
   {
     id: 'measure-angle',
-    command: 'measure angle',
+    command: 'measureangle',
     label: t('main.tablet.actions.measureAngle'),
     paths: ['M4 19h16', 'M4 19 16 5', 'M10 19a7 7 0 0 0-2.5-5.3'],
-    run: () => runCommand('measure angle')
+    run: () => runCommand('measureangle')
   },
   {
     id: 'markup-cloud',
@@ -1841,12 +1853,12 @@ const measureItems = computed<DockItem[]>(() => [
   },
   {
     id: 'clear-measures',
-    command: 'measure clear',
+    command: 'clearmeasurements',
     label: t('main.tablet.actions.clearMeasures'),
     shortLabel: t('main.tablet.clearMeasShort'),
     danger: true,
     paths: ['M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14'],
-    run: () => runCommand('measure clear')
+    run: () => runCommand('clearmeasurements')
   }
 ])
 
@@ -2097,6 +2109,9 @@ function openAllSettings() {
 }
 
 function setDockPosition(pos: AcApTabletDockPosition) {
+  liveDockPos.value = null
+  AcApSettingManager.instance.tabletDockX = null
+  AcApSettingManager.instance.tabletDockY = null
   AcApSettingManager.instance.tabletDockPosition = pos
 }
 
@@ -2106,6 +2121,7 @@ function resetDockLayout() {
   AcApSettingManager.instance.tabletDockX = null
   AcApSettingManager.instance.tabletDockY = null
   AcApSettingManager.instance.tabletDockScale = 1
+  AcApSettingManager.instance.tabletDockPosition = 'left'
 }
 
 function setDockScale(next: number) {
@@ -2327,8 +2343,8 @@ function onCommandWillStart(args?: { command?: { globalName?: string } }) {
   syncViewMode()
 }
 
-function onCommandEnded() {
-  const ended = activeCommand.value
+function onCommandEnded(args?: { command?: { globalName?: string } }) {
+  const ended = args?.command?.globalName ?? activeCommand.value
   activeCommandCount.value = Math.max(0, activeCommandCount.value - 1)
   if (activeCommandCount.value === 0) {
     if (ended) {
@@ -2396,12 +2412,41 @@ function bindViewEvents() {
   }
 }
 
+function syncDockClearanceCssVars() {
+  if (typeof document === 'undefined') return
+  const rootStyle = document.documentElement.style
+  const dockEl = dockRef.value
+  if (props.suppressed || collapsed.value || !dockEl) {
+    rootStyle.setProperty('--ml-tablet-left-dock-offset', '12px')
+    rootStyle.setProperty('--ml-tablet-top-dock-bottom', '96px')
+    return
+  }
+  const r = dockEl.getBoundingClientRect()
+  if (dockPosition.value === 'left' && r.width > 0 && r.left < 180) {
+    rootStyle.setProperty(
+      '--ml-tablet-left-dock-offset',
+      `${Math.ceil(r.right + 10)}px`
+    )
+  } else {
+    rootStyle.setProperty('--ml-tablet-left-dock-offset', '12px')
+  }
+  if (dockPosition.value === 'top' && r.height > 0) {
+    rootStyle.setProperty(
+      '--ml-tablet-top-dock-bottom',
+      `${Math.ceil(r.bottom + 8)}px`
+    )
+  } else {
+    rootStyle.setProperty('--ml-tablet-top-dock-bottom', '96px')
+  }
+}
+
 function reclampStoredLayouts() {
   const dockEl = dockRef.value
   if (dockEl) {
     const r = dockEl.getBoundingClientRect()
     measuredDock.value = { w: Math.round(r.width), h: Math.round(r.height) }
   }
+  syncDockClearanceCssVars()
   const navEl = navPodRef.value
   if (navEl) {
     const r = navEl.getBoundingClientRect()
@@ -2458,7 +2503,14 @@ onMounted(() => {
 })
 
 watch(
-  () => [dockScale.value, dockPosition.value, activeCategory.value, dockContext.value],
+  () => [
+    dockScale.value,
+    dockPosition.value,
+    activeCategory.value,
+    dockContext.value,
+    collapsed.value,
+    props.suppressed
+  ],
   () => {
     void nextTick(reclampStoredLayouts)
   },
@@ -2490,6 +2542,10 @@ onUnmounted(() => {
   unsubscribeSelectionState = undefined
   sizeObserver?.disconnect()
   sizeObserver = undefined
+  if (typeof document !== 'undefined') {
+    document.documentElement.style.removeProperty('--ml-tablet-left-dock-offset')
+    document.documentElement.style.removeProperty('--ml-tablet-top-dock-bottom')
+  }
   AcApDocManager.instance.events.documentActivated.removeEventListener(
     bindViewEvents
   )
@@ -2548,9 +2604,9 @@ onUnmounted(() => {
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
-  width: calc(56px * var(--ml-dock-scale, 1));
+  width: calc(68px * var(--ml-dock-scale, 1));
   max-width: 100%;
-  max-height: var(--ml-dock-max-h, 100%);
+  max-height: var(--ml-dock-max-h, calc(100vh - 106px));
   border-radius: 15px;
   background: var(--ml-tablet-glass, rgba(22, 26, 36, 0.95));
   border: 1px solid rgba(148, 163, 184, 0.24);
@@ -2562,26 +2618,32 @@ onUnmounted(() => {
 .ml-tablet-quick-dock.is-top {
   flex-direction: row;
   align-items: center;
-  width: auto;
+  width: fit-content;
   max-width: 100%;
-  max-height: 100%;
-  height: calc(42px * var(--ml-dock-scale, 1));
-  border-radius: 21px;
+  max-height: var(--ml-dock-max-h, calc(100vh - 106px));
+  height: auto;
+  min-height: calc(42px * var(--ml-dock-scale, 1));
+  border-radius: 16px;
 }
 
 .ml-tablet-dock-head {
+  flex: 0 0 auto;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 2px;
-  padding: 4px 3px 3px 3px;
+  row-gap: 2px;
+  column-gap: 2px;
+  padding: 4px 4px 3px;
   border-bottom: 1px solid rgba(148, 163, 184, 0.16);
 }
 
 .ml-tablet-quick-dock.is-top .ml-tablet-dock-head {
   flex: 0 0 auto;
-  height: 100%;
-  padding: 0 4px 0 6px;
+  flex-wrap: nowrap;
+  align-self: stretch;
+  height: auto;
+  padding: 4px 6px;
   border-bottom: 0;
   border-right: 1px solid rgba(148, 163, 184, 0.16);
 }
@@ -2610,17 +2672,25 @@ onUnmounted(() => {
 }
 
 .ml-tablet-context-badge {
-  font-size: calc(9px * var(--ml-dock-scale, 1));
+  order: 3;
+  flex: 1 0 100%;
+  min-width: 0;
+  text-align: center;
+  font-size: calc(10.5px * var(--ml-dock-scale, 1));
   font-weight: 700;
-  line-height: 1.1;
-  padding: 2px 3px;
+  line-height: 1.15;
+  padding: 2px 4px;
   border-radius: 5px;
   color: #7dd3fc;
   background: rgba(56, 189, 248, 0.16);
   white-space: nowrap;
-  max-width: calc(28px * var(--ml-dock-scale, 1));
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+.ml-tablet-quick-dock.is-top .ml-tablet-context-badge {
+  order: 0;
+  flex: 0 0 auto;
 }
 
 .ml-tablet-context-badge.is-selection {
@@ -2669,11 +2739,13 @@ onUnmounted(() => {
   min-width: 0;
   min-height: 0;
   flex-direction: row;
+  flex-wrap: wrap;
   align-items: center;
-  overflow-x: auto;
-  overflow-y: hidden;
-  padding: 3px 6px;
-  gap: 3px;
+  overflow-x: hidden;
+  overflow-y: auto;
+  padding: 4px 6px;
+  row-gap: 4px;
+  column-gap: 3px;
 }
 
 .ml-tablet-dock-scroll::-webkit-scrollbar {
@@ -2684,10 +2756,12 @@ onUnmounted(() => {
   display: flex;
   flex-direction: column;
   gap: 2px;
+  flex-shrink: 0;
 }
 
 .ml-tablet-quick-dock.is-top .ml-tablet-dock-group {
   flex-direction: row;
+  flex-wrap: wrap;
   align-items: center;
   gap: 3px;
 }
@@ -2696,6 +2770,7 @@ onUnmounted(() => {
   height: 1px;
   margin: 2px 3px;
   background: rgba(148, 163, 184, 0.18);
+  flex-shrink: 0;
 }
 
 .ml-tablet-quick-dock.is-top .ml-tablet-dock-sep {
@@ -2706,6 +2781,7 @@ onUnmounted(() => {
 }
 
 .ml-tablet-dock-item {
+  flex-shrink: 0;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -2728,45 +2804,67 @@ onUnmounted(() => {
 .ml-tablet-quick-dock.is-top .ml-tablet-dock-item {
   flex-direction: row;
   width: auto;
-  min-height: calc(30px * var(--ml-dock-scale, 1));
-  height: calc(30px * var(--ml-dock-scale, 1));
+  min-height: calc(32px * var(--ml-dock-scale, 1));
+  height: calc(32px * var(--ml-dock-scale, 1));
   padding: 0 calc(8px * var(--ml-dock-scale, 1));
   gap: 4px;
-  border-radius: 15px;
+  border-radius: 16px;
   white-space: nowrap;
 }
 
+.ml-tablet-dock-cat-tabs {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  width: 100%;
+  padding: 3px;
+  box-sizing: border-box;
+  border-radius: 10px;
+  background: rgba(15, 23, 42, 0.65);
+  border: 1px solid rgba(148, 163, 184, 0.16);
+  flex-shrink: 0;
+}
+
 .ml-tablet-dock-cat-tab {
-  min-height: 26px;
-  padding: 3px 6px;
+  width: 100%;
+  min-height: calc(36px * var(--ml-dock-scale, 1));
+  padding: 4px;
   border-radius: 7px;
-  border: 1px solid rgba(148, 163, 184, 0.22);
-  background: rgba(148, 163, 184, 0.08);
-  color: var(--el-text-color-secondary, #cbd5e1);
-  font-size: 11px;
+  border: 0;
+  background: transparent;
+  color: var(--el-text-color-secondary, #94a3b8);
+  font: inherit;
+  font-size: calc(12px * var(--ml-dock-scale, 1));
   font-weight: 600;
+  line-height: 1.2;
   cursor: pointer;
   text-align: center;
   white-space: nowrap;
+  transition:
+    background-color 0.15s ease,
+    color 0.15s ease;
 }
 
 .ml-tablet-dock-cat-tab.is-active {
   background: var(--el-color-primary, #08a5de);
-  border-color: var(--el-color-primary, #08a5de);
   color: #ffffff;
-}
-
-.ml-tablet-dock-cat-tabs {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 4px;
-  width: 100%;
+  box-shadow: 0 1px 4px rgba(8, 165, 222, 0.35);
 }
 
 .ml-tablet-quick-dock.is-top .ml-tablet-dock-cat-tabs {
-  display: flex;
+  display: inline-flex;
   flex-direction: row;
+  align-items: center;
   width: auto;
+  padding: 2px;
+  border-radius: 14px;
+}
+
+.ml-tablet-quick-dock.is-top .ml-tablet-dock-cat-tab {
+  width: auto;
+  min-height: calc(24px * var(--ml-dock-scale, 1));
+  padding: 2px calc(9px * var(--ml-dock-scale, 1));
+  border-radius: 11px;
 }
 
 .ml-tablet-dock-cat-trigger {
@@ -2804,40 +2902,7 @@ onUnmounted(() => {
   border-color: #7dd3fc;
 }
 
-.ml-tablet-quick-dock.is-top .ml-tablet-dock-cat-tab {
-  min-height: 26px;
-  padding: 3px 6px;
-  border-radius: 7px;
-  border: 1px solid rgba(148, 163, 184, 0.22);
-  background: rgba(148, 163, 184, 0.08);
-  color: var(--el-text-color-secondary, #cbd5e1);
-  font-size: 11px;
-  font-weight: 600;
-  cursor: pointer;
-  text-align: center;
-  white-space: nowrap;
-}
-
-.ml-tablet-dock-cat-tab.is-active {
-  background: var(--el-color-primary, #08a5de);
-  border-color: var(--el-color-primary, #08a5de);
-  color: #ffffff;
-}
-
-.ml-tablet-dock-cat-tabs {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 4px;
-  width: 100%;
-}
-
-.ml-tablet-quick-dock.is-top .ml-tablet-dock-cat-tabs {
-  display: flex;
-  flex-direction: row;
-  width: auto;
-}
-
-.ml-tablet-dock-cat-trigger {
+.ml-tablet-quick-dock.is-top .ml-tablet-dock-cat-trigger {
   flex-direction: row;
   width: auto;
   min-height: calc(28px * var(--ml-dock-scale, 1));

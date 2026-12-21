@@ -243,13 +243,16 @@ export class AcApSketchCmd extends AcEdCommand {
     const db = context.doc.database
     const layerName = 'MARKUP'
     const existing = db.tables.layerTable.getAt(layerName)
+    const layerService = new AcApLayerService(db)
     if (!existing) {
-      const layerService = new AcApLayerService(db)
       layerService.createLayers([layerName])
       layerService.setLayerColor(
         layerName,
         new AcCmColor(AcCmColorMethod.ByACI, 1)
       )
+    }
+    if (db.clayer !== layerName) {
+      layerService.setCurrentLayer(layerName)
     }
     return layerName
   }
@@ -261,6 +264,7 @@ export class AcApSketchCmd extends AcEdCommand {
   }
 
   async execute(context: AcApContext) {
+    this.ensureMarkupLayer(context)
     const settings: AcApSketchSettings = this.markupMode
       ? { ...AcApSketchCmd._settings, type: 'polyline' }
       : AcApSketchCmd._settings

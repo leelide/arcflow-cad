@@ -1042,4 +1042,107 @@ describe('AcEdMobileCommandChrome', () => {
 
     media.restore()
   })
+
+  it('preserves numpad across hide/show, swaps polar fields, blocks duplicate dots, and shows error on rejected submit', () => {
+    const media = installMatchMedia(
+      query =>
+        query === ML_UI_MOBILE_MEDIA_QUERY ||
+        query === ML_UI_COMPACT_MEDIA_QUERY
+    )
+    let shouldReject = true
+    const onSubmitInput = jest.fn(() => !shouldReject)
+
+    chrome.show(
+      {
+        prompt: 'Specify next point:',
+        keywords: [],
+        allowNone: false,
+        showMetrics: true,
+        allowNumericPad: true,
+        hasBasePoint: true
+      },
+      {
+        onConfirm: jest.fn(),
+        onCancel: jest.fn(),
+        onKeyword: jest.fn(),
+        onSubmitInput
+      }
+    )
+
+    const distTab = host.querySelector(
+      '[data-numpad-mode="dist"]'
+    ) as HTMLButtonElement
+    const polarTab = host.querySelector(
+      '[data-numpad-mode="polar"]'
+    ) as HTMLButtonElement
+    expect(distTab.disabled).toBe(false)
+    expect(polarTab.disabled).toBe(false)
+
+    // Open numpad, then simulate hide() -> show({ preserveNumpadState: true })
+    ;(host.querySelector('[data-metric="length"]') as HTMLButtonElement).click()
+    expect(chrome.isNumpadOpen).toBe(true)
+    chrome.hide()
+    expect(chrome.isNumpadOpen).toBe(false)
+
+    chrome.show(
+      {
+        prompt: 'Specify next point or [Undo]:',
+        keywords: [],
+        allowNone: false,
+        showMetrics: true,
+        allowNumericPad: true,
+        hasBasePoint: true,
+        preserveNumpadState: true
+      },
+      {
+        onConfirm: jest.fn(),
+        onCancel: jest.fn(),
+        onKeyword: jest.fn(),
+        onSubmitInput
+      }
+    )
+    expect(chrome.isNumpadOpen).toBe(true)
+
+    const pressKey = (label: string) => {
+      const btn = Array.from(
+        host.querySelectorAll('.ml-mobile-cmd-numpad-key')
+      ).find(el => el.textContent === label) as HTMLButtonElement
+      expect(btn).toBeTruthy()
+      btn.click()
+    }
+
+    // Duplicate dot should be ignored
+    pressKey('1')
+    pressKey('.')
+    pressKey('.')
+    pressKey('5')
+    const primaryReadout = host.querySelector(
+      '.ml-mobile-cmd-numpad-display'
+    ) as HTMLInputElement
+    expect(primaryReadout.value).toBe('1.5')
+
+    // Rejected submission keeps keypad open and reveals inline error banner
+    const errorEl = host.querySelector('.ml-mobile-cmd-numpad-error') as HTMLElement
+    expect(errorEl.hidden).toBe(true)
+    ;(host.querySelector('.ml-mobile-cmd-numpad-send') as HTMLButtonElement).click()
+    expect(onSubmitInput).toHaveBeenLastCalledWith('1.5')
+    expect(errorEl.hidden).toBe(false)
+    expect(chrome.isNumpadOpen).toBe(true)
+
+    // Switching to polar & swapping fields edits angle, and valid submit clears error
+    shouldReject = false
+    polarTab.click()
+    expect(errorEl.hidden).toBe(true)
+    pressKey('AC')
+    pressKey('2')
+    pressKey('5')
+    pressKey('main.mobileCommand.numpadSwapField')
+    pressKey('6')
+    pressKey('0')
+    ;(host.querySelector('.ml-mobile-cmd-numpad-send') as HTMLButtonElement).click()
+    expect(onSubmitInput).toHaveBeenLastCalledWith('@25<60')
+    expect(errorEl.hidden).toBe(true)
+
+    media.restore()
+  })
 })

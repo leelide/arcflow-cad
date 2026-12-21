@@ -549,6 +549,7 @@ export default {
     nothingToRecreate: '境界を再作成するハッチングが選択されていません。',
     regionUnsupported: 'リージョン境界は未対応のため、ポリラインを作成します。',
     invalidBoundary: '選択したオブジェクトは閉じた境界を形成していません。',
+    noClosedBoundary: '閉じた境界が見つかりません。閉じた領域の内側をクリックしてください。',
     selectObjects: 'オブジェクトを選択 または',
     found: '{count} 個を検出',
     foundTotal: '{count} 個を検出、合計 {total} 個',

@@ -192,7 +192,9 @@
           :class="{ 'is-active': layout.isActive }"
           @click="activateLayout(layout.blockTableRecordId)"
         >
-          <span class="ml-tablet-layout-option-name">{{ layout.name }}</span>
+          <span class="ml-tablet-layout-option-name">{{
+            formatLayoutName(layout.name)
+          }}</span>
           <span v-if="layout.isActive" class="ml-tablet-layout-dot" />
         </button>
         <div class="ml-tablet-layout-divider" />
@@ -251,7 +253,9 @@
         :aria-expanded="layoutMenuOpen"
         @click="layoutMenuOpen = !layoutMenuOpen"
       >
-        <span class="ml-tablet-layout-trigger-name">{{ activeLayoutName }}</span>
+        <span class="ml-tablet-layout-trigger-name">{{
+          formatLayoutName(activeLayoutName)
+        }}</span>
         <svg
           viewBox="0 0 24 24"
           width="14"
@@ -346,11 +350,13 @@ import {
   acapActivateLayoutByName,
   acapCreateDefaultLayoutViewport,
   AcApDocManager,
+  acapRunServiceEdit,
   AcApSettingManager,
   AcEdOpenMode,
   eventBus
 } from '@mlightcad/cad-simple-viewer'
 import {
+  type AcDbDatabase,
   acdbHostApplicationServices,
   type AcDbObjectId
 } from '@mlightcad/data-model'
@@ -470,6 +476,10 @@ const isModelLayoutActive = computed(
   () => activeLayoutName.value.toLowerCase() === 'model'
 )
 
+function formatLayoutName(name: string): string {
+  return name.toLowerCase() === 'model' ? t('main.tablet.modelSpace') : name
+}
+
 function returnToHome() {
   layoutMenuOpen.value = false
   emit('return-home')
@@ -549,11 +559,23 @@ function createLayoutViewport() {
   run('mview')
 }
 
+function findLayoutDictKey(
+  db: AcDbDatabase,
+  btrId: AcDbObjectId,
+  fallbackName: string
+): string | undefined {
+  for (const [key, layout] of db.objects.layout.entries()) {
+    if (layout.blockTableRecordId === btrId) return key
+  }
+  return db.objects.layout.getAt(fallbackName) ? fallbackName : undefined
+}
+
 async function renameActiveLayout() {
   layoutMenuOpen.value = false
   const db = AcApDocManager.instance.curDocument?.database
-  const oldName = activeLayoutName.value
-  if (!db || !oldName || oldName.toLowerCase() === 'model') return
+  const activeLayout = layouts.find(layout => layout.isActive)
+  const oldName = activeLayout?.name ?? activeLayoutName.value
+  if (!db || !activeLayout || !oldName || oldName.toLowerCase() === 'model') return
   try {
     const res = await ElMessageBox.prompt(
       t('main.tablet.renameLayout'),
@@ -566,11 +588,15 @@ async function renameActiveLayout() {
     )
     const nextName = res.value.trim()
     if (!nextName || nextName === oldName) return
-    acdbHostApplicationServices().layoutManager.renameLayout(
-      oldName,
-      nextName,
-      db
-    )
+    const dictKey = findLayoutDictKey(db, activeLayout.blockTableRecordId, oldName)
+    if (!dictKey) return
+    acapRunServiceEdit(db, 'Rename Layout', () => {
+      acdbHostApplicationServices().layoutManager.renameLayout(
+        dictKey,
+        nextName,
+        db
+      )
+    })
   } catch {
     // User cancelled
   }
@@ -579,10 +605,15 @@ async function renameActiveLayout() {
 function deleteActiveLayout() {
   layoutMenuOpen.value = false
   const db = AcApDocManager.instance.curDocument?.database
-  const name = activeLayoutName.value
-  if (!db || !name || name.toLowerCase() === 'model') return
+  const activeLayout = layouts.find(layout => layout.isActive)
+  const name = activeLayout?.name ?? activeLayoutName.value
+  if (!db || !activeLayout || !name || name.toLowerCase() === 'model') return
+  const dictKey = findLayoutDictKey(db, activeLayout.blockTableRecordId, name)
   acapActivateLayoutByName(db, 'Model')
-  acdbHostApplicationServices().layoutManager.deleteLayout(name, db)
+  if (!dictKey) return
+  acapRunServiceEdit(db, 'Delete Layout', () => {
+    acdbHostApplicationServices().layoutManager.deleteLayout(dictKey, db)
+  })
 }
 
 const gestureMessages: Record<
@@ -1057,7 +1088,7 @@ onUnmounted(() => {
 }
 
 .ml-tablet-workspace.has-top-dock .ml-tablet-selection-chip {
-  top: calc(98px + env(safe-area-inset-top, 0px));
+  top: calc(var(--ml-tablet-top-dock-bottom, 98px) + env(safe-area-inset-top, 0px));
 }
 
 .ml-tablet-selection-action {

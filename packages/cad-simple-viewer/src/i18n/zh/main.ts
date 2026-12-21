@@ -88,6 +88,7 @@ export default {
     numpadPolarPreview: '指定方向 {angle}° · 畫出長度 {dist}',
     numpadCoordsPreview: '落點座標：{coords}',
     numpadSwapField: '切欄',
+    numpadInvalidInput: '輸入無效，請檢查數值格式或輸入大於 0 的正數',
     send: '套用'
   },
   inputManager: {

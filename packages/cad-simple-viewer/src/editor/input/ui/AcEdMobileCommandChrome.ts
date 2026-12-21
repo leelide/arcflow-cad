@@ -65,6 +65,8 @@ export interface AcEdMobileCommandChromeState {
   allowNumericPad?: boolean
   /** Contextual kind of numeric input (`'point'` vs scalar distance/angle/factor). */
   numpadPromptKind?: AcUiMobileNumpadPromptKind
+  /** Whether a base point is active for relative/polar numpad modes. */
+  hasBasePoint?: boolean
   /** When true, preserves current keypad open state and mode across prompts. */
   preserveNumpadState?: boolean
   /** Replace the metric row with a text field for {@link AcEdInputManager.getString}. */
@@ -168,6 +170,7 @@ export class AcEdMobileCommandChrome {
         showMetrics: state.showMetrics,
         allowNumericPad: state.allowNumericPad,
         numpadPromptKind: state.numpadPromptKind,
+        hasBasePoint: state.hasBasePoint,
         preserveNumpadState: state.preserveNumpadState,
         showStringInput: state.showStringInput,
         stringValue: state.stringValue,
@@ -310,6 +313,7 @@ function chromeLabels(): AcUiMobileSessionPanelLabels {
     numpadPolarPreview: t('main.mobileCommand.numpadPolarPreview'),
     numpadCoordsPreview: t('main.mobileCommand.numpadCoordsPreview'),
     numpadSwapField: t('main.mobileCommand.numpadSwapField'),
+    numpadInvalidInput: t('main.mobileCommand.numpadInvalidInput'),
     send: t('main.mobileCommand.send')
   }
 }

@@ -594,6 +594,7 @@ export default {
     regionUnsupported:
       'Region boundaries are not supported yet; creating a polyline instead.',
     invalidBoundary: 'Selected objects do not form a closed boundary.',
+    noClosedBoundary: 'No closed boundary found here. Pick inside a closed area or use Select objects.',
     selectObjects: 'Select objects or',
     found: '{count} found',
     foundTotal: '{count} found, {total} total',

@@ -217,6 +217,22 @@
                       formatCmdBadge(item.command)
                     }}</span>
                   </span>
+                  <span
+                    v-if="item.active !== undefined"
+                    class="ml-tablet-drawer-item-dot"
+                    aria-hidden="true"
+                  />
+                  <span
+                    v-else-if="item.command"
+                    role="button"
+                    tabindex="0"
+                    class="ml-tablet-drawer-star"
+                    :class="{ 'is-starred': isFavorite(item.id) }"
+                    :data-testid="`tablet-hub-star-${item.id}`"
+                    @click.stop="toggleFavorite(item.id)"
+                  >
+                    {{ isFavorite(item.id) ? '★' : '☆' }}
+                  </span>
                 </button>
               </div>
             </section>
@@ -895,6 +911,22 @@
                       formatCmdBadge(item.command)
                     }}</span>
                   </span>
+                  <span
+                    v-if="item.active !== undefined"
+                    class="ml-tablet-drawer-item-dot"
+                    aria-hidden="true"
+                  />
+                  <span
+                    v-else-if="item.command"
+                    role="button"
+                    tabindex="0"
+                    class="ml-tablet-drawer-star"
+                    :class="{ 'is-starred': isFavorite(item.id) }"
+                    :data-testid="`tablet-hub-star-${item.id}`"
+                    @click.stop="toggleFavorite(item.id)"
+                  >
+                    {{ isFavorite(item.id) ? '★' : '☆' }}
+                  </span>
                 </button>
               </div>
             </section>
@@ -1000,7 +1032,8 @@ import {
   acdbToggleOsnapMode
 } from '@mlightcad/data-model'
 import { useFullscreen } from '@vueuse/core'
-import { computed, ref, watch } from 'vue'
+import { ElMessage } from 'element-plus'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import { mlTranslatePluginText } from '../../app/pluginRibbon'
@@ -1084,7 +1117,8 @@ const systemVars = useSystemVars(AcApDocManager.instance)
 const { setUiMode } = useIsMobile()
 const { currentLocale, setLocale } = useLocale()
 const { isFullscreen, toggle: toggleFullscreen } = useFullscreen()
-const { flushDraftBackup, clearDraftBackup } = useDocumentDirtyState()
+const { hasUnsavedChanges, flushDraftBackup, clearDraftBackup } =
+  useDocumentDirtyState()
 
 const FAVORITES_STORAGE_KEY = 'ml.tablet.favoriteTools'
 const RECENT_STORAGE_KEY = 'ml.tablet.recentTools'
@@ -1141,8 +1175,17 @@ function toggleDrawNoPlotLayers() {
     !features.tabletDrawNoPlotLayers
 }
 
-function saveDraftNow() {
-  void flushDraftBackup()
+async function saveDraftNow() {
+  if (!hasUnsavedChanges.value) {
+    ElMessage.info(t('main.tablet.saveDraftNoChanges'))
+    return
+  }
+  const saved = await flushDraftBackup()
+  if (saved) {
+    ElMessage.success(t('main.tablet.saveDraftSuccess'))
+  } else {
+    ElMessage.warning(t('main.tablet.saveDraftFailed'))
+  }
 }
 
 function clearDraftNow() {
@@ -1284,6 +1327,7 @@ const actionLabels: Record<string, () => string> = {
   mleaderstyle: () => t('main.tablet.actions.mleaderstyle'),
   pan: () => t('main.tablet.actions.pan'),
   zoomExtents: () => t('main.tablet.actions.zoomExtents'),
+  zoomPrev: () => t('main.tablet.actions.zoomPrev'),
   zoomWindow: () => t('main.tablet.actions.zoomWindow'),
   orbit3d: () => t('main.tablet.actions.orbit3d'),
   view: () => t('main.tablet.actions.view'),
@@ -1450,6 +1494,8 @@ const penBarrelOptions = computed<
 ])
 
 function setDockPosition(pos: AcApTabletDockPosition) {
+  AcApSettingManager.instance.tabletDockX = null
+  AcApSettingManager.instance.tabletDockY = null
   AcApSettingManager.instance.tabletDockPosition = pos
 }
 
@@ -1471,6 +1517,7 @@ function resetDockLayout() {
   AcApSettingManager.instance.tabletDockX = null
   AcApSettingManager.instance.tabletDockY = null
   AcApSettingManager.instance.tabletDockScale = 1
+  AcApSettingManager.instance.tabletDockPosition = 'left'
 }
 
 function setNavPlacement(mode: AcApTabletNavPlacement) {
@@ -1670,7 +1717,7 @@ const viewMeasureGroups = computed<DrawerGroup[]>(() => [
       cmd('markup', 'markuppanel'),
       cmd('markupCloud', 'markupcloud'),
       cmd('markupRect', 'markuprect'),
-      cmd('markupFreehand', 'sketch', { write: true }),
+      cmd('markupFreehand', 'markupfreehand', { write: true }),
       cmd('markupText', 'markuptext'),
       cmd('clearMarkups', 'clearmarkups')
     ]
@@ -2010,6 +2057,25 @@ function runItem(item: DrawerItem) {
     AcApDocManager.instance.sendStringToExecute(item.command)
   }
 }
+
+function onDrawerKeyDown(e: KeyboardEvent) {
+  if (!props.modelValue || e.key !== 'Escape') return
+  e.preventDefault()
+  e.stopPropagation()
+  close()
+}
+
+onMounted(() => {
+  if (typeof window !== 'undefined') {
+    window.addEventListener('keydown', onDrawerKeyDown, true)
+  }
+})
+
+onUnmounted(() => {
+  if (typeof window !== 'undefined') {
+    window.removeEventListener('keydown', onDrawerKeyDown, true)
+  }
+})
 </script>
 
 <style scoped>

@@ -537,11 +537,9 @@ export class AcApCircleCmd extends AcEdCommand {
    */
   private async runCenterFlow(context: AcApContext, center: AcGePoint3dLike) {
     const lastRadius = AcApCircleCmd._lastRadius
-    const promptMsg =
-      lastRadius != null
-        ? `${AcApI18n.t('jig.circle.radiusOrDiameter')} <${lastRadius}>`
-        : AcApI18n.t('jig.circle.radiusOrDiameter')
-    const radiusPrompt = new AcEdPromptDistanceOptions(promptMsg)
+    const radiusPrompt = new AcEdPromptDistanceOptions(
+      AcApI18n.t('jig.circle.radiusOrDiameter')
+    )
     addKeyword(radiusPrompt, 'diameter')
     radiusPrompt.allowZero = false
     radiusPrompt.useBasePoint = true
@@ -585,11 +583,9 @@ export class AcApCircleCmd extends AcEdCommand {
   ) {
     const lastDiameter =
       AcApCircleCmd._lastRadius != null ? AcApCircleCmd._lastRadius * 2 : undefined
-    const promptMsg =
-      lastDiameter != null
-        ? `${AcApI18n.t('jig.circle.diameter')} <${lastDiameter}>`
-        : AcApI18n.t('jig.circle.diameter')
-    const diameterPrompt = new AcEdPromptDistanceOptions(promptMsg)
+    const diameterPrompt = new AcEdPromptDistanceOptions(
+      AcApI18n.t('jig.circle.diameter')
+    )
     diameterPrompt.allowZero = false
     diameterPrompt.useBasePoint = true
     diameterPrompt.useDashedLine = true

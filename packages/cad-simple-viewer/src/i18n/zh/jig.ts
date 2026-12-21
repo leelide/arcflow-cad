@@ -507,6 +507,7 @@ export default {
     nothingToRecreate: '沒有可重建邊界的填充線。',
     regionUnsupported: '暫不支援面域邊界，將改為建立聚合線。',
     invalidBoundary: '所選物件無法構成閉合邊界。',
+    noClosedBoundary: '找不到封閉邊界，請點擊封閉區域內部或改用「選擇物件(SO)」。',
     selectObjects: '選擇物件或',
     found: '找到 {count} 個',
     foundTotal: '找到 {count} 個，總計 {total} 個',

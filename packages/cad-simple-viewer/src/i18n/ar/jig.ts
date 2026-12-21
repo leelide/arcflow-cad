@@ -624,6 +624,7 @@ export default {
     regionUnsupported:
       'حدود المنطقة غير مدعومة بعد؛ سيتم إنشاء خط متعدد بدلاً من ذلك.',
     invalidBoundary: 'العناصر المحددة لا تكوّن حدودًا مغلقة.',
+    noClosedBoundary: 'لم يتم العثور على حدود مغلقة عند هذه النقطة.',
     selectObjects: 'حدد العناصر أو',
     found: 'تم العثور على {count}',
     foundTotal: 'تم العثور على {count}، الإجمالي {total}',

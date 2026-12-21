@@ -16,6 +16,7 @@ import {
 import { AcApI18n } from '../../../i18n/index.js'
 import { isEntityOnLockedLayer as entityIsOnLockedLayer } from '../../../service/AcApLockedLayer.js'
 import { AcApUcsService } from '../../../service/AcApUcsService.js'
+import type { AcUiMobileNumpadPromptKind } from '../../../ui/AcUiMobileSessionPanel.js'
 import { AcUiTouchPointTutorialDialog } from '../../../ui/AcUiTouchPointTutorialDialog.js'
 import type {
   AcEdSessionAccessory,
@@ -27,6 +28,7 @@ import {
   acedShouldHideDesktopCommandLine,
   acedSubscribeUiLayout
 } from '../../global/AcEdUiLayout.js'
+import { eventBus } from '../../global/eventBus.js'
 import type { AcEdBaseView } from '../../view/index.js'
 import { AcEdInputModifiers } from '../AcEdInputModifiers.js'
 import { AcEdInputToggles } from '../AcEdInputToggles.js'
@@ -88,7 +90,6 @@ import {
   AcEdMobileCommandChrome,
   type AcEdMobileKeywordChip
 } from './AcEdMobileCommandChrome.js'
-import type { AcUiMobileNumpadPromptKind } from '../../../ui/AcUiMobileSessionPanel.js'
 import {
   acedComputeSessionMetrics,
   type AcEdMobileSessionMetrics
@@ -188,10 +189,12 @@ export class AcEdInputManager {
   private readonly _onCommandWillStart = () => {
     this._inCommandSession = true
     this._preserveNumpadForCommand = false
+    this._lastAimAngleRad = null
   }
   private readonly _onCommandEnded = () => {
     this._inCommandSession = false
     this._preserveNumpadForCommand = false
+    this._lastAimAngleRad = null
     this.clearConfirmedPointMarks()
     if (this._mobileChrome.isOpen) {
       this.endMobilePrompt()
@@ -242,6 +245,8 @@ export class AcEdInputManager {
   private _stagedPenPointActive = false
   /** Latest WCS point aimed by canvas hover / stylus / touch during a prompt. */
   private _lastAimPointWcs: AcGePoint2dLike | null = null
+  /** Last non-zero aim angle (radians) within the active command session. */
+  private _lastAimAngleRad: number | null = null
 
   /**
    * Construct the manager and attach mousemove listener used for floating input
@@ -551,6 +556,7 @@ export class AcEdInputManager {
     showMetrics: boolean
     allowNumericPad?: boolean
     numpadPromptKind?: AcUiMobileNumpadPromptKind
+    hasBasePoint?: boolean
     showStringInput?: boolean
     stringValue?: string
     stringPlaceholder?: string
@@ -577,6 +583,7 @@ export class AcEdInputManager {
         showMetrics: args.showMetrics,
         allowNumericPad: args.allowNumericPad,
         numpadPromptKind: args.numpadPromptKind,
+        hasBasePoint: args.hasBasePoint,
         preserveNumpadState:
           this._inCommandSession && this._preserveNumpadForCommand,
         showStringInput: args.showStringInput,
@@ -1038,9 +1045,25 @@ export class AcEdInputManager {
         ? promptDefaults.basePoint
         : (this.lastPoint ?? undefined)
 
-    const cursorPoint =
+    let cursorPoint =
       this._lastAimPointWcs ??
       (this.view.hasCursorPos ? this.view.curPos : undefined)
+
+    if (referencePoint) {
+      const dist = cursorPoint
+        ? Math.hypot(
+            cursorPoint.x - referencePoint.x,
+            cursorPoint.y - referencePoint.y
+          )
+        : 0
+      if (!cursorPoint || dist <= 1e-10) {
+        const angle = this._lastAimAngleRad ?? 0
+        cursorPoint = {
+          x: referencePoint.x + Math.cos(angle),
+          y: referencePoint.y + Math.sin(angle)
+        }
+      }
+    }
 
     return {
       referencePoint,
@@ -3099,8 +3122,17 @@ export class AcEdInputManager {
           (options.inputCount === 2 || basePoint != null))
       const allowPickCommit = options.allowPickCommit !== false
       const isStringPrompt = options.handler instanceof AcEdStringHandler
+      const explicitNumpadKind =
+        'numpadPromptKind' in options.promptOptions
+          ? (
+              options.promptOptions as {
+                numpadPromptKind?: AcUiMobileNumpadPromptKind
+              }
+            ).numpadPromptKind
+          : undefined
       const numpadPromptKind: AcUiMobileNumpadPromptKind =
-        options.handler instanceof AcEdDistanceHandler
+        explicitNumpadKind ??
+        (options.handler instanceof AcEdDistanceHandler
           ? 'distance'
           : options.handler instanceof AcEdAngleHandler
             ? 'angle'
@@ -3108,7 +3140,7 @@ export class AcEdInputManager {
                 options.handler instanceof AcEdDoubleHandler ||
                 options.handler instanceof AcEdIntegerHandler
               ? 'scalar'
-              : 'point'
+              : 'point')
 
       const getDynamicValue: AcEdFloatingInputDynamicValueCallback<T> = pos => {
         if (!showStringInput) {
@@ -3237,6 +3269,7 @@ export class AcEdInputManager {
         showMetrics,
         allowNumericPad: !isStringPrompt,
         numpadPromptKind,
+        hasBasePoint: basePoint != null,
         showStringInput,
         stringValue:
           showStringInput && defaultBehavior.useDefaultValue
@@ -3255,8 +3288,40 @@ export class AcEdInputManager {
         },
         onCancel: () => rejector(),
         onKeyword: keywordRejector,
-        onSubmitInput: value => this.submitPromptText(value)
+        onSubmitInput: value => {
+          const accepted = this.submitPromptText(value)
+          if (!accepted && value.trim()) {
+            eventBus.emit('message', {
+              message: AcApI18n.t('main.commandLine.invalidInput'),
+              type: 'warning'
+            })
+          }
+          return accepted
+        }
       })
+      if (basePoint != null && !showStringInput && this._mobileChrome.isOpen) {
+        const angleRad = this._lastAimAngleRad ?? 0
+        const angleDeg = (angleRad * 180) / Math.PI
+        this._mobileChrome.setMetrics(
+          {
+            hasBasePoint: true,
+            length: 0,
+            angleDeg,
+            dx: 0,
+            dy: 0,
+            x: basePoint.x,
+            y: basePoint.y
+          },
+          {
+            length: this.formatNumber(0, 'distance'),
+            angle: this.formatNumber(angleDeg, 'angle'),
+            dx: this.formatNumber(0, 'point'),
+            dy: this.formatNumber(0, 'point'),
+            x: this.formatNumber(basePoint.x, 'point'),
+            y: this.formatNumber(basePoint.y, 'point')
+          }
+        )
+      }
       floatingInput.setOnStageChanged(staged => {
         this.setStagedPenPointActive(staged)
         if (this._mobileChrome.isOpen) {
@@ -3266,6 +3331,14 @@ export class AcEdInputManager {
       floatingInput.setAimCallbacks(
         pos => {
           this._lastAimPointWcs = { x: pos.x, y: pos.y }
+          const ref = basePoint ?? floatingInput.sessionBasePoint
+          if (ref) {
+            const dx = pos.x - ref.x
+            const dy = pos.y - ref.y
+            if (Math.hypot(dx, dy) > 1e-6) {
+              this._lastAimAngleRad = Math.atan2(dy, dx)
+            }
+          }
         },
         () => this._mobileChrome.isNumpadOpen
       )

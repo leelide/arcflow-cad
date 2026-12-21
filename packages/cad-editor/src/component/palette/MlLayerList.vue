@@ -232,12 +232,14 @@ import { computed, nextTick, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import {
+  collectUsedLayerNames,
   LAYER_FILTER_ALL,
   LAYER_FILTER_ALL_USED,
   useIsMobile,
   useLayerFilters,
   useLayers,
-  useSettings} from '../../composable'
+  useSettings
+} from '../../composable'
 import { layerDelete, layerNew, layerSetCurrent } from '../../svg'
 import type {
   MlLayerTableChangeField,
@@ -371,9 +373,13 @@ const displayedLayers = computed<MlLayerTableRow[]>(() => {
   let result: MlLayerTableRow[] = [...layers]
 
   if (selectedFilterId.value !== LAYER_FILTER_ALL && db) {
+    const usedLayerNames =
+      selectedFilterId.value === LAYER_FILTER_ALL_USED
+        ? collectUsedLayerNames(db)
+        : undefined
     result = result.filter(layerInfo => {
       const record = db.tables.layerTable.getAt(layerInfo.name)
-      return record ? matchesSelectedFilter(record) : false
+      return record ? matchesSelectedFilter(record, usedLayerNames) : false
     })
   }
 

@@ -38,7 +38,7 @@
         <template v-if="row.isDraft">
           <div class="ml-layer-card-draft-row">
             <el-input
-              ref="draftInputRef"
+              :ref="setDraftInputRef"
               :model-value="draftLayerName"
               class="ml-layer-card-draft-input"
               :disabled="readonly"
@@ -322,7 +322,7 @@
         <template #default="scope">
           <el-input
             v-if="scope.row.isDraft"
-            ref="draftInputRef"
+            :ref="setDraftInputRef"
             :model-value="draftLayerName"
             size="small"
             class="ml-layer-table-name-input"
@@ -734,7 +734,13 @@ const emit = defineEmits<{
 const { t } = useI18n()
 const { isTabletMode } = useIsMobile()
 const features = useSettings()
-const draftInputRef = ref<InputInstance>()
+const draftInputRef = ref<InputInstance | InputInstance[] | null>(null)
+
+const setDraftInputRef = (el: unknown) => {
+  if (el) {
+    draftInputRef.value = el as InputInstance
+  }
+}
 const linetypeSelectRef = ref<{ open?: () => void } | null>(null)
 const colorDialogVisible = ref(false)
 const colorTargetLayer = ref<MlLayerTableRow | null>(null)
@@ -885,8 +891,14 @@ const handleColorDialogCancel = () => {
 
 const focusDraftInput = async () => {
   await nextTick()
-  draftInputRef.value?.focus()
-  draftInputRef.value?.select?.()
+  const raw = draftInputRef.value
+  const target = Array.isArray(raw) ? raw[0] : raw
+  if (target && typeof target.focus === 'function') {
+    target.focus()
+    if (typeof target.select === 'function') {
+      target.select()
+    }
+  }
 }
 
 defineExpose({

@@ -3,6 +3,7 @@ import {
   AcDbDocumentEventArgs
 } from '@mlightcad/cad-simple-viewer'
 import {
+  AcDbDatabase,
   AcDbLayerTableRecord,
   AcLyLayerFilter,
   AcLyLayerGroup
@@ -131,6 +132,23 @@ function dedupeNestedFilters(filter: AcLyLayerFilter): void {
 }
 
 /**
+ * Collects lowercase names of layers referenced by at least one entity in `db`.
+ */
+export function collectUsedLayerNames(db?: AcDbDatabase): Set<string> {
+  const used = new Set<string>()
+  const blockTable = db?.tables?.blockTable
+  if (!blockTable) return used
+  for (const blockRecord of blockTable.newIterator()) {
+    for (const entity of blockRecord.newIterator()) {
+      if (entity.layer) {
+        used.add(entity.layer.toLowerCase())
+      }
+    }
+  }
+  return used
+}
+
+/**
  * Currently selected layer-filter tree node id.
  *
  * Shared module-wide so Layer Manager, ribbon Layer panel, and other
@@ -208,15 +226,19 @@ export function useLayerFilters(editor: AcApDocManager) {
    *
    * Built-in nodes:
    * - {@link LAYER_FILTER_ALL}: always matches
-   * - {@link LAYER_FILTER_ALL_USED}: matches when `layer.isInUse`
+   * - {@link LAYER_FILTER_ALL_USED}: matches when at least one entity uses the layer
    */
-  function matchesSelectedFilter(layer: AcDbLayerTableRecord): boolean {
+  function matchesSelectedFilter(
+    layer: AcDbLayerTableRecord,
+    usedLayerNames?: ReadonlySet<string>
+  ): boolean {
     const id = selectedFilterId.value
     if (id === LAYER_FILTER_ALL) {
       return true
     }
     if (id === LAYER_FILTER_ALL_USED) {
-      return layer.isInUse
+      const used = usedLayerNames ?? collectUsedLayerNames(getCurrentDatabase())
+      return used.has(layer.name.toLowerCase())
     }
     const filter = getSelectedFilter()
     if (!filter) {

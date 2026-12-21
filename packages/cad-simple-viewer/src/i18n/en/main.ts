@@ -90,6 +90,7 @@ export default {
     numpadPolarPreview: 'At {angle}° · Draw length {dist}',
     numpadCoordsPreview: 'Target point: {coords}',
     numpadSwapField: 'Next',
+    numpadInvalidInput: 'Invalid input — check number or enter > 0',
     send: 'Apply'
   },
   inputManager: {

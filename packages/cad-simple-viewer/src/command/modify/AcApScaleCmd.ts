@@ -236,6 +236,7 @@ export class AcApScaleCmd extends AcEdCommand {
         AcApScaleCmd._lastFactor,
         basePoint
       )
+      prompt.numpadPromptKind = 'scalar'
       this.addKeyword(prompt, 'copy')
       this.addKeyword(prompt, 'reference')
       prompt.jig = new AcApScalePreviewJig(

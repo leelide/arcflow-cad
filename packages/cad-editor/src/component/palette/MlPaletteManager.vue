@@ -49,21 +49,46 @@
       >
         <div class="ml-tablet-sheet-grabber" aria-hidden="true" />
         <header class="ml-tablet-sheet-header">
-          <div class="ml-tablet-sheet-tabs" role="tablist">
+          <div class="ml-tablet-sheet-tabs-wrap">
             <button
-              v-for="tab in tabs"
-              :key="tab.name"
+              v-if="tabScrollState.left"
               type="button"
-              role="tab"
-              class="ml-tablet-sheet-tab"
-              :class="{
-                'is-active': store.dialogs.activePaletteTab === tab.name
-              }"
-              :aria-selected="store.dialogs.activePaletteTab === tab.name"
-              :data-testid="`tablet-palette-tab-${tab.name}`"
-              @click="store.dialogs.activePaletteTab = tab.name"
+              class="ml-tablet-sheet-tab-nav is-left"
+              :aria-label="t('main.tablet.catPrevLabel')"
+              @click="scrollTabsBy(-120)"
             >
-              {{ tab.label }}
+              ‹
+            </button>
+            <div
+              ref="tabletTabsRef"
+              class="ml-tablet-sheet-tabs"
+              role="tablist"
+              @scroll="updateTabScrollState"
+            >
+              <button
+                v-for="tab in tabs"
+                :key="tab.name"
+                type="button"
+                role="tab"
+                class="ml-tablet-sheet-tab"
+                :class="{
+                  'is-active': store.dialogs.activePaletteTab === tab.name
+                }"
+                :aria-selected="store.dialogs.activePaletteTab === tab.name"
+                :data-testid="`tablet-palette-tab-${tab.name}`"
+                @click="selectTabletTab(tab.name, $event)"
+              >
+                {{ tab.label }}
+              </button>
+            </div>
+            <button
+              v-if="tabScrollState.right"
+              type="button"
+              class="ml-tablet-sheet-tab-nav is-right"
+              :aria-label="t('main.tablet.catNextLabel')"
+              @click="scrollTabsBy(120)"
+            >
+              ›
             </button>
           </div>
           <button
@@ -174,6 +199,50 @@ const { t, locale } = useI18n()
 const { isTabletMode } = useIsMobile()
 const features = useSettings()
 const containerRect = useViewerRect()
+
+const tabletTabsRef = ref<HTMLElement | null>(null)
+const tabScrollState = ref<{ left: boolean; right: boolean }>({
+  left: false,
+  right: false
+})
+
+function updateTabScrollState() {
+  const el = tabletTabsRef.value
+  if (!el) {
+    tabScrollState.value = { left: false, right: false }
+    return
+  }
+  const maxScroll = el.scrollWidth - el.clientWidth
+  tabScrollState.value = {
+    left: el.scrollLeft > 4,
+    right: maxScroll > 4 && el.scrollLeft < maxScroll - 4
+  }
+}
+
+function scrollTabsBy(delta: number) {
+  const el = tabletTabsRef.value
+  if (!el) return
+  el.scrollBy({ left: delta, behavior: 'smooth' })
+}
+
+function selectTabletTab(name: string, event: Event) {
+  store.dialogs.activePaletteTab = name
+  const btn = event.currentTarget as HTMLElement | null
+  btn?.scrollIntoView?.({
+    behavior: 'smooth',
+    inline: 'nearest',
+    block: 'nearest'
+  })
+}
+
+watch(
+  () => [store.dialogs.layerManager, isTabletMode.value, tabs.value.length],
+  async () => {
+    await nextTick()
+    updateTabScrollState()
+  },
+  { immediate: true }
+)
 
 function closePalette() {
   store.dialogs.layerManager = false
@@ -551,7 +620,7 @@ function handleBlockQuickAction(action: MlBlockQuickActionKind) {
 }
 
 .ml-tablet-palette-sheet.has-top-dock {
-  top: calc(100px + env(safe-area-inset-top, 0px));
+  top: calc(var(--ml-tablet-top-dock-bottom, 100px) + env(safe-area-inset-top, 0px));
 }
 
 .ml-tablet-sheet-grabber {
@@ -561,10 +630,19 @@ function handleBlockQuickAction(action: MlBlockQuickActionKind) {
 .ml-tablet-sheet-header {
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 10px 10px 8px 12px;
+  gap: 6px;
+  padding: 10px 10px 8px 10px;
   border-bottom: 1px solid var(--el-border-color-lighter, rgba(255, 255, 255, 0.1));
   flex-shrink: 0;
+}
+
+.ml-tablet-sheet-tabs-wrap {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 4px;
 }
 
 .ml-tablet-sheet-tabs {
@@ -572,7 +650,8 @@ function handleBlockQuickAction(action: MlBlockQuickActionKind) {
   min-width: 0;
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
+  padding: 0 2px;
   overflow-x: auto;
   scrollbar-width: none;
 }
@@ -583,16 +662,33 @@ function handleBlockQuickAction(action: MlBlockQuickActionKind) {
 
 .ml-tablet-sheet-tab {
   flex: 0 0 auto;
-  height: 34px;
-  padding: 0 13px;
+  height: 32px;
+  padding: 0 11px;
   border: 1px solid var(--el-border-color-light, rgba(148, 163, 184, 0.25));
-  border-radius: 17px;
+  border-radius: 16px;
   background: transparent;
   color: var(--el-text-color-regular, #cfd3dc);
   font: inherit;
-  font-size: 13px;
+  font-size: 12.5px;
   font-weight: 600;
   white-space: nowrap;
+  cursor: pointer;
+}
+
+.ml-tablet-sheet-tab-nav {
+  flex: 0 0 auto;
+  width: 24px;
+  height: 30px;
+  padding: 0;
+  border: 1px solid var(--el-border-color-light, rgba(148, 163, 184, 0.28));
+  border-radius: 10px;
+  background: var(--el-fill-color-light, rgba(148, 163, 184, 0.14));
+  color: var(--el-text-color-primary, #e5eaf3);
+  font-size: 16px;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   cursor: pointer;
 }
 

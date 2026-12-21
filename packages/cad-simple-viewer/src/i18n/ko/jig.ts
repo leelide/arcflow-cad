@@ -548,6 +548,7 @@ export default {
     nothingToRecreate: '경계를 재작성할 해치가 선택되지 않았습니다.',
     regionUnsupported: '영역 경계는 아직 지원되지 않아 폴리선으로 작성합니다.',
     invalidBoundary: '선택한 객체가 닫힌 경계를 형성하지 않습니다.',
+    noClosedBoundary: '닫힌 경계를 찾을 수 없습니다. 닫힌 영역 내부를 지정하세요.',
     selectObjects: '객체 선택 또는',
     found: '{count}개를 찾음',
     foundTotal: '{count}개를 찾음, 총 {total}개',

@@ -562,6 +562,7 @@ export default {
     regionUnsupported:
       'Hranice typu oblast zatím nejsou podporovány; místo toho se vytvoří křivka.',
     invalidBoundary: 'Vybrané objekty netvoří uzavřenou hranici.',
+    noClosedBoundary: 'V tomto místě nebyla nalezena uzavřená hranice.',
     selectObjects: 'Vyberte objekty nebo',
     found: 'Nalezeno: {count}',
     foundTotal: 'Nalezeno: {count}, celkem: {total}',

@@ -1,7 +1,11 @@
 import { AcDbEntity, AcDbObjectId } from '@mlightcad/data-model'
 
 import { AcApContext, AcApDocManager } from '../app/index.js'
-import { AcEdPromptSelectionOptions, AcEdPromptStatus } from '../editor/index.js'
+import {
+  AcEdPromptSelectionOptions,
+  AcEdPromptStatus,
+  eventBus
+} from '../editor/index.js'
 import { AcApI18n } from '../i18n/index.js'
 import { excludeLockedLayerIds } from './AcApLockedLayer.js'
 
@@ -50,12 +54,10 @@ function omitLockedSelection(
 
 function reportLockedLayerExclusion(lockedCount: number): void {
   if (lockedCount <= 0) return
+  const message = `${lockedCount} ${AcApI18n.t('main.message.onLockedLayer')}`
   const editor = AcApDocManager.tryGetInstance?.()?.editor
-  if (!editor) return
-  editor.showMessage(
-    `${lockedCount} ${AcApI18n.t('main.message.onLockedLayer')}`,
-    'warning'
-  )
+  editor?.showMessage(message, 'warning')
+  eventBus.emit('message', { message, type: 'warning' })
 }
 
 /**

@@ -1,5 +1,7 @@
 import { AcEdPromptOptions } from './AcEdPromptOptions.js'
 
+export type AcEdPromptNumpadKind = 'point' | 'distance' | 'angle' | 'scalar'
+
 /**
  * Options for prompting the user to enter a numerical value (integer, double, etc.),
  * similar to AutoCAD .NET `PromptNumericalOptions`.
@@ -13,6 +15,7 @@ export class AcEdPromptNumericalOptions extends AcEdPromptOptions<number> {
   private _allowArbitraryInput: boolean = false
   private _allowNegative: boolean = false
   private _allowZero: boolean = true
+  private _numpadPromptKind?: AcEdPromptNumpadKind
 
   /**
    * Constructs a new `AcEdPromptNumericalOptions` with a given prompt message.
@@ -104,6 +107,18 @@ export class AcEdPromptNumericalOptions extends AcEdPromptOptions<number> {
   set allowZero(flag: boolean) {
     if (!this.isReadOnly) {
       this._allowZero = flag
+    }
+  }
+
+  /**
+   * Optional override for tablet numpad mode/presets (e.g. `'scalar'` for scale factor).
+   */
+  get numpadPromptKind(): AcEdPromptNumpadKind | undefined {
+    return this._numpadPromptKind
+  }
+  set numpadPromptKind(kind: AcEdPromptNumpadKind | undefined) {
+    if (!this.isReadOnly) {
+      this._numpadPromptKind = kind
     }
   }
 }
