@@ -967,7 +967,8 @@ export class AcTrView2d extends AcEdBaseView {
           typeof args.value === 'string' ? args.value : undefined
         )
         FontManager.instance.setDefaultFonts(nextChain)
-        void AcTrMTextRenderer.getInstance().setDefaultFonts(nextChain)
+        const mtextRenderer = AcTrMTextRenderer.getInstance()
+        void mtextRenderer.setDefaultFonts(nextChain)
         const docManager = AcApDocManager.tryGetInstance()
         docManager?.resetPresetFontsForOpen()
         if (nextChain[0]) {
@@ -6101,9 +6102,19 @@ export class AcTrView2d extends AcEdBaseView {
     const fontMapping = AcApSettingManager.instance.fontMapping
     this._renderer.setFontMapping(fontMapping)
     const styleFonts = dedupeFontNames(
-      rawStyleFonts.map(
-        name => fontMapping[name] ?? fontMapping[name.toLowerCase()] ?? name
-      )
+      rawStyleFonts.map(name => {
+        const direct = fontMapping[name] ?? fontMapping[name.toLowerCase()]
+        if (direct) return direct
+        if (name.startsWith('@') && name.length > 1) {
+          const stripped = name.slice(1).trim()
+          return (
+            fontMapping[stripped] ??
+            fontMapping[stripped.toLowerCase()] ??
+            name
+          )
+        }
+        return name
+      })
     )
     const fallbackFonts = FontManager.instance.getFontsToLoad()
     const firstDefault = [...FontManager.instance.defaultFonts][0]
@@ -6379,6 +6390,7 @@ export class AcTrView2d extends AcEdBaseView {
     if (!db) {
       return
     }
+    this.clearForRegen()
     db.regen()
   }
 

@@ -143,6 +143,8 @@ export class AcTrMTextRenderer {
    * via {@link loadFonts}. Cleared when the unified renderer is destroyed.
    */
   private _rendererLoadedFonts = new Set<string>()
+  /** Serializes async renderer config updates so loadFonts/render never race ahead of setFontUrl/setDefaultFonts. */
+  private _configSyncChain: Promise<void> = Promise.resolve()
   /** Complex-linetype shared glyph group draws (OPENPROF). */
   private _sharedGlyphDrawCount = 0
 
@@ -283,14 +285,51 @@ export class AcTrMTextRenderer {
     if (pending.length === 0) {
       return []
     }
-    await this._renderer.loadFonts(pending, options)
+    await this.waitForConfigSync()
+    const result = await this._renderer.loadFonts(pending, options)
+    const confirmed = Array.isArray(result?.loaded)
+      ? new Set(
+          result.loaded
+            .map(name => normalizeRendererFontKey(name))
+            .filter(Boolean)
+        )
+      : undefined
+    // In `scope: 'all'` mode, workers report only fonts confirmed loaded in
+    // every isolate. Do not cache unconfirmed faces if all workers returned
+    // empty so subsequent opens can retry after a transient failure/timeout.
+    const confirmedAllFailed =
+      options?.scope === 'all' && confirmed !== undefined && confirmed.size === 0
+    if (confirmedAllFailed) {
+      return []
+    }
+    const recorded: string[] = []
     for (const name of pending) {
       const key = normalizeRendererFontKey(name)
+      if (!key) continue
+      if (options?.scope === 'all' && confirmed && !confirmed.has(key)) {
+        continue
+      }
+      this._rendererLoadedFonts.add(key)
+      recorded.push(name)
+    }
+    return recorded
+  }
+
+  /**
+   * Clears cached loaded-font keys (all or specified names) so failed or timed-out
+   * preloads can be retried on the next open.
+   */
+  clearLoadedFontCache(fonts?: readonly string[]): void {
+    if (!fonts) {
+      this._rendererLoadedFonts.clear()
+      return
+    }
+    for (const name of fonts) {
+      const key = normalizeRendererFontKey(name)
       if (key) {
-        this._rendererLoadedFonts.add(key)
+        this._rendererLoadedFonts.delete(key)
       }
     }
-    return pending
   }
 
   /**
@@ -667,13 +706,24 @@ export class AcTrMTextRenderer {
     name: string | undefined
   ): string | undefined {
     if (!name) return name
-    const direct = this._fontMapping[name]
-    if (direct) return direct
-    const lower = name.toLowerCase()
-    const mappedLower = this._fontMappingLower.get(lower)
-    if (mappedLower) return mappedLower
-    const normalized = normalizeRendererFontKey(name)
-    return (normalized && this._fontMappingLower.get(normalized)) || name
+    const lookup = (candidate: string): string | undefined => {
+      const direct = this._fontMapping[candidate]
+      if (direct) return direct
+      const lower = candidate.toLowerCase()
+      const mappedLower = this._fontMappingLower.get(lower)
+      if (mappedLower) return mappedLower
+      const normalized = normalizeRendererFontKey(candidate)
+      return normalized ? this._fontMappingLower.get(normalized) : undefined
+    }
+    const matched = lookup(name)
+    if (matched) return matched
+    // AutoCAD vertical text styles/tags prepend `@` (e.g. `@新細明體`, `@SimSun`).
+    if (name.startsWith('@') && name.length > 1) {
+      const stripped = name.slice(1).trim()
+      const withoutAt = lookup(stripped)
+      if (withoutAt) return withoutAt
+    }
+    return name
   }
 
   private applyFontMappingToStyle(textStyle: TextStyle): TextStyle {
@@ -703,8 +753,13 @@ export class AcTrMTextRenderer {
     }
     const replaced = mtextContent.text.replace(
       /\\([fF])([^|;\\}]+)(?=[|;])/g,
-      (_match, code: string, face: string) =>
-        `\\${code}${this.resolveMappedFontName(face.trim())}`
+      (_match, code: string, face: string) => {
+        const mapped = face
+          .split(',')
+          .map(part => this.resolveMappedFontName(part.trim()))
+          .join(',')
+        return `\\${code}${mapped}`
+      }
     )
     return replaced !== mtextContent.text
       ? { ...mtextContent, text: replaced }
@@ -744,6 +799,7 @@ export class AcTrMTextRenderer {
     if (!this._renderer) {
       throw new Error('AcTrMTextRenderer not initialized!')
     }
+    await this.waitForConfigSync()
     const mtext = await this._renderer!.asyncRenderMText(
       this.applyMeshFontRenderMode(mtextContent),
       this.applyFontMappingToStyle(textStyle),
@@ -906,28 +962,57 @@ export class AcTrMTextRenderer {
     }
   }
 
-  private async applyFontUrl() {
+  private trackConfigSync(promise: Promise<void> | void): Promise<void> {
+    if (!promise) {
+      return this._configSyncChain
+    }
+    const next = this._configSyncChain.then(
+      () => promise,
+      () => promise
+    )
+    this._configSyncChain = next.then(
+      () => undefined,
+      () => undefined
+    )
+    return next
+  }
+
+  private async waitForConfigSync(): Promise<void> {
+    await this._configSyncChain
+  }
+
+  private applyFontUrl() {
     if (this._renderer && this._fontUrl) {
-      await this._renderer.setFontUrl(this._fontUrl)
+      return this.trackConfigSync(this._renderer.setFontUrl(this._fontUrl))
     }
+    return this._configSyncChain
   }
 
-  private async applyDefaultFonts() {
+  private applyDefaultFonts() {
     if (this._renderer && this._defaultFonts !== undefined) {
-      await this._renderer.setDefaultFonts(this._defaultFonts)
+      return this.trackConfigSync(
+        this._renderer.setDefaultFonts(this._defaultFonts)
+      )
     }
+    return this._configSyncChain
   }
 
-  private async applyLazyFontLoading() {
+  private applyLazyFontLoading() {
     if (this._renderer && this._lazyFontLoading !== undefined) {
-      await this._renderer.setLazyFontLoading(this._lazyFontLoading)
+      return this.trackConfigSync(
+        this._renderer.setLazyFontLoading(this._lazyFontLoading)
+      )
     }
+    return this._configSyncChain
   }
 
-  private async applyAwaitFontsBeforeDraw() {
+  private applyAwaitFontsBeforeDraw() {
     if (this._renderer && this._awaitFontsBeforeDraw !== undefined) {
-      await this._renderer.setAwaitFontsBeforeDraw(this._awaitFontsBeforeDraw)
+      return this.trackConfigSync(
+        this._renderer.setAwaitFontsBeforeDraw(this._awaitFontsBeforeDraw)
+      )
     }
+    return this._configSyncChain
   }
 }
 

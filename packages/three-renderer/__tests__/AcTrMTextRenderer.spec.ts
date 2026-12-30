@@ -197,4 +197,87 @@ describe('AcTrMTextRenderer', () => {
     expect(payload.text).toBe('{\\fsimsun|b0;內湖陳公館}')
     expect(style.font).toBe('simsun')
   })
+
+  it('awaits async config sync before loadFonts and retries failed scope:all loads', async () => {
+    const events: string[] = []
+    let releaseSetFontUrl!: () => void
+    const setFontUrlGate = new Promise<void>(resolve => {
+      releaseSetFontUrl = () => {
+        events.push('setFontUrl:done')
+        resolve()
+      }
+    })
+    mockRendererInstances.length = 0
+    mockUnifiedRenderer.mockImplementationOnce(() => {
+      const renderer = {
+        setFontUrl: jest.fn(() => setFontUrlGate),
+        setDefaultMode: jest.fn(),
+        setDefaultFonts: jest.fn(() => Promise.resolve()),
+        setStyleManager: jest.fn(),
+        loadFonts: jest.fn(async () => {
+          events.push('loadFonts:called')
+          return { loaded: [] }
+        }),
+        destroy: jest.fn()
+      }
+      mockRendererInstances.push(renderer)
+      return renderer
+    })
+
+    const renderer = AcTrMTextRenderer.getInstance()
+    renderer.setFontUrl('https://cdn.example.com/cad/fonts/')
+    renderer.initialize('./assets/mtext-renderer-worker.js')
+
+    const pendingLoad = renderer.loadFonts(['simsun', 'chineset'], {
+      scope: 'all'
+    })
+    await Promise.resolve()
+    expect(events).toEqual([])
+
+    releaseSetFontUrl()
+    const firstLoaded = await pendingLoad
+    expect(events).toEqual(['setFontUrl:done', 'loadFonts:called'])
+    // Empty `loaded` under `scope: 'all'` must not poison retry cache.
+    expect(firstLoaded).toEqual([])
+    expect(renderer.getRendererLoadedFontCount()).toBe(0)
+
+    mockRendererInstances[0].loadFonts.mockResolvedValueOnce({
+      loaded: ['simsun']
+    })
+    const retryLoaded = await renderer.loadFonts(['simsun', 'chineset'], {
+      scope: 'all'
+    })
+    expect(retryLoaded).toEqual(['simsun'])
+    expect(renderer.getRendererLoadedFontCount()).toBe(1)
+  })
+
+  it('resolves @ vertical font prefixes and comma-separated inline font pairs', async () => {
+    const mockAsyncRenderMText = jest.fn(
+      async (_payload: { text: string }, _style: { font: string; bigFont?: string }) =>
+        ({}) as never
+    )
+    mockRendererInstances.length = 0
+    const renderer = AcTrMTextRenderer.getInstance()
+    renderer.initialize('./assets/mtext-renderer-worker.js')
+    ;(
+      mockRendererInstances[0] as unknown as {
+        asyncRenderMText: jest.Mock
+      }
+    ).asyncRenderMText = mockAsyncRenderMText
+
+    renderer.setFontMapping({
+      新細明體: 'simsun',
+      tssdeng: 'simplex',
+      hztxt: 'hztxt'
+    })
+
+    await renderer.asyncRenderMText(
+      { text: '{\\f@新細明體|b0;縱向}{\\Ftssdeng,hztxt|c134;工程}' } as never,
+      { font: '@新細明體', bigFont: '' } as never
+    )
+
+    const [payload, style] = mockAsyncRenderMText.mock.calls[0]
+    expect(payload.text).toBe('{\\fsimsun|b0;縱向}{\\Fsimplex,hztxt|c134;工程}')
+    expect(style.font).toBe('simsun')
+  })
 })

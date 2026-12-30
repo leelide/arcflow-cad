@@ -1622,6 +1622,10 @@ export class AcApDocManager {
    */
   async loadFonts(fonts: string[]) {
     await this._fontLoader.load(fonts)
+    const mtextRenderer = AcTrMTextRenderer.getInstance()
+    if (mtextRenderer.getRenderMode() === 'worker' && fonts.length > 0) {
+      await mtextRenderer.loadFonts(fonts, { scope: 'all' }).catch(() => [])
+    }
   }
 
   /**
@@ -1693,26 +1697,49 @@ export class AcApDocManager {
       mtextRenderer.getRenderMode() === 'worker' ? 'worker' : 'main'
     // Keep in sync with installFontFileLoadTimeout / text-style preload race.
     const timeoutMs = 30_000
+    let timedOut = false
+    let loadSucceeded = false
     const load =
       parseSite === 'worker'
-        ? mtextRenderer.loadFonts(names, { scope: 'all' }).then(() => undefined)
-        : FontManager.instance.requestFonts(names).then(() => undefined)
-    this._presetFontsForOpenPromise = new Promise<void>(resolve => {
+        ? mtextRenderer.loadFonts(names, { scope: 'all' }).then(loaded => {
+            loadSucceeded = loaded.length > 0
+          })
+        : FontManager.instance.requestFonts(names).then(() => {
+            loadSucceeded = true
+          })
+    const promise = new Promise<void>(resolve => {
       const timer = setTimeout(() => {
+        timedOut = true
+        // Clear cached preload failure so subsequent opens can retry.
+        if (this._presetFontsForOpenPromise === promise) {
+          this._presetFontsForOpenPromise = null
+        }
+        mtextRenderer.clearLoadedFontCache?.(names)
         // Glyph draw still falls back via FontManager defaults / '?'.
         resolve()
       }, timeoutMs)
       load.then(
         () => {
           clearTimeout(timer)
+          if (!timedOut && !loadSucceeded) {
+            if (this._presetFontsForOpenPromise === promise) {
+              this._presetFontsForOpenPromise = null
+            }
+            mtextRenderer.clearLoadedFontCache?.(names)
+          }
           resolve()
         },
         () => {
           clearTimeout(timer)
+          if (this._presetFontsForOpenPromise === promise) {
+            this._presetFontsForOpenPromise = null
+          }
+          mtextRenderer.clearLoadedFontCache?.(names)
           resolve()
         }
       )
     })
+    this._presetFontsForOpenPromise = promise
     return this._presetFontsForOpenPromise
   }
 
