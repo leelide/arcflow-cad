@@ -1376,9 +1376,11 @@ const actionLabels: Record<string, () => string> = {
   readingMode: () => t('main.tablet.actions.readingMode'),
   switchBg: () => t('main.tablet.actions.switchBg'),
   measureDist: () => t('main.tablet.actions.measureDist'),
+  measureContinuous: () => t('main.verticalToolbar.measureContinuous.text'),
   measureArea: () => t('main.tablet.actions.measureArea'),
   measureAngle: () => t('main.tablet.actions.measureAngle'),
   measureArc: () => t('main.tablet.actions.measureArc'),
+  measurePoint: () => t('main.verticalToolbar.measurePoint.text'),
   measurements: () => t('main.tablet.actions.measurements'),
   clearMeasures: () => t('main.tablet.actions.clearMeasures'),
   markup: () => t('main.tablet.actions.markup'),
@@ -1757,9 +1759,11 @@ const viewMeasureGroups = computed<DrawerGroup[]>(() => [
     id: 'measure',
     items: [
       cmd('measureDist', 'measuredistance'),
+      cmd('measureContinuous', 'measurecontinuous'),
       cmd('measureArea', 'measurearea'),
       cmd('measureAngle', 'measureangle'),
       cmd('measureArc', 'measurearc'),
+      cmd('measurePoint', 'measurepoint'),
       cmd('measurements', 'measurementpanel'),
       cmd('clearMeasures', 'clearmeasurements')
     ]
@@ -2023,6 +2027,8 @@ const ZH_SEARCH_ALIASES: Record<string, string[]> = {
   剖面線: ['hatch'],
   批註: ['markup'],
   量測: ['measure'],
+  連續量距: ['measurecontinuous'],
+  座標點: ['measurepoint'],
   縮放: ['zoom'],
   復原: ['undo'],
   重做: ['redo']

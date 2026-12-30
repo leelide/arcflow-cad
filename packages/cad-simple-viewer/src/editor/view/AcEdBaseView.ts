@@ -35,6 +35,7 @@ import type {
   AcEdSessionAccessoryHostInfo
 } from '../command/AcEdSessionAccessory.js'
 import { AcEdSessionProviderRegistry } from '../command/AcEdSessionProviderRegistry.js'
+import { eventBus } from '../global/eventBus.js'
 import { AcEditor } from '../input/AcEditor.js'
 import {
   type AcEdOsnapPoint,
@@ -1195,10 +1196,9 @@ export abstract class AcEdBaseView {
     const db = AcApDocManager.tryGetInstance?.()?.curDocument?.database
     const filtered = excludeLockedLayerIds(db, ids)
     if (filtered.lockedCount > 0) {
-      AcApDocManager.tryGetInstance?.()?.editor.showMessage(
-        `${filtered.lockedCount} ${AcApI18n.t('main.message.onLockedLayer')}`,
-        'warning'
-      )
+      const message = `${filtered.lockedCount} ${AcApI18n.t('main.message.onLockedLayer')}`
+      AcApDocManager.tryGetInstance?.()?.editor.showMessage(message, 'warning')
+      eventBus.emit('message', { message, type: 'warning' })
     }
     return filtered.ids
   }
