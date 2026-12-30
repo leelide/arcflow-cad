@@ -62,6 +62,7 @@ import {
   AcApSettingManager
 } from '../app/index.js'
 import { AcApZoomCmd } from '../command/AcApZoomCmd.js'
+import { acapSetModelSpaceViewportActive } from '../command/block/acapActiveSpace.js'
 import { isMarkupHtmlTextEditing } from '../command/markup/AcApMarkupTextEdit.js'
 import { notifyMeasurementLayoutChanged } from '../command/measure/AcApMeasurementStore.js'
 import { applySelectionEffectColor } from '../editor/global/AcEdSelectionEffectColor.js'
@@ -547,6 +548,8 @@ export class AcTrView2d extends AcEdBaseView {
   private _disposeMobileBoxGesture: (() => void) | undefined
   /** Removes multi-finger tablet gesture listeners (2-finger Undo, 3-finger Redo). */
   private _disposeTabletGestures: (() => void) | undefined
+  /** Whether camera navigation (pan/zoom) is permitted by gesture/input guards. */
+  private _viewportNavEnabled = true
   /**
    * Aborts canvas / document DOM listeners registered on this view.
    * Custom singleton listeners are removed explicitly in {@link dispose}.
@@ -1452,12 +1455,7 @@ export class AcTrView2d extends AcEdBaseView {
         Math.hypot(e.clientX - lastPenTap.x, e.clientY - lastPenTap.y) <= 18
       if (isDoubleTap && !hadSelection && canHandleSelectionGesture()) {
         lastPenTap = null
-        if (
-          this.entitySelectionEnabled &&
-          AcApDocManager.instance.curDocument.openMode === AcEdOpenMode.Write
-        ) {
-          void this.openPickedEntityEditorAt(e.clientX, e.clientY)
-        }
+        void this.handleDoubleClickOrTap(e.clientX, e.clientY)
       } else {
         lastPenTap = hadSelection
           ? null
@@ -1527,13 +1525,9 @@ export class AcTrView2d extends AcEdBaseView {
         const suppressZoom = suppressEmptyDoubleTapZoom
         suppressEmptyDoubleTapZoom = false
         void (async () => {
-          if (
-            canHandleSelectionGesture() &&
-            this.entitySelectionEnabled &&
-            AcApDocManager.instance.curDocument.openMode === AcEdOpenMode.Write
-          ) {
-            const opened = await this.openPickedEntityEditorAt(clientX, clientY)
-            if (opened) return
+          if (canHandleSelectionGesture()) {
+            const handled = await this.handleDoubleClickOrTap(clientX, clientY)
+            if (handled) return
           }
           if (
             !suppressZoom &&
@@ -1592,15 +1586,12 @@ export class AcTrView2d extends AcEdBaseView {
     const openDoubleClickedEntity = (e: MouseEvent) => {
       if (!this.isMouseSelectionGesture(e)) return
       if (!canHandleSelectionGesture()) return
-      if (!this.entitySelectionEnabled) return
-      if (AcApDocManager.instance.curDocument.openMode !== AcEdOpenMode.Write) {
-        return
-      }
-      void this.openPickedEntityEditorAt(e.clientX, e.clientY, e)
+      void this.handleDoubleClickOrTap(e.clientX, e.clientY, e)
     }
     this.canvas.addEventListener('dblclick', openDoubleClickedEntity, {
       signal: viewDomSignal
     })
+    this.attachActiveViewportNavigation(viewDomSignal, canHandleIdlePointer)
     // Do not let the browser menu interrupt a right-button selection drag or
     // a navigation gesture (e.g. right-button orbit in 3D).
     this.canvas.addEventListener(
@@ -1968,8 +1959,300 @@ export class AcTrView2d extends AcEdBaseView {
    *   snap loupe is tracking a long-press).
    */
   override setNavigationEnabled(enabled: boolean) {
+    this._viewportNavEnabled = enabled
     const layoutView = this.activeLayoutView
-    if (layoutView) layoutView.enabled = enabled
+    if (!layoutView) return
+    layoutView.enabled = enabled
+    this.syncActiveViewportOuterNav()
+  }
+
+  override get activeViewportId(): AcDbObjectId | null {
+    return this.getActiveViewportView()?.viewport.id ?? null
+  }
+
+  override get isModelSpaceViewportActive(): boolean {
+    return this.getActiveViewportView() != null
+  }
+
+  override get hasPaperViewports(): boolean {
+    const layoutView = this.activeLayoutView
+    return Boolean(
+      layoutView &&
+        layoutView.layoutBtrId !== this._scene.modelSpaceBtrId &&
+        layoutView.viewportCount > 0
+    )
+  }
+
+  override get isActiveViewportLocked(): boolean {
+    const vpView = this.getActiveViewportView()
+    if (!vpView) return false
+    const db = AcApDocManager.tryGetInstance()?.curDocument?.database
+    const entity = db?.tables.blockTable.getEntityById(vpView.viewport.id)
+    if (!(entity instanceof AcDbViewport)) return false
+    return ((entity.statusBitFlags ?? 0) & 0x4000) !== 0
+  }
+
+  private getActiveViewportView(): AcTrViewportView | undefined {
+    const layoutView = this._layoutViewManager?.activeLayoutView
+    if (!layoutView || layoutView.layoutBtrId === this._scene.modelSpaceBtrId) {
+      return undefined
+    }
+    return layoutView.activeViewportView
+  }
+
+  private syncActiveViewportOuterNav() {
+    const layoutView = this._layoutViewManager?.activeLayoutView
+    const active = this.isModelSpaceViewportActive
+    if (layoutView) {
+      const lockOuter = active && !this.isActiveViewportLocked
+      layoutView.setOuterNavigationEnabled(
+        this._viewportNavEnabled && !lockOuter
+      )
+    }
+    const db = AcApDocManager.tryGetInstance()?.curDocument?.database
+    acapSetModelSpaceViewportActive(db, active)
+  }
+
+  private emitActiveViewportChanged() {
+    eventBus.emit('active-viewport-changed', {
+      viewportId: this.activeViewportId,
+      isModelSpaceActive: this.isModelSpaceViewportActive,
+      isLocked: this.isActiveViewportLocked
+    })
+  }
+
+  private syncViewportEntityCamera(vpView: AcTrViewportView) {
+    const db = AcApDocManager.tryGetInstance()?.curDocument?.database
+    const entity = db?.tables.blockTable.getEntityById(vpView.viewport.id)
+    if (!(entity instanceof AcDbViewport)) return
+    entity.viewCenter = vpView.viewport.viewCenter
+    entity.viewHeight = vpView.viewport.viewHeight
+  }
+
+  override enterViewport(viewportId?: AcDbObjectId): boolean {
+    const layoutView = this._layoutViewManager?.activeLayoutView
+    if (!layoutView || layoutView.layoutBtrId === this._scene.modelSpaceBtrId) {
+      return false
+    }
+    let target: AcTrViewportView | undefined
+    for (const vp of layoutView.viewportViews) {
+      if (!viewportId || vp.viewport.id === viewportId) {
+        target = vp
+        break
+      }
+    }
+    if (!target) return false
+    if (layoutView.activeViewportId === target.viewport.id) {
+      return true
+    }
+    this.selectionSet.clear()
+    layoutView.activeViewportId = target.viewport.id
+    this.syncActiveViewportOuterNav()
+    this.emitActiveViewportChanged()
+    this._isDirty = true
+    return true
+  }
+
+  override exitViewport(): boolean {
+    const layoutView = this._layoutViewManager?.activeLayoutView
+    if (!layoutView || !layoutView.activeViewportId) {
+      return false
+    }
+    this.selectionSet.clear()
+    layoutView.activeViewportId = null
+    this.syncActiveViewportOuterNav()
+    this.emitActiveViewportChanged()
+    this._isDirty = true
+    return true
+  }
+
+  private attachActiveViewportNavigation(
+    signal: AbortSignal,
+    canHandleIdlePointer: () => boolean
+  ) {
+    let panPointerId: number | null = null
+    let lastClient = { x: 0, y: 0 }
+    const activeTouches = new Map<
+      number,
+      { x: number; y: number; startX: number; startY: number; panning: boolean }
+    >()
+    let prevPinch:
+      | { cx: number; cy: number; dist: number }
+      | null = null
+
+    const clientToPaper = (clientX: number, clientY: number) =>
+      this.activeLayoutView.screenToWorld(
+        this.viewportToCanvas({ x: clientX, y: clientY })
+      )
+
+    const panByClientDelta = (
+      fromX: number,
+      fromY: number,
+      toX: number,
+      toY: number
+    ) => {
+      const vpView = this.getActiveViewportView()
+      if (!vpView) return
+      const p0 = clientToPaper(fromX, fromY)
+      const p1 = clientToPaper(toX, toY)
+      vpView.panByPaperDelta(p1.x - p0.x, p1.y - p0.y)
+      this.syncViewportEntityCamera(vpView)
+      this._isDirty = true
+    }
+
+    const computePinch = () => {
+      const pts = Array.from(activeTouches.values())
+      if (pts.length !== 2) return null
+      const cx = (pts[0]!.x + pts[1]!.x) / 2
+      const cy = (pts[0]!.y + pts[1]!.y) / 2
+      const dist = Math.hypot(pts[1]!.x - pts[0]!.x, pts[1]!.y - pts[0]!.y)
+      return { cx, cy, dist }
+    }
+
+    this.canvas.addEventListener(
+      'wheel',
+      e => {
+        if (
+          !this.isModelSpaceViewportActive ||
+          this.isActiveViewportLocked ||
+          !this._viewportNavEnabled
+        ) {
+          return
+        }
+        const vpView = this.getActiveViewportView()
+        if (!vpView) return
+        e.preventDefault()
+        e.stopPropagation()
+        const normalizedDelta = Math.max(-180, Math.min(180, e.deltaY))
+        const factor = Math.pow(1.0018, normalizedDelta)
+        const paperPt = clientToPaper(e.clientX, e.clientY)
+        vpView.zoomAtPaperPoint(factor, paperPt)
+        this.syncViewportEntityCamera(vpView)
+        this._isDirty = true
+      },
+      { signal, passive: false }
+    )
+
+    this.canvas.addEventListener(
+      'pointerdown',
+      e => {
+        if (!this.isModelSpaceViewportActive || this.isActiveViewportLocked) {
+          return
+        }
+        if (e.pointerType === 'touch') {
+          activeTouches.set(e.pointerId, {
+            x: e.clientX,
+            y: e.clientY,
+            startX: e.clientX,
+            startY: e.clientY,
+            panning:
+              AcApSettingManager.instance.tabletPenOnlyMode ||
+              this.mode === AcEdViewMode.PAN
+          })
+          prevPinch = computePinch()
+          return
+        }
+        if (e.pointerType === 'pen') return
+        if (!this._viewportNavEnabled) return
+        const isMiddlePan = e.button === 1
+        const isLeftPan =
+          e.button === 0 &&
+          this.mode === AcEdViewMode.PAN &&
+          canHandleIdlePointer()
+        if (!isMiddlePan && !isLeftPan) return
+        panPointerId = e.pointerId
+        lastClient = { x: e.clientX, y: e.clientY }
+        try {
+          this.canvas.setPointerCapture(e.pointerId)
+        } catch {
+          // Ignore capture errors in synthetic test environments
+        }
+      },
+      { signal }
+    )
+
+    window.addEventListener(
+      'pointermove',
+      e => {
+        if (e.pointerType === 'touch') {
+          const entry = activeTouches.get(e.pointerId)
+          if (!entry) return
+          const prevX = entry.x
+          const prevY = entry.y
+          entry.x = e.clientX
+          entry.y = e.clientY
+          if (
+            !this.isModelSpaceViewportActive ||
+            this.isActiveViewportLocked ||
+            !this._viewportNavEnabled
+          ) {
+            prevPinch = computePinch()
+            return
+          }
+          if (activeTouches.size === 2) {
+            const nextPinch = computePinch()
+            const vpView = this.getActiveViewportView()
+            if (vpView && prevPinch && nextPinch) {
+              panByClientDelta(
+                prevPinch.cx,
+                prevPinch.cy,
+                nextPinch.cx,
+                nextPinch.cy
+              )
+              if (prevPinch.dist > 4 && nextPinch.dist > 4) {
+                const factor = prevPinch.dist / nextPinch.dist
+                const anchorPaper = clientToPaper(nextPinch.cx, nextPinch.cy)
+                vpView.zoomAtPaperPoint(factor, anchorPaper)
+                this.syncViewportEntityCamera(vpView)
+                this._isDirty = true
+              }
+            }
+            prevPinch = nextPinch
+            return
+          }
+          if (activeTouches.size === 1) {
+            if (
+              !entry.panning &&
+              !acedIsTabletBoxOnceMode() &&
+              Math.hypot(e.clientX - entry.startX, e.clientY - entry.startY) > 10
+            ) {
+              entry.panning = true
+            }
+            if (entry.panning) {
+              panByClientDelta(prevX, prevY, e.clientX, e.clientY)
+            }
+          }
+          return
+        }
+        if (e.pointerId !== panPointerId) return
+        if (!this.isModelSpaceViewportActive || this.isActiveViewportLocked) {
+          return
+        }
+        panByClientDelta(lastClient.x, lastClient.y, e.clientX, e.clientY)
+        lastClient = { x: e.clientX, y: e.clientY }
+      },
+      { signal }
+    )
+
+    const endPanPointer = (e: PointerEvent) => {
+      if (e.pointerType === 'touch') {
+        activeTouches.delete(e.pointerId)
+        prevPinch = computePinch()
+        return
+      }
+      if (e.pointerId !== panPointerId) return
+      panPointerId = null
+      try {
+        if (this.canvas.hasPointerCapture(e.pointerId)) {
+          this.canvas.releasePointerCapture(e.pointerId)
+        }
+      } catch {
+        // Ignore capture release errors
+      }
+    }
+
+    window.addEventListener('pointerup', endPanPointer, { signal })
+    window.addEventListener('pointercancel', endPanPointer, { signal })
   }
 
   /**
@@ -2902,6 +3185,15 @@ export class AcTrView2d extends AcEdBaseView {
     this.htmlTransientManager.setActiveLayoutId(value)
     this._isDirty = true
     if (previous !== value) {
+      if (previous) {
+        const prevLayoutView = this._layoutViewManager.getAt(previous)
+        if (prevLayoutView) {
+          prevLayoutView.activeViewportId = null
+          prevLayoutView.setOuterNavigationEnabled(true)
+        }
+      }
+      this.syncActiveViewportOuterNav()
+      this.emitActiveViewportChanged()
       // Viewport drill-through hints are layout-local; drop them on switch so
       // grips do not reuse a paper viewport id from the previous sheet.
       this.clearModelEntityViewportHints()
@@ -3069,7 +3361,9 @@ export class AcTrView2d extends AcEdBaseView {
   screenToWorld(point: AcGePoint2dLike): AcGePoint2d {
     const activeLayoutView = this._layoutViewManager.activeLayoutView
     if (activeLayoutView) {
-      return activeLayoutView.screenToWorld(point)
+      const paperPt = activeLayoutView.screenToWorld(point)
+      const vpView = this.getActiveViewportView()
+      return vpView ? vpView.paperPointToModel(paperPt) : paperPt
     }
     // No layout camera yet. Screen Y grows downward; invert so orientation
     // consumers (UCS icon axes) stay upright until setActiveLayout runs.
@@ -3082,7 +3376,9 @@ export class AcTrView2d extends AcEdBaseView {
   worldToScreen(point: AcGePoint2dLike): AcGePoint2d {
     const activeLayoutView = this._layoutViewManager.activeLayoutView
     if (activeLayoutView) {
-      return activeLayoutView.worldToScreen(point)
+      const vpView = this.getActiveViewportView()
+      const paperPt = vpView ? vpView.modelPointToPaper(point) : point
+      return activeLayoutView.worldToScreen(paperPt)
     }
     // See screenToWorld — never pass WCS through as CSS pixels (that flips Y).
     return new AcGePoint2d(point.x, -point.y)
@@ -3092,6 +3388,13 @@ export class AcTrView2d extends AcEdBaseView {
    * @inheritdoc
    */
   zoomTo(box: AcGeBox2d, margin: number = 1.1) {
+    const activeVpView = this.getActiveViewportView()
+    if (activeVpView && !this.isActiveViewportLocked) {
+      activeVpView.zoomToModelBox(box, margin)
+      this.syncViewportEntityCamera(activeVpView)
+      this._isDirty = true
+      return
+    }
     const layoutView = this.activeLayoutView
     if (!layoutView) return
     layoutView.zoomTo(box, margin)
@@ -3339,6 +3642,53 @@ export class AcTrView2d extends AcEdBaseView {
   flyTo(point: AcGePoint2dLike, scale: number) {
     this.activeLayoutView.flyTo(point, scale)
     this._isDirty = true
+  }
+
+  private async handleDoubleClickOrTap(
+    clientX: number,
+    clientY: number,
+    e?: Event
+  ): Promise<boolean> {
+    const canEdit =
+      this.entitySelectionEnabled &&
+      AcApDocManager.instance.curDocument.openMode === AcEdOpenMode.Write
+    if (canEdit) {
+      const opened = await this.openPickedEntityEditorAt(clientX, clientY, e)
+      if (opened) return true
+    }
+    const layoutView = this._layoutViewManager?.activeLayoutView
+    if (!layoutView || layoutView.layoutBtrId === this._scene.modelSpaceBtrId) {
+      return false
+    }
+    const paperPt = layoutView.screenToWorld(
+      this.viewportToCanvas({ x: clientX, y: clientY })
+    )
+    let hitVp: AcTrViewportView | undefined
+    for (const vp of layoutView.viewportViews) {
+      if (vp.containsPaperPoint(paperPt)) {
+        hitVp = vp
+        break
+      }
+    }
+    if (!this.isModelSpaceViewportActive) {
+      if (hitVp) {
+        e?.preventDefault()
+        this.enterViewport(hitVp.viewport.id)
+        return true
+      }
+      return false
+    }
+    if (!hitVp) {
+      e?.preventDefault()
+      this.exitViewport()
+      return true
+    }
+    if (hitVp.viewport.id !== this.activeViewportId) {
+      e?.preventDefault()
+      this.enterViewport(hitVp.viewport.id)
+      return true
+    }
+    return false
   }
 
   private async openPickedEntityEditorAt(
@@ -3702,6 +4052,36 @@ export class AcTrView2d extends AcEdBaseView {
     const activeLayoutView = this.activeLayoutView
     if (!activeLayoutView) return results
     const effectiveHitRadius = hitRadius ?? this.selectionBoxSize
+
+    const activeVpView = this.getActiveViewportView()
+    if (activeVpView) {
+      const modelLayout = this._scene.modelSpaceLayout
+      if (!modelLayout) return results
+      const modelBox = activeVpView.pointToBox(point, effectiveHitRadius)
+      const modelRadius = Math.max(
+        modelBox.size.width / 2,
+        modelBox.size.height / 2
+      )
+      const vpRaycaster = activeVpView.resetRaycaster(point, modelRadius)
+      const frozenSet = new Set(
+        (activeVpView.viewport.frozenLayers ?? []).map(n => n.toUpperCase())
+      )
+      const db = AcApDocManager.tryGetInstance()?.curDocument?.database
+      modelLayout.search(modelBox).forEach(item => {
+        if (!isEffectiveSpatialQueryHit(item)) return
+        if (modelLayout.isEntityHiddenByLayer?.(item.id)) return
+        if (frozenSet.size > 0 && db) {
+          const ent = db.tables.blockTable.getEntityById(item.id)
+          if (ent && frozenSet.has((ent.layer ?? '').toUpperCase())) return
+        }
+        if (modelLayout.isIntersectWith(item.id, vpRaycaster)) {
+          results.push(item)
+        }
+      })
+      const sortedResults = sortPickResults(results, point)
+      return pickOneOnly ? sortedResults.slice(0, 1) : sortedResults
+    }
+
     const paperBox = activeLayoutView.pointToBox(point, effectiveHitRadius)
     const threshold = Math.max(
       paperBox.size.width / 2,
@@ -3939,6 +4319,9 @@ export class AcTrView2d extends AcEdBaseView {
     if (activeLayoutView.layoutBtrId === this._scene.modelSpaceBtrId) {
       return undefined
     }
+    if (this.isModelSpaceViewportActive) {
+      return undefined
+    }
 
     const database = AcApDocManager.tryGetInstance()?.curDocument?.database
     const entity = database?.tables.blockTable.getEntityById(entityId)
@@ -4118,6 +4501,32 @@ export class AcTrView2d extends AcEdBaseView {
     box: AcGeBox2d,
     mode: AcEdSelectionMode
   ): AcDbObjectId[] {
+    const activeVpView = this.getActiveViewportView()
+    if (activeVpView) {
+      const modelLayout = this._scene.modelSpaceLayout
+      if (!modelLayout) return []
+      const rawResults = modelLayout.search(box, { selectionMode: mode })
+      let ids: AcDbObjectId[]
+      if (mode === 'crossing') {
+        ids = this.refineCrossingSelectionHits(box, rawResults)
+      } else {
+        ids = rawResults
+          .filter(item => isEffectiveSpatialQueryHit(item))
+          .map(item => item.id)
+      }
+      const frozenSet = new Set(
+        (activeVpView.viewport.frozenLayers ?? []).map(n => n.toUpperCase())
+      )
+      const db = AcApDocManager.tryGetInstance()?.curDocument?.database
+      return ids.filter(id => {
+        if (modelLayout.isEntityHiddenByLayer?.(id)) return false
+        if (frozenSet.size > 0 && db) {
+          const ent = db.tables.blockTable.getEntityById(id)
+          if (ent && frozenSet.has((ent.layer ?? '').toUpperCase())) return false
+        }
+        return true
+      })
+    }
     const ids = super.collectSelectionIdsByBox(box, mode)
     const activeLayout = this._scene.activeLayout
     if (!activeLayout?.isEntityHiddenByLayer) return ids
@@ -4422,6 +4831,10 @@ export class AcTrView2d extends AcEdBaseView {
    */
   removeEntity(entity: AcDbEntity | AcDbEntity[]) {
     const entities = Array.isArray(entity) ? entity : [entity]
+    const activeVpId = this.activeViewportId
+    if (activeVpId && entities.some(e => e.objectId === activeVpId)) {
+      this.exitViewport()
+    }
     entities.forEach(entity => this.releaseConvertClaim(entity.objectId))
     if (entities.length === 1) {
       this._scene.removeEntity(entities[0].objectId)
@@ -4779,6 +5192,13 @@ export class AcTrView2d extends AcEdBaseView {
    * @inheritdoc
    */
   getDrawingExtents(): AcGeBox2d | undefined {
+    if (this.isModelSpaceViewportActive) {
+      const modelBox = this._scene.modelSpaceLayout?.box
+      if (modelBox && !modelBox.isEmpty()) {
+        return AcTrGeometryUtil.threeBox3dToGeBox2d(modelBox)
+      }
+      return undefined
+    }
     const sceneBox = this._scene.box
     if (sceneBox && !sceneBox.isEmpty()) {
       return AcTrGeometryUtil.threeBox3dToGeBox2d(sceneBox)
@@ -4998,6 +5418,8 @@ export class AcTrView2d extends AcEdBaseView {
     const activeLayoutBtrId = this._scene.activeLayoutBtrId
     const modelSpaceBtrId = this._scene.modelSpaceBtrId
     this._scene.clear()
+    acapSetModelSpaceViewportActive(null, false)
+    this.emitActiveViewportChanged()
     // Layout views hold cameras for prior BTR ids — drop them with the
     // scene so a later open cannot activate a stale handle. Regen and
     // same-document clear still need an active layout view, so rebind
@@ -5620,6 +6042,8 @@ export class AcTrView2d extends AcEdBaseView {
       })
     }
     this._scene.clear()
+    acapSetModelSpaceViewportActive(null, false)
+    this.emitActiveViewportChanged()
     this._renderer.dispose()
     if (releaseSharedResources) {
       AcDbRenderingCache.instance.clear()

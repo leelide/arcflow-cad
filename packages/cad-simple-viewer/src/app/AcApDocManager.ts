@@ -105,6 +105,7 @@ import {
   AcApMLeaderEditCmd,
   AcApMLineCmd,
   AcApMoveCmd,
+  AcApMspaceCmd,
   AcApMTextCmd,
   AcApMViewCmd,
   AcApObjectScaleCmd,
@@ -117,6 +118,7 @@ import {
   AcApPointCmd,
   AcApPolygonCmd,
   AcApPolylineCmd,
+  AcApPspaceCmd,
   AcApQNewCmd,
   AcApRayCmd,
   AcApReadingModeCmd,
@@ -2498,6 +2500,8 @@ export class AcApDocManager {
     addSystemCommand('circle', 'circle', new AcApCircleCmd())
     addSystemCommand('close', 'close', new AcApCloseCmd())
     addSystemCommand('mview', 'mview', new AcApMViewCmd())
+    addSystemCommand('mspace', 'mspace', new AcApMspaceCmd())
+    addSystemCommand('pspace', 'pspace', new AcApPspaceCmd())
     addSystemCommand('commandline', 'commandline', new AcApCommandLineCmd())
     addSystemCommand(
       'commandlinehide',

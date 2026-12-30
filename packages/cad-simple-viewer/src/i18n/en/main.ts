@@ -99,6 +99,9 @@ export default {
   },
   message: {
     onLockedLayer: 'on a locked layer.',
+    noActiveLayoutViewport: 'No viewport found in the current layout. Create one with MVIEW first.',
+    enteredViewportModelSpace: 'Entered viewport Model Space (new geometry and dimensions go into Model Space).',
+    exitedToPaperSpace: 'Returned to Paper Space layout.',
     fetchingDrawingFile: 'Fetching file ...',
     exportingDxf: 'Exporting DXF ...',
     savedDxf: 'Saved drawing file "{fileName}".',

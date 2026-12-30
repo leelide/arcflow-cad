@@ -1518,6 +1518,48 @@ export abstract class AcEdBaseView {
   }
 
   /**
+   * Active paper-space viewport id when MSPACE is entered, or `null`.
+   */
+  get activeViewportId(): AcDbObjectId | null {
+    return null
+  }
+
+  /**
+   * True when working inside an active paper-space viewport (MSPACE).
+   */
+  get isModelSpaceViewportActive(): boolean {
+    return false
+  }
+
+  /**
+   * True when the active layout is paper space and has at least one user viewport.
+   */
+  get hasPaperViewports(): boolean {
+    return false
+  }
+
+  /**
+   * True when the active MSPACE viewport is display-locked.
+   */
+  get isActiveViewportLocked(): boolean {
+    return false
+  }
+
+  /**
+   * Enters Model Space inside a paper-space viewport (MSPACE).
+   */
+  enterViewport(_viewportId?: AcDbObjectId): boolean {
+    return false
+  }
+
+  /**
+   * Exits an active paper-space viewport back to Paper Space (PSPACE).
+   */
+  exitViewport(): boolean {
+    return false
+  }
+
+  /**
    * Shows or hides the screen-fixed snap loupe overlay viewport.
    * Pass `null` to hide. Default is a no-op.
    *

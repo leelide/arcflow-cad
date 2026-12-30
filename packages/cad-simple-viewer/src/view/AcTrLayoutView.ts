@@ -83,6 +83,11 @@ export class AcTrLayoutView extends AcTrBaseView {
   private _orbitTargetSphereVisible = false
   /** Map of viewport views indexed by viewport ID */
   private _viewportViews: Map<string, AcTrViewportView>
+  /** Active viewport ID when MSPACE is entered inside a Paper Space layout. */
+  private _activeViewportId: string | null = null
+  /** Cached Paper Space border highlight scene for the active MSPACE viewport. */
+  private _activeViewportOutlineGroup: THREE.Group | null = null
+  private _activeViewportOutlineKey = ''
   /** Screen-fixed overlay viewport (snap loupe, etc.). */
   private readonly _overlayViewport: AcTrOverlayViewport
   private static readonly DRAG_LOD_MIN_PX: Record<
@@ -533,11 +538,48 @@ export class AcTrLayoutView extends AcTrBaseView {
   }
 
   /**
+   * Active viewport ID when MSPACE is entered inside a Paper Space layout.
+   */
+  get activeViewportId(): string | null {
+    return this._activeViewportId
+  }
+
+  set activeViewportId(id: string | null) {
+    const next = id && this._viewportViews.has(id) ? id : null
+    if (this._activeViewportId === next) return
+    this._activeViewportId = next
+    if (!next) {
+      this.disposeActiveViewportOutline()
+    }
+  }
+
+  /**
+   * Active {@link AcTrViewportView} when MSPACE is entered on this layout.
+   */
+  get activeViewportView(): AcTrViewportView | undefined {
+    return this._activeViewportId
+      ? this._viewportViews.get(this._activeViewportId)
+      : undefined
+  }
+
+  /**
+   * Enables or disables outer Paper Space OrbitControls (disabled when navigating
+   * an unlocked MSPACE viewport so only the viewport's model camera moves).
+   */
+  setOuterNavigationEnabled(enabled: boolean): void {
+    this._cameraControls.enabled = enabled
+  }
+
+  /**
    * Remove the specified viewport view by its id from this layout view.
    *
    * @param id - Input the id of one viewport instance to remove
    */
   removeViewport(id: string) {
+    if (this._activeViewportId === id) {
+      this._activeViewportId = null
+      this.disposeActiveViewportOutline()
+    }
     this._viewportViews.delete(id)
   }
 
@@ -978,21 +1020,128 @@ export class AcTrLayoutView extends AcTrBaseView {
     }
   }
 
+  private disposeActiveViewportOutline(): void {
+    if (!this._activeViewportOutlineGroup) return
+    this._activeViewportOutlineGroup.traverse(obj => {
+      if (obj instanceof THREE.Line || obj instanceof THREE.Mesh) {
+        obj.geometry?.dispose()
+        if (Array.isArray(obj.material)) {
+          obj.material.forEach(mat => mat.dispose())
+        } else {
+          obj.material?.dispose()
+        }
+      }
+    })
+    this._activeViewportOutlineGroup = null
+    this._activeViewportOutlineKey = ''
+  }
+
+  private syncActiveViewportOutline(): THREE.Group | null {
+    const vpView = this.activeViewportView
+    if (!vpView) {
+      this.disposeActiveViewportOutline()
+      return null
+    }
+    const box = vpView.viewport.box
+    const zoom = Math.max(this._camera.internalCamera.zoom || 1, 1e-6)
+    const worldPerPx =
+      (this._camera.top - this._camera.bottom) /
+      zoom /
+      Math.max(this._height, 1)
+    const inset = worldPerPx * 2.5
+    const key = [
+      box.min.x.toPrecision(8),
+      box.min.y.toPrecision(8),
+      box.max.x.toPrecision(8),
+      box.max.y.toPrecision(8),
+      inset.toPrecision(4)
+    ].join('|')
+    if (this._activeViewportOutlineGroup && this._activeViewportOutlineKey === key) {
+      return this._activeViewportOutlineGroup
+    }
+    this.disposeActiveViewportOutline()
+    const group = new THREE.Group()
+    const makeRectLoop = (
+      minX: number,
+      minY: number,
+      maxX: number,
+      maxY: number,
+      color: number,
+      opacity: number
+    ) => {
+      const pts = [
+        new THREE.Vector3(minX, minY, 0),
+        new THREE.Vector3(maxX, minY, 0),
+        new THREE.Vector3(maxX, maxY, 0),
+        new THREE.Vector3(minX, maxY, 0)
+      ]
+      const geom = new THREE.BufferGeometry().setFromPoints(pts)
+      const mat = new THREE.LineBasicMaterial({
+        color,
+        transparent: opacity < 1,
+        opacity,
+        depthTest: false
+      })
+      return new THREE.LineLoop(geom, mat)
+    }
+    group.add(makeRectLoop(box.min.x, box.min.y, box.max.x, box.max.y, 0x38bdf8, 1))
+    if (
+      box.max.x - box.min.x > inset * 4 &&
+      box.max.y - box.min.y > inset * 4
+    ) {
+      group.add(
+        makeRectLoop(
+          box.min.x + inset,
+          box.min.y + inset,
+          box.max.x - inset,
+          box.max.y - inset,
+          0x7dd3fc,
+          0.9
+        )
+      )
+    }
+    this._activeViewportOutlineGroup = group
+    this._activeViewportOutlineKey = key
+    return group
+  }
+
   private renderSceneAndViewports(scene: AcTrScene) {
     const modelSpaceLayout = scene.modelSpaceLayout
     const hasLiveViewports = (this._viewportViews?.size ?? 0) > 0
+    const activeVpView = this.activeViewportView
+    const transientGroup = activeVpView
+      ? scene.internalScene.getObjectByName('Transient_Object_Group')
+      : undefined
+    const outlineGroup = this.syncActiveViewportOutline()
     const prevAutoClear = this._renderer.autoClear
-    if (hasLiveViewports) {
+    if (hasLiveViewports || outlineGroup) {
       this._renderer.autoClear = false
     }
     try {
       if (modelSpaceLayout) {
-        this.drawViewports(modelSpaceLayout)
+        this.drawViewports(modelSpaceLayout, transientGroup)
         if (hasLiveViewports) {
           this._renderer.clearDepth?.()
         }
       }
-      return this._renderer.render(scene.internalScene, this._camera)
+      if (transientGroup) {
+        const prevVisible = transientGroup.visible
+        transientGroup.visible = false
+        try {
+          const result = this._renderer.render(scene.internalScene, this._camera)
+          if (outlineGroup) {
+            this._renderer.render(outlineGroup, this._camera)
+          }
+          return result
+        } finally {
+          transientGroup.visible = prevVisible
+        }
+      }
+      const result = this._renderer.render(scene.internalScene, this._camera)
+      if (outlineGroup) {
+        this._renderer.render(outlineGroup, this._camera)
+      }
+      return result
     } finally {
       this._renderer.autoClear = prevAutoClear
     }
@@ -1170,7 +1319,10 @@ export class AcTrLayoutView extends AcTrBaseView {
    *
    * @param modelSpaceLayout - Model-space layout whose scene graph is drawn in each viewport
    */
-  private drawViewports(modelSpaceLayout: AcTrLayout) {
+  private drawViewports(
+    modelSpaceLayout: AcTrLayout,
+    activeTransientGroup?: THREE.Object3D
+  ) {
     if (this._viewportViews.size > 0) {
       const scene = modelSpaceLayout.internalObject
       // Store autoClear flag value
@@ -1183,11 +1335,15 @@ export class AcTrLayoutView extends AcTrBaseView {
 
       const visibility = scene.visible
       scene.visible = true
+      const activeVpView = this.activeViewportView
       this._viewportViews.forEach(viewportView => {
         modelSpaceLayout.withViewportFrozenInsertsHidden(
           viewportView.viewport.frozenLayers,
           () => {
-            viewportView.render(scene)
+            viewportView.render(
+              scene,
+              viewportView === activeVpView ? activeTransientGroup : undefined
+            )
           }
         )
       })

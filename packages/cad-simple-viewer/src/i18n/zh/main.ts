@@ -97,6 +97,9 @@ export default {
   },
   message: {
     onLockedLayer: '個物件位於鎖定的圖層上。',
+    noActiveLayoutViewport: '目前配置中沒有可進入的模型視埠，請先建立視口 (MVIEW)。',
+    enteredViewportModelSpace: '已進入視埠模型空間（作圖與標註將寫入模型，雙擊外部或點「退回配置」可返回）。',
+    exitedToPaperSpace: '已退回配置圖紙空間。',
     fetchingDrawingFile: '正在載入圖面檔案...',
     exportingDxf: '正在匯出 DXF ...',
     savedDxf: '已儲存圖面檔案「{fileName}」。',

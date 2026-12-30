@@ -270,6 +270,24 @@
           <path d="m6 15 6-6 6 6" />
         </svg>
       </button>
+      <button
+        v-if="!isModelLayoutActive && (hasPaperViewports || isViewportModelActive)"
+        type="button"
+        class="ml-tablet-viewport-toggle"
+        :class="{ 'is-active': isViewportModelActive }"
+        data-testid="tablet-viewport-space-toggle"
+        @click="toggleViewportModelSpace"
+      >
+        <span class="ml-tablet-viewport-dot" aria-hidden="true" />
+        <span v-if="isViewportModelActive">
+          {{ t('main.tablet.viewportModelActive')
+          }}<template v-if="isViewportLocked">
+            ({{ t('main.tablet.viewportLockedShort') }})</template
+          >
+          · {{ t('main.tablet.exitViewport') }}
+        </span>
+        <span v-else>{{ t('main.tablet.enterViewport') }}</span>
+      </button>
     </div>
 
     <!-- Contextual selection pill: 1-tap Properties + 1-tap Deselect -->
@@ -417,6 +435,9 @@ const gestureToast = ref('')
 const selectionCount = ref(0)
 const hasTransientSelection = ref(false)
 const activeCommandCount = ref(0)
+const isViewportModelActive = ref(false)
+const isViewportLocked = ref(false)
+const hasPaperViewports = ref(false)
 const hasDomModalOpen = ref(false)
 const viewportWidth = ref(
   typeof window !== 'undefined' ? window.innerWidth : 1280
@@ -557,6 +578,28 @@ function createNewLayout() {
 function createLayoutViewport() {
   layoutMenuOpen.value = false
   run('mview')
+}
+
+function toggleViewportModelSpace() {
+  layoutMenuOpen.value = false
+  if (isViewportModelActive.value) {
+    run('pspace')
+  } else {
+    run('mspace')
+  }
+}
+
+function syncViewportSpaceState() {
+  try {
+    const view = AcApDocManager.instance.curView
+    isViewportModelActive.value = Boolean(view?.isModelSpaceViewportActive)
+    isViewportLocked.value = Boolean(view?.isActiveViewportLocked)
+    hasPaperViewports.value = Boolean(view?.hasPaperViewports)
+  } catch {
+    isViewportModelActive.value = false
+    isViewportLocked.value = false
+    hasPaperViewports.value = false
+  }
 }
 
 function findLayoutDictKey(
@@ -732,6 +775,7 @@ function onCommandWillStart() {
 function onCommandEnded() {
   activeCommandCount.value = Math.max(0, activeCommandCount.value - 1)
   syncSelection()
+  syncViewportSpaceState()
 }
 function bindSelection() {
   unbindSelection()
@@ -746,6 +790,7 @@ function bindSelection() {
     boundView = null
   }
   syncSelection()
+  syncViewportSpaceState()
 }
 function unbindSelection() {
   if (!boundView) return
@@ -758,6 +803,7 @@ function unbindSelection() {
 
 onMounted(() => {
   eventBus.on('tablet-gesture-feedback', onGestureFeedback)
+  eventBus.on('active-viewport-changed', syncViewportSpaceState)
   AcApDocManager.instance.events.documentActivated.addEventListener(
     bindSelection
   )
@@ -778,6 +824,7 @@ onMounted(() => {
 
 onUnmounted(() => {
   eventBus.off('tablet-gesture-feedback', onGestureFeedback)
+  eventBus.off('active-viewport-changed', syncViewportSpaceState)
   AcApDocManager.instance.events.documentActivated.removeEventListener(
     bindSelection
   )
@@ -965,6 +1012,47 @@ onUnmounted(() => {
   bottom: calc(12px + env(safe-area-inset-bottom, 0px));
   z-index: 34;
   pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.ml-tablet-viewport-toggle {
+  position: relative;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 12px;
+  border-radius: 16px;
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  background: rgba(22, 26, 36, 0.94);
+  color: #e2e8f0;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.28);
+  cursor: pointer;
+}
+
+.ml-tablet-viewport-toggle.is-active {
+  background: rgba(14, 116, 144, 0.95);
+  border-color: rgba(56, 189, 248, 0.72);
+  color: #f0f9ff;
+}
+
+.ml-tablet-viewport-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #94a3b8;
+}
+
+.ml-tablet-viewport-toggle.is-active .ml-tablet-viewport-dot {
+  background: #38bdf8;
+  box-shadow: 0 0 8px #38bdf8;
 }
 
 .ml-tablet-layout-backdrop {

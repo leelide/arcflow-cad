@@ -413,10 +413,87 @@ export class AcTrViewportView extends AcTrBaseView {
   }
 
   /**
+   * Pans the model-space view inside this viewport by a Paper Space delta.
+   */
+  panByPaperDelta(dxPaper: number, dyPaper: number): void {
+    const paperBox = this._viewport.box
+    const paperW = paperBox.max.x - paperBox.min.x
+    const paperH = paperBox.max.y - paperBox.min.y
+    if (paperW <= 0 || paperH <= 0) return
+    const modelW = this._viewport.viewWidth
+    const modelH = this._viewport.viewHeight
+    if (!Number.isFinite(modelW) || !Number.isFinite(modelH)) return
+    const center = this._viewport.viewCenter
+    center.x -= (dxPaper / paperW) * modelW
+    center.y -= (dyPaper / paperH) * modelH
+    this._viewport.viewCenter = center
+  }
+
+  /**
+   * Zooms the model-space view inside this viewport around a Paper Space point.
+   * `factor < 1` zooms in; `factor > 1` zooms out.
+   */
+  zoomAtPaperPoint(factor: number, paperPt: AcGePoint2dLike): void {
+    if (!Number.isFinite(factor) || factor <= 0) return
+    const paperBox = this._viewport.box
+    const paperW = paperBox.max.x - paperBox.min.x
+    const paperH = paperBox.max.y - paperBox.min.y
+    if (paperW <= 0 || paperH <= 0) return
+    const oldHeight = this._viewport.viewHeight
+    const oldWidth = this._viewport.viewWidth
+    if (!(oldHeight > 0) || !(oldWidth > 0)) return
+    const nextHeight = Math.min(1e9, Math.max(1e-4, oldHeight * factor))
+    const actualScale = nextHeight / oldHeight
+    const dcsOffsetX = ((paperPt.x - paperBox.min.x) / paperW - 0.5) * oldWidth
+    const dcsOffsetY =
+      ((paperPt.y - paperBox.min.y) / paperH - 0.5) * oldHeight
+    const center = this._viewport.viewCenter
+    center.x += dcsOffsetX * (1 - actualScale)
+    center.y += dcsOffsetY * (1 - actualScale)
+    this._viewport.viewCenter = center
+    this._viewport.viewHeight = nextHeight
+  }
+
+  /**
+   * Frames a Model Space WCS bounding box inside this viewport's camera.
+   */
+  zoomToModelBox(modelBox: AcGeBox2d, margin: number = 1.05): void {
+    if (modelBox.isEmpty()) return
+    const paperBox = this._viewport.box
+    const paperW = paperBox.max.x - paperBox.min.x
+    const paperH = paperBox.max.y - paperBox.min.y
+    if (paperW <= 0 || paperH <= 0) return
+    const cx = (modelBox.min.x + modelBox.max.x) / 2
+    const cy = (modelBox.min.y + modelBox.max.y) / 2
+    const target = this._viewport.viewTarget
+    let relX = cx - (target?.x ?? 0)
+    let relY = cy - (target?.y ?? 0)
+    const twist = this._viewport.viewTwistAngle
+    if (Number.isFinite(twist) && twist !== 0) {
+      const cos = Math.cos(-twist)
+      const sin = Math.sin(-twist)
+      const rx = relX * cos - relY * sin
+      const ry = relX * sin + relY * cos
+      relX = rx
+      relY = ry
+    }
+    const center = this._viewport.viewCenter
+    center.x = relX
+    center.y = relY
+    this._viewport.viewCenter = center
+    const boxW = Math.max(modelBox.max.x - modelBox.min.x, 1e-4)
+    const boxH = Math.max(modelBox.max.y - modelBox.min.y, 1e-4)
+    const aspect = paperW / paperH
+    const safeMargin = Number.isFinite(margin) && margin > 0 ? margin : 1.05
+    this._viewport.viewHeight = Math.max(boxH, boxW / aspect) * safeMargin
+  }
+
+  /**
    * Render the specified scene in this viewport view
    * @param scene Input the scene to render
+   * @param transientOverlay Optional Model-Space transient group to render clipped to this viewport
    */
-  render(scene: THREE.Object3D) {
+  render(scene: THREE.Object3D, transientOverlay?: THREE.Object3D) {
     const pass = this.computeOnscreenPass()
     if (!pass) return
 
@@ -438,6 +515,15 @@ export class AcTrViewportView extends AcTrBaseView {
           this._renderer.render(scene, this._camera)
         })
       })
+      if (transientOverlay && transientOverlay.children.length > 0) {
+        const prevVisible = transientOverlay.visible
+        transientOverlay.visible = true
+        try {
+          this._renderer.render(transientOverlay, this._camera)
+        } finally {
+          transientOverlay.visible = prevVisible
+        }
+      }
     } finally {
       this._renderer.setScissorTest(false)
     }

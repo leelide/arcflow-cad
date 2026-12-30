@@ -125,6 +125,12 @@ export type AcEdEvents = {
   'tablet-gesture-feedback': {
     action: 'undo' | 'redo' | 'zoomExtents' | 'delete'
   }
+  /** Emitted when entering or exiting an active paper-space viewport (MSPACE/PSPACE) */
+  'active-viewport-changed': {
+    viewportId: string | null
+    isModelSpaceActive: boolean
+    isLocked: boolean
+  }
 }
 
 /**
