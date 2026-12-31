@@ -1,0 +1,8 @@
+{
+  "name": "arcflow-tauri",
+  "private": true,
+  "version": "0.1.0",
+  "scripts": {
+    "tauri": "tauri"
+  }
+}
