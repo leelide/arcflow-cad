@@ -1,6 +1,7 @@
 import 'element-plus/dist/index.css'
 
 import { i18n } from '@mlightcad/cad-editor/locale'
+import { acapIsNativeHost } from '@mlightcad/cad-simple-viewer'
 import { acedApplyUiTheme } from '@mlightcad/cad-simple-viewer/file-open-panel'
 import ElementPlus from 'element-plus'
 import { createApp } from 'vue'
@@ -35,6 +36,7 @@ initApp()
 
 if (
   import.meta.env.PROD &&
+  !acapIsNativeHost() &&
   typeof navigator !== 'undefined' &&
   'serviceWorker' in navigator
 ) {

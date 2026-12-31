@@ -1,4 +1,8 @@
-import { AcApDocManager } from '../../app/index.js'
+import {
+  AcApDocManager,
+  acapIsNativeHost,
+  acapTrySaveNativeCadFile
+} from '../../app/index.js'
 import { eventBus } from '../../editor/index.js'
 import { AcApI18n } from '../../i18n/index.js'
 
@@ -7,16 +11,70 @@ import { AcApI18n } from '../../i18n/index.js'
  */
 export class AcApDxfConvertor {
   /**
-   * Exports the current drawing database to a DXF file and downloads it.
+   * Exports the current drawing database to a DXF file and downloads it via
+   * browser download (or delegates to the async native save dialog when called
+   * via {@link convertAsync}).
    *
-   * @returns The downloaded DXF filename
+   * @returns The exported DXF filename
    */
   convert(): string {
+    const { dxfContent, fileName } = this.serializeCurrentDrawing()
+    if (acapIsNativeHost()) {
+      void this.saveInBackground(dxfContent, fileName)
+      return fileName
+    }
+    this.createFileAndDownloadIt(dxfContent, fileName)
+    this.emitSavedNotification(fileName)
+    return fileName
+  }
+
+  /**
+   * Exports the current drawing database to a DXF file, preferring the Tauri
+   * native save dialog when running inside the desktop/mobile shell.
+   *
+   * @returns The saved DXF filename (or empty string if user cancelled)
+   */
+  async convertAsync(): Promise<string> {
+    const { dxfContent, fileName } = this.serializeCurrentDrawing()
+    const nativeResult = await acapTrySaveNativeCadFile(fileName, dxfContent)
+    if (nativeResult.handled) {
+      if (nativeResult.saved) {
+        this.emitSavedNotification(fileName)
+        return fileName
+      }
+      return ''
+    }
+    this.createFileAndDownloadIt(dxfContent, fileName)
+    this.emitSavedNotification(fileName)
+    return fileName
+  }
+
+  private async saveInBackground(
+    dxfContent: string | Uint8Array,
+    fileName: string
+  ) {
+    const nativeResult = await acapTrySaveNativeCadFile(fileName, dxfContent)
+    if (nativeResult.handled) {
+      if (nativeResult.saved) {
+        this.emitSavedNotification(fileName)
+      }
+      return
+    }
+    this.createFileAndDownloadIt(dxfContent, fileName)
+    this.emitSavedNotification(fileName)
+  }
+
+  private serializeCurrentDrawing() {
     const document = AcApDocManager.instance.curDocument
     const dxfContent = document.database.dxfOut(undefined, 6)
     const baseName = this.getBaseName(document.fileName || document.docTitle)
-    const fileName = `${baseName}.dxf`
-    this.createFileAndDownloadIt(dxfContent, fileName)
+    return {
+      dxfContent,
+      fileName: `${baseName}.dxf`
+    }
+  }
+
+  private emitSavedNotification(fileName: string) {
     eventBus.emit('document-saved', { fileName })
     const template = AcApI18n.t('main.message.savedDxf', {
       fallback: 'Saved drawing file "{fileName}".'
@@ -25,7 +83,6 @@ export class AcApDxfConvertor {
       message: template.replace('{fileName}', fileName),
       type: 'success'
     })
-    return fileName
   }
 
   private createFileAndDownloadIt(

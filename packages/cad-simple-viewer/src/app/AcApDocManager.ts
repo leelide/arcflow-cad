@@ -191,6 +191,10 @@ import { AcApDocument } from './AcApDocument.js'
 import { AcApFontLoader } from './AcApFontLoader.js'
 import { acapHealModelLayoutLink } from './acapHealModelLayoutLink.js'
 import {
+  acapInspectDxfBytes,
+  acapIsNativeHost
+} from './AcApNativeBridge.js'
+import {
   AcApOpenDatabaseOptions,
   AcApOpenViewMode
 } from './AcApOpenDatabaseOptions.js'
@@ -1889,6 +1893,18 @@ export class AcApDocManager {
       if (pending && this.isOpenCancelled(pending)) {
         this.releaseOpenTextHold()
         return false
+      }
+      if (acapIsNativeHost() && fileName.toLowerCase().endsWith('.dxf')) {
+        void acapInspectDxfBytes(content).then(summary => {
+          if (summary) {
+            log.info(
+              `[ArcFlow Rust DXF] ${fileName}: ${summary.entityCount} entities ` +
+                `(model=${summary.modelSpaceEntityCount}, paper=${summary.paperSpaceEntityCount}, ` +
+                `viewports=${summary.viewportCount}, layers=${summary.layers.length}) ` +
+                `scanned in ${summary.parseMs.toFixed(1)} ms`
+            )
+          }
+        })
       }
       const isSuccess = await doc.openDocument(fileName, content, options)
       if (pending && this.isOpenCancelled(pending)) {

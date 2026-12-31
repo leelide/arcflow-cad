@@ -641,6 +641,19 @@ function createNew() {
 }
 
 async function browseLocal() {
+  if (typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window) {
+    const { acapTryPickNativeCadFile } =
+      await import('@mlightcad/cad-simple-viewer')
+    const nativePick = await acapTryPickNativeCadFile()
+    if (nativePick.handled) {
+      if (nativePick.file?.content) {
+        const file = new File([nativePick.file.content], nativePick.file.name)
+        await openLocalFile(file)
+      }
+      return
+    }
+  }
+
   if (supportsFileSystemAccess) {
     const picker = (
       window as Window & { showOpenFilePicker?: ShowOpenFilePicker }

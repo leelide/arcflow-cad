@@ -1,0 +1,162 @@
+name: Hybrid Rust & Tauri CI
+
+on:
+  push:
+    branches:
+      - main
+    tags:
+      - 'v*'
+    paths:
+      - 'rust/**'
+      - 'apps/arcflow-tauri/**'
+      - 'packages/cad-simple-viewer/src/app/AcApNativeBridge.ts'
+      - '.github/workflows/rust-hybrid-ci.yml'
+  pull_request:
+    paths:
+      - 'rust/**'
+      - 'apps/arcflow-tauri/**'
+      - 'packages/cad-simple-viewer/src/app/AcApNativeBridge.ts'
+      - '.github/workflows/rust-hybrid-ci.yml'
+  workflow_dispatch:
+    inputs:
+      build_android_apk:
+        description: 'Build Tauri 2 Android APK (aarch64 debug-signed)'
+        type: boolean
+        default: true
+
+jobs:
+  rust-hybrid-check:
+    name: Rust Core & Tauri Host Tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.33.4
+          cache: true
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Install workspace dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build web frontend dist for Tauri asset embedding
+        env:
+          NODE_OPTIONS: --max-old-space-size=4096
+        run: pnpm nx run @mlightcad/cad-editor-demo:build
+
+      - name: Install Linux Tauri system libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            libwebkit2gtk-4.1-dev \
+            build-essential \
+            curl \
+            wget \
+            file \
+            libxdo-dev \
+            libssl-dev \
+            libayatana-appindicator3-dev \
+            librsvg2-dev \
+            libgtk-3-dev \
+            patchelf
+
+      - name: Setup Rust stable
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Cargo artifacts
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: |
+            rust/arcflow-core -> target
+            apps/arcflow-tauri/src-tauri -> target
+
+      - name: Run arcflow-core unit tests
+        run: cargo test --manifest-path rust/arcflow-core/Cargo.toml --all-targets
+
+      - name: Run arcflow-tauri unit tests
+        run: cargo test --manifest-path apps/arcflow-tauri/src-tauri/Cargo.toml --all-targets
+
+  android-apk:
+    name: Build Tauri 2 Android APK
+    needs: rust-hybrid-check
+    if: >-
+      (github.event_name == 'workflow_dispatch' && inputs.build_android_apk) ||
+      startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.33.4
+          cache: true
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Setup Android NDK
+        uses: nttld/setup-ndk@v1
+        with:
+          ndk-version: r26b
+          add-to-path: true
+
+      - name: Export NDK_HOME for Tauri CLI
+        run: |
+          echo "NDK_HOME=${ANDROID_NDK_HOME}" >> "$GITHUB_ENV"
+          echo "ANDROID_NDK_ROOT=${ANDROID_NDK_HOME}" >> "$GITHUB_ENV"
+
+      - name: Setup Rust stable + Android target
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android
+
+      - name: Cache Cargo artifacts
+        uses: Swatinem/rust-cache@v2
+        with:
+          prefix-key: android-apk
+          workspaces: |
+            rust/arcflow-core -> target
+            apps/arcflow-tauri/src-tauri -> target
+
+      - name: Install workspace dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build web frontend dist
+        env:
+          NODE_OPTIONS: --max-old-space-size=4096
+        run: pnpm nx run @mlightcad/cad-editor-demo:build
+
+      - name: Generate Android icons and initialize Tauri Android project
+        working-directory: apps/arcflow-tauri
+        run: |
+          npx --yes @tauri-apps/cli@^2 icon ../../packages/cad-editor-demo/public/icon-512.png
+          npx --yes @tauri-apps/cli@^2 android init --ci --skip-targets-install
+
+      - name: Build Android APK (aarch64 debug-signed)
+        working-directory: apps/arcflow-tauri
+        run: npx --yes @tauri-apps/cli@^2 android build --apk --debug --target aarch64
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: arcflow-cad-android-apk
+          path: apps/arcflow-tauri/src-tauri/gen/android/app/build/outputs/apk/**/*.apk
+          if-no-files-found: error

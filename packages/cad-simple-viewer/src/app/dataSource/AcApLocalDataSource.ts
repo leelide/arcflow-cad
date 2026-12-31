@@ -1,5 +1,6 @@
 import { log } from '@mlightcad/data-model'
 
+import { acapTryPickNativeCadFile } from '../AcApNativeBridge.js'
 import type {
   AcApDataSource,
   AcApDataSourceAuthState,
@@ -47,6 +48,11 @@ const ensureFileInput = (): HTMLInputElement => {
  * @returns Chosen file, or `null` when the user cancels or the type is unsupported
  */
 export async function acapPickLocalCadFile(): Promise<AcApDataSourceFile | null> {
+  const nativePick = await acapTryPickNativeCadFile()
+  if (nativePick.handled) {
+    return nativePick.file
+  }
+
   const input = ensureFileInput()
   return new Promise(resolve => {
     const onChange = async () => {

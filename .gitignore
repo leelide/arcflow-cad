@@ -68,3 +68,8 @@ Thumbs.db
 
 # Local OLE/EMF investigation dumps
 .tmp-dump/
+
+# Rust & Tauri 2 generated artifacts
+target/
+apps/arcflow-tauri/src-tauri/gen/
+
