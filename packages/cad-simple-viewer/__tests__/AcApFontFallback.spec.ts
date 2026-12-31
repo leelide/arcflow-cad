@@ -9,6 +9,8 @@ describe('CJK font auto-fallback settings', () => {
     expect(settings.fontMapping['宋体']).toBe('simsun')
     expect(settings.fontMapping['楷體']).toBe('simkai')
     expect(settings.fontMapping['微軟正黑體']).toBe('msyh')
+    expect(settings.fontMapping['msjh']).toBe('msyh')
+    expect(settings.fontMapping['Microsoft JhengHei Bold']).toBe('msyh')
     expect(settings.fontMapping['chineset']).toBe('chineset')
   })
 

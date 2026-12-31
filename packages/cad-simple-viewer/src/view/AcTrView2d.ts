@@ -512,8 +512,18 @@ export class AcTrView2d extends AcEdBaseView {
   }> = []
   /** Currently executing deferred geometry runners. */
   private _deferredGeometryActive = 0
+  /** Start timestamp of the active synchronous deferred-pump slice (ms). */
+  private _deferredPumpSliceStartedAt = 0
+  /** Pending macrotask yield timer for deferred geometry pumping. */
+  private _deferredPumpYieldTimer: ReturnType<typeof setTimeout> | null = null
   /** See {@link holdDeferredGeometry}. */
   private _holdDeferredGeometry = false
+  /**
+   * True when at least one requested font reported missing during the active
+   * open so a slightly delayed fontLoaded event (< 1000ms idle) still
+   * triggers one glyph rebuild instead of leaving '?' placeholders.
+   */
+  private _hadMissedFontDuringOpen = false
   /**
    * Debounced glyph rebuild after {@link FontManager.events.fontLoaded} so a
    * burst of lazy face loads (simsun + malgun, etc.) triggers one redraw pass.
@@ -855,6 +865,7 @@ export class AcTrView2d extends AcEdBaseView {
     const fontMapping = AcApSettingManager.instance.fontMapping
     this._renderer.setFontMapping(fontMapping)
     this._onFontNotFound = args => {
+      this._hadMissedFontDuringOpen = true
       eventBus.emit('font-not-found', {
         fontName: args.fontName,
         count: args.count ?? 0
@@ -6769,7 +6780,10 @@ export class AcTrView2d extends AcEdBaseView {
     // Skip redrawing for unused background preset faces, UNLESS the drawing
     // currently has missed fonts waiting on a CJK fallback (e.g. `simsun` /
     // `chineset` / `gbcbig`) that just finished loading.
-    if (fontName && Object.keys(this._renderer.missedFonts).length === 0) {
+    const hadMissedFont =
+      this._hadMissedFontDuringOpen ||
+      Object.keys(this._renderer.missedFonts).length > 0
+    if (fontName && !hadMissedFont) {
       const defaults = FontManager.instance.defaultFonts
       const normalized = fontName.toLowerCase()
       if (
@@ -6799,8 +6813,13 @@ export class AcTrView2d extends AcEdBaseView {
     const msSinceIdle = performance.now() - this._entityProcessingIdleAt
     // Open-time text awaits its fonts, then this debounced callback runs.
     // Regen here only flashes the loading spinner again after
-    // "Rendering drawing ..." has already hidden (progressive rendering on).
+    // "Rendering drawing ..." has already hidden (progressive rendering on),
+    // EXCEPT when a font that previously reported missing finally finished
+    // arriving in this open cycle.
+    const shouldRegenForMissedFont =
+      !this.isProcessingEntities && this._hadMissedFontDuringOpen
     if (
+      !shouldRegenForMissedFont &&
       !shouldRegenDatabaseAfterFontLoad(
         this.isProcessingEntities,
         0,
@@ -6814,6 +6833,7 @@ export class AcTrView2d extends AcEdBaseView {
     if (!db) {
       return
     }
+    this._hadMissedFontDuringOpen = false
     this.clearForRegen()
     db.regen()
   }
@@ -6902,16 +6922,36 @@ export class AcTrView2d extends AcEdBaseView {
 
   /**
    * Starts queued deferred geometry jobs up to
-   * {@link DEFERRED_GEOMETRY_CONCURRENCY}.
+   * {@link DEFERRED_GEOMETRY_CONCURRENCY}, yielding cooperatively between
+   * slices so main-thread OpenType shaping never starves tablet touch/paint.
    */
   private pumpDeferredGeometryQueue(): void {
-    if (this._holdDeferredGeometry) {
+    if (this._holdDeferredGeometry || this._deferredPumpYieldTimer != null) {
       return
     }
+    if (this._deferredPumpSliceStartedAt === 0) {
+      this._deferredPumpSliceStartedAt = performance.now()
+    }
+    const sliceBudgetMs =
+      acedIsHandheldDevice() || acedIsMobileOrPadUi() ? 16 : 24
     while (
       this._deferredGeometryActive < AcTrView2d.DEFERRED_GEOMETRY_CONCURRENCY &&
       this._deferredGeometryQueue.length > 0
     ) {
+      if (
+        this._cooperativeYield &&
+        performance.now() - this._deferredPumpSliceStartedAt >= sliceBudgetMs
+      ) {
+        const epoch = this._convertEpoch
+        this._deferredPumpSliceStartedAt = 0
+        this._deferredPumpYieldTimer = setTimeout(() => {
+          this._deferredPumpYieldTimer = null
+          if (epoch === this._convertEpoch) {
+            this.pumpDeferredGeometryQueue()
+          }
+        }, 0)
+        return
+      }
       const job = this._deferredGeometryQueue.shift()!
       if (job.epoch !== this._convertEpoch) {
         this._pendingGeometryJobs = Math.max(0, this._pendingGeometryJobs - 1)
@@ -6953,6 +6993,7 @@ export class AcTrView2d extends AcEdBaseView {
               this._pendingGeometryJobs - 1
             )
             if (this._pendingGeometryJobs === 0) {
+              this._deferredPumpSliceStartedAt = 0
               this._isDirty = true
             }
             this.stampEntityProcessingIdle()
@@ -6960,11 +7001,19 @@ export class AcTrView2d extends AcEdBaseView {
           this.pumpDeferredGeometryQueue()
         })
     }
+    if (this._deferredGeometryQueue.length === 0) {
+      this._deferredPumpSliceStartedAt = 0
+    }
   }
 
   /** Drops queued deferred geometry and resets counters for a new epoch. */
   private resetDeferredGeometryQueue(): void {
     this._deferredGeometryQueue.length = 0
+    if (this._deferredPumpYieldTimer != null) {
+      clearTimeout(this._deferredPumpYieldTimer)
+      this._deferredPumpYieldTimer = null
+    }
+    this._deferredPumpSliceStartedAt = 0
     // Keep `_deferredGeometryActive`: in-flight runners still own concurrency
     // slots until their `finally` runs. Zeroing here lets pump over-schedule
     // when those completions decrement the counter afterward.
@@ -6972,6 +7021,7 @@ export class AcTrView2d extends AcEdBaseView {
     // Abort/clear/session swap drop the queue; also clear the hold so a
     // missed DocManager release cannot leave later jobs stuck forever.
     this._holdDeferredGeometry = false
+    this._hadMissedFontDuringOpen = false
     this._textStyleFontPreloadPromise = null
     this._textStyleFontPreloadEpoch = -1
     this._deferredFontsReady = null

@@ -706,6 +706,8 @@ export class AcTrMTextRenderer {
     name: string | undefined
   ): string | undefined {
     if (!name) return name
+    const decoded = decodeMTextUnicodeEscapes(name).trim()
+    if (!decoded) return name
     const lookup = (candidate: string): string | undefined => {
       const direct = this._fontMapping[candidate]
       if (direct) return direct
@@ -715,15 +717,30 @@ export class AcTrMTextRenderer {
       const normalized = normalizeRendererFontKey(candidate)
       return normalized ? this._fontMappingLower.get(normalized) : undefined
     }
-    const matched = lookup(name)
+    const baseName = stripFontDirectoryPrefix(decoded)
+    const matched = lookup(baseName) ?? lookup(decoded)
     if (matched) return matched
     // AutoCAD vertical text styles/tags prepend `@` (e.g. `@新細明體`, `@SimSun`).
-    if (name.startsWith('@') && name.length > 1) {
-      const stripped = name.slice(1).trim()
-      const withoutAt = lookup(stripped)
+    const withoutVerticalAt =
+      baseName.startsWith('@') && baseName.length > 1
+        ? baseName.slice(1).trim()
+        : baseName
+    if (withoutVerticalAt !== baseName) {
+      const withoutAt = lookup(withoutVerticalAt)
       if (withoutAt) return withoutAt
     }
-    return name
+    // Strip common weight/style qualifiers (e.g. `Microsoft JhengHei Bold`).
+    const withoutStyleSuffix = withoutVerticalAt
+      .replace(
+        /(?:[\s_-]+(?:bold|italic|light|regular|medium|semibold|semilight|ui|mt|normal))+$/i,
+        ''
+      )
+      .trim()
+    if (withoutStyleSuffix && withoutStyleSuffix !== withoutVerticalAt) {
+      const suffixMatched = lookup(withoutStyleSuffix)
+      if (suffixMatched) return suffixMatched
+    }
+    return decoded
   }
 
   private applyFontMappingToStyle(textStyle: TextStyle): TextStyle {
@@ -752,7 +769,7 @@ export class AcTrMTextRenderer {
       return mtextContent
     }
     const replaced = mtextContent.text.replace(
-      /\\([fF])([^|;\\}]+)(?=[|;])/g,
+      /\\([fF])([^|;}]+)(?=[|;}])/g,
       (_match, code: string, face: string) => {
         const mapped = face
           .split(',')
@@ -1016,9 +1033,25 @@ export class AcTrMTextRenderer {
   }
 }
 
+function decodeMTextUnicodeEscapes(value: string): string {
+  if (!value.includes('\\U+') && !value.includes('\\u+')) {
+    return value
+  }
+  return value.replace(/\\[uU]\+([0-9A-Fa-f]{4})/g, (_m, hex: string) =>
+    String.fromCharCode(parseInt(hex, 16))
+  )
+}
+
+function stripFontDirectoryPrefix(fontName: string): string {
+  const slash = Math.max(fontName.lastIndexOf('/'), fontName.lastIndexOf('\\'))
+  return slash >= 0 && slash + 1 < fontName.length
+    ? fontName.slice(slash + 1).trim()
+    : fontName
+}
+
 function normalizeRendererFontKey(fontName: string): string {
   if (fontName == null) return ''
-  let name = String(fontName).trim()
+  let name = stripFontDirectoryPrefix(String(fontName).trim())
   if (!name) return ''
   const dotIndex = name.lastIndexOf('.')
   if (

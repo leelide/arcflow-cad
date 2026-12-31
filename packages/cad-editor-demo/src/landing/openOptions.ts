@@ -56,6 +56,14 @@ const ACCESS_MODES = new Set<number>([
   AcEdOpenMode.Write
 ])
 
+function isCoarsePointerDevice(): boolean {
+  if (typeof window === 'undefined') return false
+  return (
+    window.matchMedia?.('(pointer: coarse)').matches === true ||
+    (typeof navigator !== 'undefined' && navigator.maxTouchPoints > 1)
+  )
+}
+
 export function defaultOpenPreferences(): OpenPreferences {
   return {
     mode: AcEdOpenMode.Write,
@@ -63,7 +71,7 @@ export function defaultOpenPreferences(): OpenPreferences {
     circleSides: ACDB_DRAW_CIRCLE_SIDES_DRAFT,
     useMainThreadDraw: true,
     drawNoPlotLayers: false,
-    progressiveRendering: false,
+    progressiveRendering: isCoarsePointerDevice(),
     paperSpaceBackground: ACGI_PAPER_SPACE_BACKGROUND,
     disableExport: false,
     theme: 'dark'

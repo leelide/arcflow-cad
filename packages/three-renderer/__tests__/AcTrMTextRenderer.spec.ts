@@ -280,4 +280,45 @@ describe('AcTrMTextRenderer', () => {
     expect(payload.text).toBe('{\\fsimsun|b0;縱向}{\\Fsimplex,hztxt|c134;工程}')
     expect(style.font).toBe('simsun')
   })
+
+  it('decodes Unicode escapes, directory prefixes, and style weights inside inline \\f and style fonts', async () => {
+    const mockAsyncRenderMText = jest.fn(
+      async (
+        _payload: { text: string },
+        _style: { font: string; extendedFont?: string }
+      ) => ({}) as never
+    )
+    mockRendererInstances.length = 0
+    const renderer = AcTrMTextRenderer.getInstance()
+    renderer.initialize('./assets/mtext-renderer-worker.js')
+    ;(
+      mockRendererInstances[0] as unknown as {
+        asyncRenderMText: jest.Mock
+      }
+    ).asyncRenderMText = mockAsyncRenderMText
+
+    renderer.setFontMapping({
+      微軟正黑體: 'msyh',
+      'Microsoft JhengHei': 'msyh',
+      msjh: 'msyh'
+    })
+
+    await renderer.asyncRenderMText(
+      {
+        text: '{\\f\\U+5FAE\\U+8EDF\\U+6B63\\U+9ED1\\U+9AD4|b0|i0|c136;標註}{\\fC:\\Windows\\Fonts\\msjh.ttc|b1;詳圖}{\\fMicrosoft JhengHei Bold|c136;大標題}'
+      } as never,
+      {
+        font: 'Microsoft JhengHei Light',
+        bigFont: '',
+        extendedFont: '微軟正黑體 Bold'
+      } as never
+    )
+
+    const [payload, style] = mockAsyncRenderMText.mock.calls[0]
+    expect(payload.text).toBe(
+      '{\\fmsyh|b0|i0|c136;標註}{\\fmsyh|b1;詳圖}{\\fmsyh|c136;大標題}'
+    )
+    expect(style.font).toBe('msyh')
+    expect(style.extendedFont).toBe('msyh')
+  })
 })

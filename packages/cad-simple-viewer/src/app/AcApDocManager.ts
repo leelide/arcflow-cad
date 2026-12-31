@@ -780,6 +780,10 @@ export class AcApDocManager {
       AcTrMTextRenderer.getInstance().setRenderMode('worker')
     }
     FontManager.instance.setDefaultFonts(acapBuildDefaultFallbackChain())
+    FontManager.instance.setFontMapping(AcApSettingManager.instance.fontMapping)
+    AcTrMTextRenderer.getInstance().setFontMapping(
+      AcApSettingManager.instance.fontMapping
+    )
     FontManager.instance.lazyFontLoading = true
     FontManager.instance.awaitFontsBeforeDraw = true
     void AcTrMTextRenderer.getInstance().setLazyFontLoading(true)
@@ -1701,6 +1705,12 @@ export class AcApDocManager {
     const mtextRenderer = AcTrMTextRenderer.getInstance()
     const parseSite =
       mtextRenderer.getRenderMode() === 'worker' ? 'worker' : 'main'
+    // Clear transient request failures from earlier mobile/CDN timeouts so
+    // re-opening or new opens can retry fonts cleanly.
+    const fontMgrState = FontManager.instance as unknown as {
+      fontRequestFailed?: Set<string>
+    }
+    fontMgrState.fontRequestFailed?.clear()
     // Keep in sync with installFontFileLoadTimeout / text-style preload race.
     const timeoutMs = 30_000
     let timedOut = false
