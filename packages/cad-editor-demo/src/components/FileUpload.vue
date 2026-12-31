@@ -382,9 +382,11 @@ import {
   acapClearDraft,
   AcApDataSourceManager,
   type AcApDraftRecord,
+  acapIsNativeHost,
   acapLoadLatestDraft,
   type AcApLocale,
   AcApSettingManager,
+  acapTryPickNativeCadFile,
   type AcApUiMode,
   type AcEdUiTheme,
   AcUiFileOpenLanding,
@@ -641,11 +643,13 @@ function createNew() {
 }
 
 async function browseLocal() {
-  if (typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window) {
-    const { acapTryPickNativeCadFile } =
-      await import('@mlightcad/cad-simple-viewer')
+  if (acapIsNativeHost()) {
     const nativePick = await acapTryPickNativeCadFile()
     if (nativePick.handled) {
+      if (nativePick.error) {
+        window.alert(`無法開啟圖檔：${nativePick.error}`)
+        return
+      }
       if (nativePick.file?.content) {
         const file = new File([nativePick.file.content], nativePick.file.name)
         await openLocalFile(file)

@@ -28,6 +28,11 @@ export {
   type AcApOpenDatabaseOptions
 } from './app/AcApOpenDatabaseOptions.js'
 export {
+  acapIsNativeHost,
+  acapTryPickNativeCadFile,
+  type ArcFlowNativePickResult
+} from './app/AcApNativeBridge.js'
+export {
   AcApSettingManager,
   type AcApUiMode
 } from './app/AcApSettingManager.js'

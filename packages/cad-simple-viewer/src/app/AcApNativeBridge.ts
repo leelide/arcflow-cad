@@ -59,6 +59,8 @@ export interface ArcFlowNativePickResult {
   /** Whether a native host handled the pick attempt (`false` in plain browsers). */
   handled: boolean
   file: AcApDataSourceFile | null
+  /** Human-readable error message when a native pick/read attempt failed. */
+  error?: string
 }
 
 export interface ArcFlowNativeSaveResult {
@@ -162,6 +164,37 @@ export async function acapInspectDxfBytes(
   }
 }
 
+function ensureSupportedCadFilename(
+  rawName: string,
+  buffer: ArrayBuffer
+): string {
+  const trimmed = rawName.trim() || 'drawing'
+  if (/\.(dxf|dwg|svg)$/i.test(trimmed)) {
+    return trimmed
+  }
+  const head = new Uint8Array(buffer, 0, Math.min(buffer.byteLength, 256))
+  const text = new TextDecoder('utf-8', { fatal: false }).decode(head)
+  if (text.startsWith('AC10')) {
+    return `${trimmed}.dwg`
+  }
+  const trimmedStart = text.replace(/^\uFEFF/, '').trimStart().toLowerCase()
+  if (trimmedStart.startsWith('<svg') || trimmedStart.startsWith('<?xml')) {
+    return `${trimmed}.svg`
+  }
+  return `${trimmed}.dxf`
+}
+
+function extractNameFromUri(rawUri: string): string {
+  try {
+    const decoded = decodeURIComponent(rawUri)
+    const segments = decoded.split(/[/\\:]+/).filter(Boolean)
+    return segments[segments.length - 1] || 'drawing'
+  } catch {
+    const segments = rawUri.split(/[/\\:]+/).filter(Boolean)
+    return segments[segments.length - 1] || 'drawing'
+  }
+}
+
 /**
  * Attempts to open a CAD drawing using Tauri's native file picker and FS plugin.
  */
@@ -172,7 +205,35 @@ export async function acapTryPickNativeCadFile(): Promise<ArcFlowNativePickResul
   }
 
   try {
-    const meta = await invoke<NativePickedFileMeta | null>('arcflow_pick_cad_file')
+    let meta: NativePickedFileMeta | null = null
+    try {
+      meta = await invoke<NativePickedFileMeta | null>('arcflow_pick_cad_file')
+    } catch (primaryErr) {
+      log.warn(
+        '[ArcFlowNativeBridge] arcflow_pick_cad_file failed, retrying plugin:dialog|open:',
+        primaryErr
+      )
+      const fallbackResult = await invoke<string | { path?: string } | null>(
+        'plugin:dialog|open',
+        {
+          options: {
+            multiple: false,
+            directory: false
+          }
+        }
+      )
+      const fallbackUri =
+        typeof fallbackResult === 'string'
+          ? fallbackResult
+          : fallbackResult?.path ?? null
+      if (fallbackUri) {
+        meta = {
+          name: extractNameFromUri(fallbackUri),
+          uri: fallbackUri
+        }
+      }
+    }
+
     if (!meta) {
       return { handled: true, file: null }
     }
@@ -180,16 +241,21 @@ export async function acapTryPickNativeCadFile(): Promise<ArcFlowNativePickResul
       'arcflow_read_cad_file',
       { uri: meta.uri }
     )
+    const buffer = toExactArrayBuffer(raw)
     return {
       handled: true,
       file: {
-        name: meta.name,
-        content: toExactArrayBuffer(raw)
+        name: ensureSupportedCadFilename(meta.name, buffer),
+        content: buffer
       }
     }
   } catch (error) {
-    log.warn('[ArcFlowNativeBridge] Native file pick failed, falling back to browser picker:', error)
-    return { handled: false, file: null }
+    log.error('[ArcFlowNativeBridge] Native file pick/read failed:', error)
+    return {
+      handled: true,
+      file: null,
+      error: error instanceof Error ? error.message : String(error)
+    }
   }
 }
 

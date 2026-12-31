@@ -1,4 +1,8 @@
 import {
+  acapIsNativeHost,
+  acapTryPickNativeCadFile
+} from '../app/AcApNativeBridge.js'
+import {
   acapBuildDataSourceMenu,
   type AcApDataSourceMenuItem
 } from '../app/dataSource/acapBuildDataSourceMenu.js'
@@ -244,11 +248,11 @@ export class AcUiFileOpenPanel {
     }
     this.dropzone.appendChild(dropTitle)
     this.dropzone.appendChild(tags)
-    this.dropzone.addEventListener('click', () => this.fileInput.click())
+    this.dropzone.addEventListener('click', () => this.triggerLocalFilePicker())
     this.dropzone.addEventListener('keydown', e => {
       if (e.key === 'Enter' || e.key === ' ') {
         e.preventDefault()
-        this.fileInput.click()
+        this.triggerLocalFilePicker()
       }
     })
     this.dropzone.addEventListener('dragenter', e => this.onDrag(e, true))
@@ -740,6 +744,26 @@ export class AcUiFileOpenPanel {
   private isSupportedFileName(name: string): boolean {
     const lower = name.toLowerCase()
     return SUPPORTED_EXTENSIONS.some(ext => lower.endsWith(ext))
+  }
+
+  private triggerLocalFilePicker(): void {
+    if (acapIsNativeHost()) {
+      void acapTryPickNativeCadFile().then(result => {
+        if (result.handled) {
+          if (result.error) {
+            window.alert(`無法開啟圖檔：${result.error}`)
+            return
+          }
+          if (result.file?.content && this.isSupportedFileName(result.file.name)) {
+            this.emitLocal(new File([result.file.content], result.file.name))
+          }
+          return
+        }
+        this.fileInput.click()
+      })
+      return
+    }
+    this.fileInput.click()
   }
 
   private emitLocal(file: File): void {

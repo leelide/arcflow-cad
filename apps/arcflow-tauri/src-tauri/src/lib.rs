@@ -61,12 +61,14 @@ async fn arcflow_inspect_dxf_bytes(request: Request<'_>) -> Result<DxfInspection
 #[tauri::command]
 async fn arcflow_pick_cad_file(app: AppHandle) -> Result<Option<PickedCadFileMeta>, String> {
     let (tx, rx) = oneshot::channel();
-    let mut builder = app.dialog().file().set_title("Open CAD Drawing");
+    let mut builder = app.dialog().file();
 
     // Android's SAF document picker greys out `.dxf`/`.dwg` when unknown extension filters are applied.
     #[cfg(not(target_os = "android"))]
     {
-        builder = builder.add_filter("CAD Drawings", &["dxf", "dwg", "svg"]);
+        builder = builder
+            .set_title("Open CAD Drawing")
+            .add_filter("CAD Drawings", &["dxf", "dwg", "svg"]);
     }
 
     builder.pick_file(move |picked| {

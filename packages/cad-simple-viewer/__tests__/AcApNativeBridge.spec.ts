@@ -133,4 +133,28 @@ describe('AcApNativeBridge', () => {
       saved: false
     })
   })
+
+  it('infers .dwg/.dxf/.svg extensions for extensionless Android content URIs and falls back to plugin:dialog|open', async () => {
+    const invoke = jest.fn(async (cmd: string) => {
+      if (cmd === 'arcflow_pick_cad_file') {
+        throw new Error('fallback test')
+      }
+      if (cmd === 'plugin:dialog|open') {
+        return 'content://com.android.providers.downloads.documents/document/msf%3A12345'
+      }
+      if (cmd === 'arcflow_read_cad_file') {
+        return new TextEncoder().encode('AC1032\u0000\u0000').buffer
+      }
+      return null
+    })
+    ;(window as MockTauriWindow).__TAURI_INTERNALS__ = { invoke }
+
+    const picked = await acapTryPickNativeCadFile()
+    expect(picked.handled).toBe(true)
+    expect(picked.error).toBeUndefined()
+    expect(picked.file?.name).toBe('12345.dwg')
+    expect(invoke).toHaveBeenCalledWith('plugin:dialog|open', {
+      options: { multiple: false, directory: false }
+    })
+  })
 })
